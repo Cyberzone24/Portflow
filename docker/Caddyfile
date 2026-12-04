@@ -1,0 +1,42 @@
+# Portflow im Container (FrankenPHP = Caddy + PHP)
+# SERVER_NAME=:80 hinter einem Proxy, oder z. B. SERVER_NAME=portflow.firma.de für direktes HTTPS (Let's Encrypt)
+{
+	frankenphp
+	order php_server before file_server
+	admin off
+	{$CADDY_GLOBAL_OPTIONS}
+}
+
+{$SERVER_NAME::80} {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(self), payment=(), usb=()"
+		-Server
+		-X-Powered-By
+	}
+	log {
+		output stderr
+		format console
+		level WARN
+	}
+
+	# Backend (Laravel): nur diese Pfade erreichen PHP – interne Dateien sind nie abrufbar (Befund S-04)
+	@backend path /api/* /sanctum/* /login-spa /logout-spa /up
+	handle @backend {
+		root * /app/public
+		php_server
+	}
+
+	# Frontend (Single-Page-App)
+	handle {
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+		root * /app/frontend/dist
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

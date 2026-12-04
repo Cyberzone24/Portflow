@@ -1,0 +1,11 @@
+{
+    "name": "Unifi",
+    "alias": "unifi",
+    "description": "UniFi-Konsolen (lokal oder über den Cloud Connector), Spike für die Selbstdokumentation",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Unifi\\Providers\\UnifiServiceProvider"
+    ],
+    "files": []
+}

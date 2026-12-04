@@ -1,0 +1,11 @@
+{
+    "name": "Customers",
+    "alias": "customers",
+    "description": "Kunden (Mandanten) und Standorte",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Customers\\Providers\\CustomersServiceProvider"
+    ],
+    "files": []
+}

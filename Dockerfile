@@ -1,61 +1,55 @@
-# Use the Nginx image based on Alpine for a lightweight container
-FROM nginx:alpine
+# Portflow – ein Abbild für jede Rolle (web, queue, scheduler), Aufbau wie Cybertools
+# Bauen:  docker build --build-arg APP_VERSION=0.1.0 -t ghcr.io/cyberzone24/portflow:0.1.0 .
 
-# Define a variable for the PHP version
-ARG PHP_VERSION=82
-ENV PHP_VERSION=${PHP_VERSION}
+# --- Frontend (Vue) ----------------------------------------------------------------------------
+FROM node:22-alpine AS frontend
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+# API unter derselben Adresse wie die App – dasselbe Abbild passt für jede Domain
+ENV VITE_API_URL=same-origin
+RUN npm run build
 
-# Add PHP and modules to the image
-RUN apk add --no-cache \
-    git \
-    "php${PHP_VERSION}" \
-    "php${PHP_VERSION}-fpm" \
-    "php${PHP_VERSION}-session" \
-    "php${PHP_VERSION}-mbstring" \
-    "php${PHP_VERSION}-pdo" \
-    "php${PHP_VERSION}-pdo_pgsql" \
-    "php${PHP_VERSION}-openssl" \
-    "php${PHP_VERSION}-ldap" \
-    # Additional PHP extensions can be added here if necessary
-    # The following lines create symbolic links to ensure commands like 'php' and 'php-fpm'
-    # are available globally without specifying the PHP version.
-    && ln -s "/usr/bin/php${PHP_VERSION}" /usr/bin/php \
-    && ln -s "/etc/php${PHP_VERSION}" /etc/php \
-    && ln -s "/usr/sbin/php-fpm${PHP_VERSION}" /usr/sbin/php-fpm
+# --- PHP-Laufzeit -------------------------------------------------------------------------------
+FROM dunglas/frankenphp:1-php8.4 AS base
+RUN install-php-extensions pdo_pgsql pgsql intl zip bcmath ldap opcache pcntl \
+ && apt-get update && apt-get install -y --no-install-recommends postgresql-client \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY docker/php.ini $PHP_INI_DIR/conf.d/zz-portflow.ini
 
-# Copy the Nginx configuration file
-COPY docker/nginx/default.conf /etc/nginx/conf.d/
-#COPY docker/php-fpm-logging.conf /etc/php"${PHP_VERSION}"/php-fpm.d
-#RUN sed -i '/^;catch_workers_output/s/^;//' /etc/php82/php-fpm.d/www.conf && sed -i '/^;decorate_workers_output/s/^;//' /etc/php82/php-fpm.d/www.conf && sed -i 's/;access.log = log\/php82\/\$pool.access.log/access.log = \/proc\/self\/fd\/2/' /etc/php82/php-fpm.d/www.conf
-
-# This section configures PHP-FPM to not discard stdout, ensuring logs can be captured by Docker logging. It redirects error logs and access logs to stdout, enabling the 'catch_workers_output' and disabling 'decorate_workers_output' for cleaner log output.
-RUN mkdir -p /etc/php/php-fpm.d/ && \
-    { \
-    echo '[global]'; \
-    echo 'error_log = /proc/self/fd/2'; \
-    echo ''; \
-    echo '[www]'; \
-    echo 'access.log = /proc/self/fd/2'; \
-    echo 'catch_workers_output = yes'; \
-    echo 'decorate_workers_output = no'; \
-    } > /etc/php/php-fpm.d/php-fpm-logging.conf
-
-
-
-# Set the working directory to /app
+# --- Abhängigkeiten (eigene Schicht, ändert sich selten) ----------------------------------------
+FROM base AS vendor
 WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist
 
-# Copy everything from the current directory (where the Dockerfile is located) into the /app directory in the container
+# --- Fertiges Abbild ----------------------------------------------------------------------------
+FROM base
+ARG APP_VERSION=dev
+ARG APP_COMMIT=unknown
+ENV PORTFLOW_VERSION=${APP_VERSION} \
+    PORTFLOW_COMMIT=${APP_COMMIT} \
+    APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr \
+    SERVER_NAME=:80
+WORKDIR /app
+COPY --from=vendor /app/vendor ./vendor
 COPY . .
-# Later: use git clone and not COPY
-# RUN git clone https://github.com/Cyberzone24/Portflow.git /app
-
-# Set permissions for directories and files
-RUN chown -R nginx:nobody /app && \
-    find /app -type d -exec chmod 775 {} \; && \
-    find /app -type f -exec chmod 664 {} \; && \
-    mkdir -p /var/log/portflow && \
-    chown -R nobody:nobody /var/log/portflow
-
-# Start PHP-FPM and Nginx
-CMD ["sh", "-c", "php-fpm && nginx -g 'daemon off;'"]
+COPY --from=frontend /src/frontend/dist ./frontend/dist
+RUN composer dump-autoload --optimize --no-dev --classmap-authoritative \
+ && mkdir -p storage/app/private storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+ && echo "${APP_VERSION}" > VERSION \
+ && cp docker/Caddyfile /etc/frankenphp/Caddyfile \
+ && chmod +x docker/entrypoint.sh \
+ # ohne root laufen; Ports < 1024 trotzdem erlaubt
+ && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp \
+ && mkdir -p /config/psysh \
+ && chown -R www-data:www-data storage bootstrap/cache /config /data/caddy
+USER www-data
+EXPOSE 80 443
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD ["php", "/app/docker/healthcheck.php"]
+ENTRYPOINT ["/app/docker/entrypoint.sh"]
+CMD ["web"]

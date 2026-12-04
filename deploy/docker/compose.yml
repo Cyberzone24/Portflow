@@ -1,0 +1,67 @@
+# Portflow – eine Instanz (Web, Queue, Scheduler, Datenbank). Start: docker compose up -d
+# Die Instanz lauscht nur auf 127.0.0.1:PORTFLOW_HTTP_PORT; davor steht ein Proxy mit HTTPS.
+name: ${COMPOSE_PROJECT_NAME:-portflow}
+
+x-app: &app
+  image: ${PORTFLOW_IMAGE:-ghcr.io/cyberzone24/portflow}:${PORTFLOW_TAG:-edge}
+  env_file: .env
+  environment:
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_PORT: "5432"
+  volumes:
+    - storage:/app/storage
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  web:
+    <<: *app
+    command: ["web"]
+    ports:
+      - "127.0.0.1:${PORTFLOW_HTTP_PORT:-8090}:80"
+
+  queue:
+    <<: *app
+    command: ["queue"]
+    healthcheck: { disable: true }
+    # erst nach web: web migriert die Datenbank
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+  scheduler:
+    <<: *app
+    command: ["scheduler"]
+    healthcheck: { disable: true }
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-portflow}
+      POSTGRES_USER: ${DB_USERNAME:-portflow}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD fehlt in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  storage:
+  pgdata:

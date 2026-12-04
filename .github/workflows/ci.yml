@@ -1,0 +1,136 @@
+# Portflow (Rewrite) – Tests, Frontend, Abbild mit Starttest. Veröffentlichung folgt, sobald der Rewrite main ersetzt.
+name: ci
+
+on:
+  push:
+    branches: [rewrite, "claude/**"]
+  pull_request:
+    branches: [rewrite, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, pgsql]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: portflow
+          POSTGRES_USER: portflow
+          POSTGRES_PASSWORD: ci-test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U portflow" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, pdo_pgsql, intl, zip, bcmath, ldap
+          coverage: none
+          tools: composer:v2
+
+      - name: Composer-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Code-Stil (Pint)
+        if: matrix.db == 'sqlite'
+        run: vendor/bin/pint --test
+
+      - name: Tests (${{ matrix.db }})
+        env:
+          DB_CONNECTION: ${{ matrix.db }}
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: ${{ matrix.db == 'pgsql' && 'portflow' || ':memory:' }}
+          DB_USERNAME: portflow
+          DB_PASSWORD: ci-test
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Frontend bauen
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          VITE_API_URL=same-origin npm run build
+
+  image:
+    needs: [tests, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Abbild bauen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: portflow:ci
+          build-args: |
+            APP_VERSION=ci-${{ github.sha }}
+            APP_COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Starttest mit Postgres (Migration, Anmeldung, Frontend, keine internen Dateien)
+        run: |
+          mkdir -p /tmp/pf && cp deploy/docker/compose.yml /tmp/pf/
+          cat > /tmp/pf/.env <<EOF
+          COMPOSE_PROJECT_NAME=pfci
+          PORTFLOW_IMAGE=portflow
+          PORTFLOW_TAG=ci
+          PORTFLOW_HTTP_PORT=8090
+          APP_KEY=base64:$(openssl rand -base64 32)
+          APP_URL=http://localhost:8090
+          FRONTEND_URL=http://localhost:8090
+          DB_DATABASE=portflow
+          DB_USERNAME=portflow
+          DB_PASSWORD=ci-test
+          SESSION_DRIVER=database
+          CACHE_STORE=database
+          QUEUE_CONNECTION=database
+          EOF
+          cd /tmp/pf && docker compose up -d
+          for i in $(seq 1 60); do curl -fsS http://localhost:8090/up >/dev/null 2>&1 && break; sleep 3; done
+          curl -fsS http://localhost:8090/up
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' http://localhost:8090/api/user)" = "401"
+          curl -fsS http://localhost:8090/ | grep -q '<div id="app"'
+          curl -fsS http://localhost:8090/customers | grep -q '<div id="app"'
+          curl -fsS http://localhost:8090/api/version | grep -q 'ci-${{ github.sha }}'
+          # Interne Dateien sind nie abrufbar (Befund S-04)
+          for f in .env composer.json artisan config/app.php storage/logs/laravel.log; do
+            ! curl -s http://localhost:8090/$f | grep -qE 'APP_KEY|laravel/framework|<\?php'
+          done
+          # Notfall-Admin ohne Mail anlegen und anmelden
+          docker compose exec -T web php artisan portflow:create-admin ci-admin --password=CI-Passwort-123
+          docker compose exec -T web php artisan migrate:status | tail -3
+          test "$(docker compose ps --status running -q | wc -l)" = "4"
+
+      - name: Logs bei Fehler
+        if: failure()
+        run: cd /tmp/pf && docker compose logs --tail 200

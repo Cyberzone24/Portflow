@@ -1,0 +1,11 @@
+{
+    "name": "Cybertools",
+    "alias": "cybertools",
+    "description": "Abgleich mit Cybertools: Kunden, Verträge (Leistungsmerkmale), Inventar, Doku-Links",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Cybertools\\Providers\\CybertoolsServiceProvider"
+    ],
+    "files": []
+}
