@@ -15,6 +15,8 @@ Grundlage sind eine vollständige Testinstallation per `installer.sh`, ein Durch
 | [03-architektur-und-domaene.md](03-architektur-und-domaene.md) | Architektur, Datenmodell und die Domänenlogik, die in den Rewrite übernommen werden muss |
 | [04-issues-und-anforderungen.md](04-issues-und-anforderungen.md) | Zuordnung der GitHub-Issues, Anforderungen an den Rewrite, Platz für neue Ideen |
 | [05-testprotokoll.md](05-testprotokoll.md) | Wie getestet wurde, Schritt für Schritt nachvollziehbar |
+| [06-integration-cybertools.md](06-integration-cybertools.md) | Stack-, Login- und Kundenschlüssel-Entscheidung, Datenfluss und Vorschlag für die Token-API in Cybertools |
+| [07-konzept-unifi-sensoren-sicherheit.md](07-konzept-unifi-sensoren-sicherheit.md) | UniFi-Selbstdokumentation, Master/Sensor, Konfigurations- und Schwachstellenprüfung |
 
 ## Kurzfazit
 
@@ -53,6 +55,7 @@ Diese Teile funktionieren in der Praxis und enthalten echtes Domänenwissen:
 Datenmodell, Soll/Ist-Semantik, die `record_link`-Konfliktlogik, die Reconciler-Regeln, Cable-Trace und die Drift-Klassen
 werden als Spezifikation übernommen und mit Tests abgesichert (Details in [03](03-architektur-und-domaene.md)).
 Das CLI (`cli/`) bleibt Python und wird nur an Auth, Endpoint und Mandantenkontext angepasst.
+Stack wie Cybertools: Laravel 12, PHP 8.4, nwidart-Module, Vue-3-SPA, FreeIPA-Login. Portflow wird ein eigenes Projekt mit Token-API-Kopplung (siehe [06](06-integration-cybertools.md)).
 
 ## Schweregrad-Übersicht
 

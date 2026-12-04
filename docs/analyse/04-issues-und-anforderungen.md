@@ -31,8 +31,8 @@ Prioritäten: **M1** = Minimum für die Ablösung von DEV (Feature-Parität plus
 | 58 | USV-Phasen einzeln ansteuern | Treiber für PDU/USV (SNMP-SET bzw. NMC-API), mit Bestätigung und Rechten | M3 |
 | 59 | Benutzerdefinierte Felder | Feld-Definitionen pro Entität bzw. Kunde, Werte als JSONB plus Validierung | M2 |
 | 39 | Expertenmodus | Detailansicht mit allen Rohdaten (Scan-State, Nodes, Audit). Normalansicht bleibt schlank. | M2 |
-| 63 | nmap-Scans | Discovery-Job (Ping-/Port-Scan pro IP-Range) zum Abgleich mit `device_port_ip` | M3 |
-| 5 | SAML | Laravel Socialite bzw. SAML2. Alternativ SSO über Cybertools (siehe 2.2). | M3 |
+| 63 | nmap-Scans | Discovery-Job (Ping-/Port-Scan pro IP-Range) zum Abgleich mit `device_port_ip`, über Sensoren (siehe 07 § 3.3) | M2 |
+| 5 | SAML | Login zunächst gegen FreeIPA (LdapRecord, wie Cybertools). SSO für beide Apps später über Keycloak vor FreeIPA (OIDC/SAML), siehe 06 § 1. | M3 |
 | 8 | Mobile | Responsives Frontend. Zuerst Mobil-Workflow „Dose erfassen“ (Ersatz für CLI ohne Laptop). | M2 |
 | 10 | Tooltips | UI-Komponentenbibliothek | M2 |
 | 13 | Animationen | UI-Komponentenbibliothek | M3 |
@@ -93,27 +93,27 @@ Prioritäten: **M1** = Minimum für die Ablösung von DEV (Feature-Parität plus
    - Sauberer Fehler ohne libpcap (B-10)
 
 ### 3.2 UniFi und Cybertools (M1/M2)
-- **UniFi-Treiber (M1)**: Read-only zuerst, über die UniFi Network Application API (lokal oder Site Manager/Cloud).
-  - Geräte, Ports, Port-Profile/VLANs, LLDP, Clients (MAC/IP/Hostname) und PoE-Status.
-  - Ersetzt bei UniFi-Kunden SNMP und SSH, die auf UniFi-Switches nur eingeschränkt nutzbar sind.
-  - Liefert dieselben Ist-Daten wie der SNMP-Scanner, dadurch funktioniert der Reconciler unverändert.
-- **UniFi-Schreibzugriff (M2)**: Port-Profil bzw. VLAN setzen, Port deaktivieren, PoE-Cycle (#14) über den Controller statt per SSH auf dem Switch. Das ist bei UniFi die einzige saubere Option, weil der Controller lokale Änderungen überschreibt.
-- **Cybertools (M1: Grundlagen, M2: Ausbau)**:
-  - Kunden-Stammdaten kommen aus Cybertools. Portflow speichert die `cybertools_customer_id` und synchronisiert per API bzw. Webhook.
-  - Deep-Links in beide Richtungen (Kunde, Gerät, Ticket).
-  - Optional SSO bzw. Token-Austausch, falls Cybertools dieselbe Benutzerbasis hat.
-  - Optional: Hardware-Verkauf in Cybertools legt ein Gerät in Portflow an (Lifecycle: Kaufdatum, Garantie).
-  - Architekturfrage: eigenes Laravel-Projekt mit API-Kopplung (empfohlen, getrenntes Deployment) oder Package bzw. Modul in Cybertools. Hängt vom Cybertools-Aufbau ab (offen).
+- **UniFi**: Details in [07](07-konzept-unifi-sensoren-sicherheit.md) § 2.
+  - M1: lesender Abgleich über den Cloud Connector bzw. die lokale API, Selbstdokumentation.
+  - M2: Schreiben über den Controller (Profil/VLAN, PoE-Cycle) und Erfassung per Smartphone ohne LLDP.
+- **Cybertools**: Details in [06](06-integration-cybertools.md).
+  - Eigenes Projekt mit gleichem Stack.
+  - Login gegen dasselbe FreeIPA, Kundennummer als Schlüssel.
+  - Kunden, Inventar und Verträge werden über eine Token-API gelesen. Doku-Links (M1), Wiki-Seiten und Aufgaben (M2) werden geschrieben.
+- **Frontend-Stack**: wie Cybertools: Vue 3 als Single-Page-App mit Vite, Tailwind 4, Pinia und Vue Router, als PWA. Das Backend ist reine API, was die Anforderung „mehrere Frontends“ erfüllt.
 
 ### 3.3 Soll (M2)
 - Kunden-Report als PDF (Netzwerkdokumentation pro Standort: Racks, Portbelegung, VLANs, IP-Ranges)
 - Etikettendruck (Dosen, Patchkabel, Geräte) als PDF bzw. Labeldrucker-Format
 - Export im NetBox-kompatiblen Format (Ausstiegsoption, Datenaustausch)
 
-## 4. Neue Ideen (vom Auftraggeber zu ergänzen)
+## 4. Neue Ideen (Auftraggeber, 04.12.2026)
 
-> Platzhalter. Hier werden die zusätzlichen Ideen aufgenommen und anschließend in M1, M2 oder M3 eingeordnet.
-
-| Idee | Beschreibung | Prio |
+| Idee | Umsetzung | Prio |
 |---|---|---|
-| | | |
+| Starke UniFi-Integration zur selbstständigen Dokumentation | Collector-Treiber UniFi: Geräte, Ports, VLANs, Netze, WLANs, Clients, LLDP und Firmware automatisch. Änderungen erscheinen im Journal und als Drift. Konzept: [07](07-konzept-unifi-sensoren-sicherheit.md) § 2 | **M1** (lesend), M2 (schreibend) |
+| Konfigurationsprüfung | Regelwerk über gesammelte Daten (Firmware/CVE, SNMP-Community, Management-VLAN, WLAN-Sicherheit, ungenutzte aktive Ports, unbekannte Geräte, Config-Drift). Konzept: 07 § 3.2 | **M2** |
+| Eingebauter Schwachstellen-Scan | Discovery (nmap, #63), dann Dienst- und CVE-Scan (nmap mit Versionserkennung, Nuclei, optional Greenbone). Nur mit Vertragsmerkmal aus Cybertools. Konzept: 07 § 3.3, 3.5 | M2 (Discovery), **M3** (Schwachstellen) |
+| Master/Sensor-Setup | Sensor als Docker-Image beim Kunden, nur ausgehende HTTPS-Verbindung, Enrollment-Token, Zugangsdaten nur je Job. Der Master enthält einen lokalen Sensor (gleicher Codepfad). Konzept: 07 § 3.4 | **M2** |
+
+Folge für M1: Das Datenmodell bekommt schon in M1 die Collector- und Job-Schicht und die Tabelle `sensor`, auch wenn externe Sensoren erst in M2 kommen. Dadurch muss SNMP bzw. UniFi später nicht umgebaut werden.
