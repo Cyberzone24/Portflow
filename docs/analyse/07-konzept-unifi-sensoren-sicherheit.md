@@ -105,6 +105,6 @@ Portflow (Master)  ◀── HTTPS, nur ausgehend vom Sensor ──  Sensor beim
 - **Implementierung**: Python. Das bestehende CLI (`scapy`, LLDP, Offline-Queue) wird wiederverwendet, dazu `pysnmp`, `nmap`, `httpx`. Ausgeliefert als Docker-Image.
 
 ### 3.5 Rechtliches und Betrieb
-- Aktive Scans nur mit **schriftlicher Beauftragung**. Technisch abgesichert über das Vertragsmerkmal aus Cybertools („Schwachstellen-Scan beauftragt“, 06 § 2). Ohne dieses Merkmal sperrt Portflow aktive Scan-Jobs für den Kunden.
+- Aktive Scans nur mit **schriftlicher Beauftragung**. Technisch abgesichert über die Vertragsmerkmale aus Cybertools (`network_scan` für Discovery, `vulnerability_scan` für Schwachstellen-Scans, siehe 06 § 2). Ohne das jeweilige Merkmal sperrt Portflow die Job-Typen für den Kunden.
 - Scan-Fenster und Rate-Limits je Standort. Ausschlusslisten (z. B. Medizintechnik, Produktions-SPS).
 - Jeder Scan wird mit Auftraggeber, Zeitraum, Zielen und Ergebnis protokolliert. Daraus entsteht ein PDF-Bericht für den Kunden.

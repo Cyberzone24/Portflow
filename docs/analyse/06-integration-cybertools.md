@@ -1,6 +1,6 @@
 # Integration mit Cybertools
 
-Stand: 04.12.2026 · Grundlage: Beschreibung des Cybertools-Aufbaus (Laravel 12, PHP 8.4, nwidart-Module, Vue-3-SPA, Sanctum, spatie/permission, LdapRecord gegen FreeIPA)
+Stand: 04.12.2026 · Cybertools-Seite M1 umgesetzt (Cybertools-Commit `ac2ba7e`, Doku dort in `docs/API.md`) · Grundlage: Beschreibung des Cybertools-Aufbaus (Laravel 12, PHP 8.4, nwidart-Module, Vue-3-SPA, Sanctum, spatie/permission, LdapRecord gegen FreeIPA)
 
 ## 1. Grundsatzentscheidungen
 
@@ -23,10 +23,24 @@ Zum Stand heute: Portflow DEV hat eine eigene Benutzertabelle in PostgreSQL (Pas
 | Inventargeräte: ID, Kunde, Hersteller, Modell, Seriennummer, **MAC-Adresse(n)**, Status, Kauf- und Garantiedatum, Lizenzen | Netzwerkgeräte mit Inventar verknüpfen (Seriennummer bzw. MAC). Lifecycle- und Garantiedaten anzeigen statt doppelt pflegen. | `inventory:read` | M1 |
 | Wartungsverträge: Typ, Status, Laufzeit, **Leistungsmerkmale** | Steuert, was Portflow beim Kunden darf, z. B. „Monitoring“, „Schwachstellen-Scan beauftragt“ (siehe 07 § 3.5) | `contracts:read` | M1 |
 
-Offene Fragen an Cybertools:
-- Speichert das Inventar MAC-Adressen? Falls nicht: Feld ergänzen. Das ist der zuverlässigste Schlüssel für den Abgleich mit UniFi- und SNMP-Daten.
-- Haben Kunden strukturierte Adressen bzw. Standorte?
-- Können Verträge Leistungsmerkmale (Flags) tragen?
+Klärung mit Cybertools (04.12.2026):
+- **MAC-Adressen**: Sie sind jetzt am Inventargerät hinterlegt, mehrere möglich. Die API gibt sie normalisiert als `AA:BB:CC:DD:EE:FF` aus, `?mac=` findet ein Gerät unabhängig von der Schreibweise.
+- **Adressen**: Sie sind strukturiert (Straße, Zusatz, PLZ, Ort, Land, Koordinaten), dazu optional eine Lieferanschrift. **Es gibt nur einen Standort pro Kunde.** Einsatzorte hängen in Cybertools an Projekten.
+  - Folge für Portflow: Die Tabelle `site` gehört Portflow.
+  - Beim ersten Abgleich eines Kunden wird ein Standard-Standort aus der Kundenadresse angelegt (inkl. Koordinaten). Weitere Standorte werden in Portflow gepflegt.
+  - Mehrere Standorte pro Kunde in Cybertools sind dort für M2 vorgemerkt. Dann wird der Abgleich auf diese Standorte umgestellt.
+- **Leistungsmerkmale**: Sie sind jetzt an Vertrag und Vertragsvorlage anklickbar. Vorgaben: `monitoring`, `network_scan`, `vulnerability_scan`, `backup`, `patch_management`, `remote_support`, `onsite_support`, `network_documentation`, dazu eigene Merkmale.
+
+Verwendung der Leistungsmerkmale in Portflow:
+
+| Merkmal | Wirkung in Portflow |
+|---|---|
+| `network_documentation` | Kennzeichnung „Doku vertraglich vereinbart“. Kein Sperrkriterium, denn interne Doku ist für alle Kunden erlaubt. Steuert den Kundenreport (PDF) und die Wiki-Seite (M2). |
+| `monitoring` | Regelmäßige Abgleiche (UniFi/SNMP) mit automatischen Benachrichtigungen bei Drift bzw. Ausfall |
+| `network_scan` | Erlaubt aktive Discovery-Jobs (nmap, #63) |
+| `vulnerability_scan` | Erlaubt aktive Schwachstellen-Scans (07 § 3.3) |
+
+Ohne das jeweilige Merkmal sperrt Portflow die zugehörigen Job-Typen serverseitig für den Kunden. Lesende Abfragen, die ein Techniker selbst auslöst (UniFi bzw. SNMP), sind nicht gesperrt.
 
 ## 3. Was Portflow in Cybertools schreibt
 
@@ -38,29 +52,43 @@ Offene Fragen an Cybertools:
 
 Nicht vorgesehen: Portflow schreibt keine Kunden und keine Inventarstammdaten. Unbekannte Geräte, die UniFi oder ein Scan findet, stehen in Portflow in einer Liste „nicht im Inventar“ und werden in Cybertools bewusst angelegt.
 
-## 4. Vorschlag für die Token-API in Cybertools
+## 4. Token-API in Cybertools (umgesetzt, M1)
 
-Allgemein:
-- Sanctum Personal Access Tokens mit den Abilities oben, ein Token pro Fremdsystem.
-- Paging (`page`, `per_page`).
-- Delta-Abfrage über `updated_since` (ISO 8601), gelöschte bzw. deaktivierte Datensätze über `include_inactive=1` oder Tombstones.
+Maßgeblich ist `docs/API.md` im Cybertools-Repository. Die Abweichungen gegenüber dem ursprünglichen Vorschlag sind übernommen.
 
-```
-GET  /api/customer/customers?updated_since=&page=          customers:read
-GET  /api/customer/customers/{id}
-GET  /api/customer/customers/{id}/contacts                 contacts:read
-GET  /api/inventory/devices?customer_id=&updated_since=&serial=&mac=   inventory:read
-GET  /api/contracts/contracts?customer_id=&active=1        contracts:read
-PUT  /api/documentation/external-links                     documentation-links:write
-     { customer_id, source: "portflow", external_key, title, url }   → Upsert
-PUT  /api/documentation/pages                              documentation-pages:write (M2)
-     { customer_id, source: "portflow", external_key, folder, title, markdown }
-POST /api/tasks/tasks                                      tasks:write (M2)
-     { customer_id, title, body, priority, source: "portflow", external_ref, url }  → idempotent über external_ref
-```
+- **Basis**: `/api/v1/…`, ausschließlich per Sanctum-Token. Eine Browser-Sitzung allein bekommt dort 401.
+- **Zugang**: In Cybertools unter Einstellungen → Integrationen → API-Zugänge, Name „Portflow“. Der Token wird nur einmal angezeigt, kann neu ausgestellt und gesperrt werden.
+- **Endpunkte**:
+  ```
+  GET    /api/v1/customers                    customers:read
+  GET    /api/v1/customers/{id|kundennummer}
+  GET    /api/v1/customers/{id}/contacts      contacts:read   (bereits in M1 verfügbar)
+  GET    /api/v1/devices?customer_id=&serial=&mac=   Inventar lesen
+  GET    /api/v1/contracts?customer_id=       contracts:read
+  PUT    /api/v1/documentation-links          Doku-Links schreiben (Upsert)
+  DELETE /api/v1/documentation-links          Doku-Link entfernen
+  ```
+  Die genauen Ability-Namen stehen in `docs/API.md`.
+- **Abgleich**:
+  - Listen mit `page`/`per_page` (max. 200), `updated_since`, `include_deleted=1`.
+  - **`meta.server_time`** aus der Antwort wird als nächster `updated_since` gespeichert. Portflow nutzt also die Server-Uhr von Cybertools und nie die eigene, das vermeidet Lücken durch Zeitversatz.
+- **Doku-Links**:
+  - Eindeutig über Zugang + `external_key`, erneutes Senden aktualisiert den Link.
+  - In Cybertools erscheinen sie als Schaltflächen auf der Kundenseite.
+  - Portflow verwendet `external_key = "portflow:customer"` bzw. `"portflow:site:{uuid}"`.
 
-Webhooks (M2, HMAC-signiert, mit Retry): `customer.created|updated|deactivated`, `inventory.device.assigned|returned` (Gerät beim Kunden ausgegeben → Portflow legt es als **Soll-Gerät** am Kundenstandort an, Status „geplant“), `contract.updated`.
-Bis dahin genügt ein Delta-Abgleich alle 15 Minuten über `updated_since`.
+### Sync-Job in Portflow (Rewrite, M1)
+1. Scheduler alle 15 Minuten: `customers`, `contracts` und `devices` jeweils mit `updated_since` = letzte gespeicherte `meta.server_time` je Ressource. Alles läuft durch alle Seiten.
+2. Kunden: Upsert über die Cybertools-ID, die Kundennummer wird angezeigt. Ein gelöschter bzw. inaktiver Kunde wird in Portflow **archiviert** (Daten bleiben, Sensoren und Jobs werden gestoppt), nicht gelöscht.
+3. Verträge: Leistungsmerkmale je Kunde zusammenfassen (Vereinigung aller aktiven Verträge).
+4. Inventar: Abgleich mit Portflow-Geräten über MAC, dann Seriennummer. Treffer werden verknüpft (`cybertools_device_id`). Geräte ohne Treffer kommen in die Liste „nicht im Inventar“.
+5. Nach dem ersten erfolgreichen Abgleich eines Kunden wird der Doku-Link per `PUT documentation-links` gesetzt.
+6. Fehler (401, 5xx, Timeout): Retry mit Backoff. Bei 401 erhält der Admin eine Benachrichtigung („Cybertools-Token gesperrt oder abgelaufen“). Der gespeicherte Zeitpunkt wird erst nach vollständigem Erfolg weitergeschoben.
+
+Token-Ablage: `CYBERTOOLS_URL` und `CYBERTOOLS_TOKEN` in der `.env` des Rewrites (Dateirechte `0600`, siehe S-03).
+
+### Noch nicht gebaut (Cybertools, M2)
+Doku-Seiten schreiben, Aufgaben anlegen, Webhooks, Abfragen von Cybertools an Portflow, mehrere Standorte pro Kunde.
 
 ## 5. Was Cybertools von Portflow lesen kann (Gegenrichtung, M2)
 
