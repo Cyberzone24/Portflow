@@ -1,0 +1,48 @@
+<script setup>
+import { onMounted, ref, watch } from 'vue'
+import { ArrowLeft } from '@lucide/vue'
+import api from '../utils/api'
+
+const props = defineProps({ customerId: { type: String, required: true } })
+const customer = ref(null)
+
+const tabs = [
+  { name: 'customer', label: 'Übersicht' },
+  { name: 'customer-locations', label: 'Orte' },
+  { name: 'customer-devices', label: 'Geräte' },
+  { name: 'customer-portview', label: 'Portview' },
+  { name: 'customer-drift', label: 'Abweichungen' },
+  { name: 'customer-journal', label: 'Journal' },
+  { name: 'customer-record', label: 'Dose erfassen' },
+]
+
+// Kundenname je Kunde nur einmal laden
+const cache = new Map()
+async function load() {
+  if (!cache.has(props.customerId)) cache.set(props.customerId, api.get(`/api/v1/customers/${props.customerId}`).then(({ data }) => data.data))
+  customer.value = await cache.get(props.customerId).catch(() => null)
+}
+onMounted(load)
+watch(() => props.customerId, load)
+</script>
+
+<template>
+  <div class="mb-6 space-y-3">
+    <RouterLink to="/customers" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft class="h-4 w-4" /> Kunden</RouterLink>
+    <div v-if="customer" class="flex flex-wrap items-baseline gap-x-3">
+      <h1 class="text-2xl font-semibold">{{ customer.name }}</h1>
+      <span class="text-sm text-gray-500">{{ customer.customer_number }}</span>
+    </div>
+    <nav class="-mx-1 flex gap-1 overflow-x-auto border-b border-gray-800 pb-px">
+      <RouterLink
+        v-for="t in tabs"
+        :key="t.name"
+        :to="{ name: t.name, params: { id: customerId } }"
+        class="whitespace-nowrap rounded-t-lg px-3 py-2 text-sm text-gray-400 hover:text-white"
+        exact-active-class="border-b-2 border-blue-500 text-white"
+      >
+        {{ t.label }}
+      </RouterLink>
+    </nav>
+  </div>
+</template>

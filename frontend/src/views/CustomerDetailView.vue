@@ -1,9 +1,11 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { ArrowLeft, ExternalLink, MapPin, Pencil, Plus, Router, Star, Trash2, Wifi } from '@lucide/vue'
+import { ExternalLink, MapPin, Pencil, Plus, RefreshCw, Router, Star, Trash2, Wifi } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import { useAuthStore } from '../stores/auth'
 import FeatureBadges from '../components/FeatureBadges.vue'
+import CustomerTabs from '../components/CustomerTabs.vue'
+import { formatDate } from '../utils/network'
 
 const props = defineProps({ id: { type: String, required: true } })
 const auth = useAuthStore()
@@ -14,6 +16,8 @@ const error = ref('')
 const siteForm = ref(null) // { id?, name, street, zip_code, city, country, notes, is_primary }
 const consoleForm = ref(null)
 const testResults = ref({})
+const syncing = ref({})
+const canSync = computed(() => auth.can('network.write'))
 
 const canManageSites = computed(() => customer.value?.can?.manage_sites)
 const canManageIntegrations = computed(() => auth.can('integrations.manage'))
@@ -61,16 +65,40 @@ async function deleteSite(site) {
 }
 
 function newConsole() {
-  consoleForm.value = { name: '', mode: 'cloud', console_id: '', base_url: '', api_key: '', verify_tls: true }
+  consoleForm.value = { name: '', mode: 'cloud', console_id: '', base_url: '', api_key: '', verify_tls: true, unifi_site: '', sync_enabled: true, site_id: null }
+}
+function editConsole(c) {
+  consoleForm.value = { ...c, api_key: '' }
 }
 async function saveConsole() {
+  const f = consoleForm.value
+  const payload = { name: f.name, mode: f.mode, console_id: f.console_id || null, base_url: f.base_url || null, verify_tls: f.verify_tls, unifi_site: f.unifi_site || null, sync_enabled: f.sync_enabled, site_id: f.site_id || null }
+  if (f.api_key) payload.api_key = f.api_key
   try {
-    await api.post(`/api/v1/customers/${customer.value.id}/unifi-consoles`, consoleForm.value)
+    if (f.id) await api.patch(`/api/v1/unifi-consoles/${f.id}`, payload)
+    else await api.post(`/api/v1/customers/${customer.value.id}/unifi-consoles`, payload)
     consoleForm.value = null
     load()
   } catch (e) {
     error.value = errorMessage(e)
   }
+}
+async function syncConsole(c) {
+  syncing.value[c.id] = true
+  try {
+    await api.post(`/api/v1/unifi-consoles/${c.id}/sync`)
+  } catch (e) {
+    if (e.response?.status !== 502) error.value = errorMessage(e)
+  } finally {
+    syncing.value[c.id] = false
+    load()
+  }
+}
+const SYNC_STATUS = { ok: ['Abgleich ok', 'text-green-400'], partial: ['Abgleich mit Einschränkungen', 'text-amber-400'], failed: ['Abgleich fehlgeschlagen', 'text-red-400'] }
+function syncStats(s) {
+  if (!s) return ''
+  return [`${s.devices} Geräte`, s.devices_created && `${s.devices_created} neu`, `${s.ports} Ports`, s.neighbors && `${s.neighbors} Nachbarn`, s.clients && `${s.clients} Clients`, s.api === 'official' && 'offizielle API']
+    .filter(Boolean).join(' · ')
 }
 async function testConsole(c) {
   testResults.value[c.id] = { busy: true }
@@ -92,15 +120,13 @@ onMounted(load)
 
 <template>
   <div class="space-y-6">
-    <RouterLink to="/customers" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft class="h-4 w-4" /> Kunden</RouterLink>
+    <CustomerTabs :customer-id="id" />
     <p v-if="error" class="rounded-lg border border-red-900 bg-red-950/50 px-3 py-2 text-sm text-red-300">{{ error }}</p>
 
     <template v-if="customer">
       <div class="card flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div class="text-sm text-gray-500">{{ customer.customer_number || 'ohne Nummer' }}</div>
-          <h1 class="text-2xl font-semibold">{{ customer.name }}</h1>
-          <div class="mt-1 text-sm text-gray-400">
+          <div class="text-sm text-gray-400">
             {{ [customer.address.street, [customer.address.zip_code, customer.address.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'Keine Anschrift' }}
           </div>
           <div v-if="customer.features.length" class="mt-3"><FeatureBadges :features="customer.features" /></div>
@@ -166,7 +192,13 @@ onMounted(load)
           </select>
           <input v-if="consoleForm.mode === 'cloud'" v-model="consoleForm.console_id" class="input" placeholder="Konsolen-ID aus dem Site Manager" required />
           <input v-else v-model="consoleForm.base_url" class="input" placeholder="https://192.168.1.1" required />
-          <input v-model="consoleForm.api_key" type="password" class="input" autocomplete="off" :placeholder="consoleForm.mode === 'cloud' ? 'Site-Manager-API-Key' : 'API-Key (Network → Integrations)'" required />
+          <input v-model="consoleForm.api_key" type="password" class="input" autocomplete="off" :placeholder="consoleForm.id ? 'API-Key (leer = unverändert)' : consoleForm.mode === 'cloud' ? 'Site-Manager-API-Key' : 'API-Key (Network → Integrations)'" :required="!consoleForm.id" />
+          <input v-model="consoleForm.unifi_site" class="input" placeholder="UniFi-Site (leer = einzige bzw. „default“)" />
+          <select v-model="consoleForm.site_id" class="input">
+            <option :value="null">Standort für neue Geräte: –</option>
+            <option v-for="s in customer.sites" :key="s.id" :value="s.id">Standort für neue Geräte: {{ s.name }}</option>
+          </select>
+          <label class="flex items-center gap-2 text-sm text-gray-400"><input v-model="consoleForm.sync_enabled" type="checkbox" /> Regelmäßig abgleichen</label>
           <label v-if="consoleForm.mode === 'local'" class="flex items-center gap-2 text-sm text-gray-400"><input v-model="consoleForm.verify_tls" type="checkbox" /> TLS-Zertifikat prüfen</label>
           <div class="flex justify-end gap-2 md:col-span-2"><button type="button" class="btn-secondary" @click="consoleForm = null">Abbrechen</button><button class="btn-primary">Speichern</button></div>
         </form>
@@ -174,14 +206,23 @@ onMounted(load)
         <div v-for="c in consoles" :key="c.id" class="card flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2 font-medium"><Router class="h-4 w-4 text-gray-400" /> {{ c.name }}</div>
-            <div class="text-sm text-gray-400">{{ c.mode === 'cloud' ? `Cloud Connector · ${c.console_id}` : c.base_url }}</div>
+            <div class="text-sm text-gray-400">{{ c.mode === 'cloud' ? `Cloud Connector · ${c.console_id}` : c.base_url }}<template v-if="c.unifi_site"> · Site {{ c.unifi_site }}</template><template v-if="!c.sync_enabled"> · Abgleich aus</template></div>
+            <div v-if="c.last_sync_at" class="mt-1 text-sm">
+              <span :class="SYNC_STATUS[c.last_sync_status]?.[1]">{{ SYNC_STATUS[c.last_sync_status]?.[0] || c.last_sync_status }}</span>
+              <span class="text-gray-500"> · {{ formatDate(c.last_sync_at) }}<template v-if="c.last_sync_status !== 'failed'"> · {{ syncStats(c.last_sync_stats) }}</template></span>
+              <div v-if="c.last_sync_error" class="whitespace-pre-line text-xs text-gray-500">{{ c.last_sync_error }}</div>
+            </div>
             <div v-if="testResults[c.id] && !testResults[c.id].busy" class="mt-1 text-sm" :class="testResults[c.id].ok ? 'text-green-400' : 'text-red-400'">
               {{ testResults[c.id].ok ? `Verbunden · Network ${testResults[c.id].application_version} · ${testResults[c.id].sites} Site(s)` : testResults[c.id].error }}
             </div>
           </div>
-          <div v-if="canManageIntegrations" class="flex gap-2">
-            <button class="btn-secondary" :disabled="testResults[c.id]?.busy" @click="testConsole(c)">Verbindung testen</button>
-            <button class="btn-secondary" @click="deleteConsole(c)"><Trash2 class="h-4 w-4" /></button>
+          <div class="flex flex-wrap gap-2">
+            <button v-if="canSync" class="btn-secondary" :disabled="syncing[c.id]" @click="syncConsole(c)"><RefreshCw class="h-4 w-4" :class="syncing[c.id] && 'animate-spin'" /> Jetzt abgleichen</button>
+            <template v-if="canManageIntegrations">
+              <button class="btn-secondary" :disabled="testResults[c.id]?.busy" @click="testConsole(c)">Verbindung testen</button>
+              <button class="btn-secondary" title="Bearbeiten" @click="editConsole(c)"><Pencil class="h-4 w-4" /></button>
+              <button class="btn-secondary" title="Entfernen" @click="deleteConsole(c)"><Trash2 class="h-4 w-4" /></button>
+            </template>
           </div>
         </div>
         <p v-if="!consoles.length" class="text-sm text-gray-500">Keine Konsole hinterlegt.</p>

@@ -1,0 +1,169 @@
+<script setup>
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Inbox, Plus, Search } from '@lucide/vue'
+import api, { errorMessage } from '../utils/api'
+import { useAuthStore } from '../stores/auth'
+import { SOURCE_LABELS, formatDate, label, pageInfo, useNetworkMeta } from '../utils/network'
+import CustomerTabs from '../components/CustomerTabs.vue'
+import ErrorBox from '../components/ErrorBox.vue'
+import Pager from '../components/Pager.vue'
+
+const props = defineProps({ id: { type: String, required: true } })
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const meta = useNetworkMeta()
+
+const devices = ref([])
+const locations = ref([])
+const info = ref(null)
+const error = ref('')
+const form = ref(null)
+const canEdit = computed(() => auth.can('network.write'))
+
+const filter = reactive({
+  search: route.query.search || '',
+  type: route.query.type || '',
+  location_id: route.query.location_id || '',
+  unplaced: route.query.unplaced === '1',
+  page: Number(route.query.page) || 1,
+})
+
+async function load() {
+  error.value = ''
+  const query = { search: filter.search || undefined, type: filter.type || undefined, location_id: filter.location_id || undefined, unplaced: filter.unplaced ? 1 : undefined, page: filter.page > 1 ? filter.page : undefined }
+  router.replace({ query })
+  try {
+    const { data } = await api.get(`/api/v1/customers/${props.id}/devices`, { params: { ...query, per_page: 50 } })
+    devices.value = data.data
+    info.value = pageInfo(data)
+  } catch (e) {
+    error.value = errorMessage(e)
+  }
+}
+
+let timer
+watch(() => [filter.type, filter.location_id, filter.unplaced], () => { filter.page = 1; load() })
+watch(() => filter.search, () => { clearTimeout(timer); timer = setTimeout(() => { filter.page = 1; load() }, 250) })
+
+function create() {
+  form.value = { name: '', type: 'switch', location_id: filter.location_id || null, rack_position: null, rack_units: 1, model: '', mac_address: '', groups: [{ count: 24, prefix: 'Port ', start: 1, pad: 0, type: 'rj45' }] }
+}
+function presetFor(type) {
+  if (type === 'patchpanel') return [{ count: 24, prefix: '', start: 1, pad: 2, type: 'rj45' }]
+  if (type === 'net_outlet') return [{ count: 2, prefix: '', start: 1, pad: 0, type: 'rj45' }]
+  if (['switch', 'router', 'firewall', 'gateway'].includes(type)) return [{ count: 24, prefix: 'Port ', start: 1, pad: 0, type: 'rj45' }]
+  return [{ count: 1, prefix: 'eth', start: 0, pad: 0, type: 'rj45' }]
+}
+watch(() => form.value?.type, (t, old) => { if (form.value && old && t !== old) form.value.groups = presetFor(t) })
+
+async function save() {
+  const f = form.value
+  try {
+    const { data } = await api.post(`/api/v1/customers/${props.id}/devices`, {
+      name: f.name, type: f.type, location_id: f.location_id || null, model: f.model || null, mac_address: f.mac_address || null,
+      rack_position: f.rack_position || null, rack_units: f.rack_position ? f.rack_units || 1 : null,
+      port_groups: f.groups.filter((g) => g.count > 0),
+    })
+    form.value = null
+    router.push({ name: 'device', params: { id: data.data.id } })
+  } catch (e) {
+    error.value = errorMessage(e)
+  }
+}
+
+onMounted(async () => {
+  load()
+  try {
+    locations.value = (await api.get(`/api/v1/customers/${props.id}/locations`)).data.data
+  } catch {
+    /* Filter bleibt leer */
+  }
+})
+</script>
+
+<template>
+  <div>
+    <CustomerTabs :customer-id="id" />
+    <div class="space-y-4">
+      <ErrorBox :message="error" />
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="relative min-w-48 flex-1">
+          <Search class="absolute left-3 top-2.5 h-4 w-4 text-gray-500" />
+          <input v-model="filter.search" class="input pl-9" placeholder="Name, Modell, Seriennummer, MAC, IP" />
+        </div>
+        <select v-model="filter.type" class="input w-auto">
+          <option value="">Alle Typen</option>
+          <option v-for="(text, key) in meta?.device_types" :key="key" :value="key">{{ text }}</option>
+        </select>
+        <select v-model="filter.location_id" class="input w-auto max-w-72">
+          <option value="">Alle Orte</option>
+          <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.path }}</option>
+        </select>
+        <button class="btn-secondary" :class="filter.unplaced && 'border-blue-500 text-white'" title="Geräte ohne Ort, z. B. neu aus UniFi" @click="filter.unplaced = !filter.unplaced">
+          <Inbox class="h-4 w-4" /> Eingangskorb
+        </button>
+        <button v-if="canEdit" class="btn-primary" @click="create"><Plus class="h-4 w-4" /> Gerät</button>
+      </div>
+
+      <form v-if="form" class="card space-y-3" @submit.prevent="save">
+        <div class="grid gap-3 md:grid-cols-4">
+          <div><label class="label">Name</label><input v-model="form.name" class="input" required placeholder="z. B. SW-EG-01" /></div>
+          <div>
+            <label class="label">Typ</label>
+            <select v-model="form.type" class="input"><option v-for="(text, key) in meta?.device_types" :key="key" :value="key">{{ text }}</option></select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="label">Ort</label>
+            <select v-model="form.location_id" class="input">
+              <option :value="null">– ohne Ort –</option>
+              <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.path }}</option>
+            </select>
+          </div>
+          <div><label class="label">Modell</label><input v-model="form.model" class="input" /></div>
+          <div><label class="label">MAC</label><input v-model="form.mac_address" class="input" placeholder="optional" /></div>
+          <div><label class="label">Rack: unterste HE</label><input v-model.number="form.rack_position" type="number" min="1" max="60" class="input" /></div>
+          <div><label class="label">Höhe (HE)</label><input v-model.number="form.rack_units" type="number" min="1" max="60" class="input" /></div>
+        </div>
+        <div>
+          <label class="label">Ports</label>
+          <div v-for="(g, i) in form.groups" :key="i" class="mb-2 flex flex-wrap items-center gap-2 text-sm">
+            <input v-model.number="g.count" type="number" min="0" max="512" class="input w-20" title="Anzahl" />
+            <span class="text-gray-500">× Präfix</span><input v-model="g.prefix" class="input w-32" placeholder="z. B. 1.4/G." />
+            <span class="text-gray-500">ab</span><input v-model.number="g.start" type="number" min="0" class="input w-20" />
+            <span class="text-gray-500">Stellen</span><input v-model.number="g.pad" type="number" min="0" max="4" class="input w-16" />
+            <select v-model="g.type" class="input w-auto"><option v-for="(text, key) in meta?.port_types" :key="key" :value="key">{{ text }}</option></select>
+            <span class="text-xs text-gray-500">→ {{ g.prefix }}{{ String(g.start).padStart(g.pad || 0, '0') }} …</span>
+            <button type="button" class="text-xs text-gray-500 hover:text-red-400" @click="form.groups.splice(i, 1)">entfernen</button>
+          </div>
+          <button type="button" class="text-sm text-blue-400 hover:text-blue-300" @click="form.groups.push({ count: 2, prefix: 'SFP ', start: 1, pad: 0, type: 'sfp' })">+ weitere Portgruppe (z. B. SFP)</button>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="btn-secondary" @click="form = null">Abbrechen</button>
+          <button class="btn-primary">Anlegen</button>
+        </div>
+      </form>
+
+      <div class="card overflow-x-auto p-0">
+        <table class="w-full text-sm">
+          <thead class="table-head">
+            <tr><th class="px-4 py-2">Name</th><th class="px-4 py-2">Typ</th><th class="px-4 py-2">Ort</th><th class="px-4 py-2">Ports</th><th class="px-4 py-2">Quelle</th><th class="px-4 py-2">Zuletzt gesehen</th></tr>
+          </thead>
+          <tbody class="divide-y divide-gray-800">
+            <tr v-for="d in devices" :key="d.id" class="cursor-pointer hover:bg-gray-900/50" @click="router.push({ name: 'device', params: { id: d.id } })">
+              <td class="px-4 py-2 font-medium">{{ d.name }}<div v-if="d.model" class="text-xs font-normal text-gray-500">{{ d.model }}</div></td>
+              <td class="px-4 py-2 text-gray-400">{{ label(meta?.device_types, d.type) }}</td>
+              <td class="px-4 py-2 text-gray-400">{{ d.location?.path || '– ohne Ort –' }}<span v-if="d.rack_position" class="text-xs"> · HE {{ d.rack_position }}</span></td>
+              <td class="px-4 py-2 text-gray-400">{{ d.ports_count }}</td>
+              <td class="px-4 py-2 text-gray-400">{{ label(SOURCE_LABELS, d.source) }}</td>
+              <td class="px-4 py-2 text-gray-400">{{ formatDate(d.last_observed_at) }}</td>
+            </tr>
+            <tr v-if="!devices.length"><td colspan="6" class="px-4 py-3 text-gray-500">Keine Geräte.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <Pager :info="info" @page="(p) => { filter.page = p; load() }" />
+    </div>
+  </div>
+</template>

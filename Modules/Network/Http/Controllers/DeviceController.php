@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Customers\Models\Customer;
+use Modules\Network\Http\Resources\DevicePortResource;
 use Modules\Network\Http\Resources\DeviceResource;
 use Modules\Network\Models\Connection;
 use Modules\Network\Models\Device;
@@ -56,11 +57,49 @@ class DeviceController extends Controller
         return DeviceResource::collection($devices);
     }
 
-    public function show(Device $device): DeviceResource
+    /** Gerät mit Ports, je Port Verbindungen (Gegenstelle, Ist/Soll), LLDP-Nachbarn und Clients */
+    public function show(Request $request, Device $device): JsonResponse
     {
         $this->authorize('view', $device);
+        $device->load(['location', 'ports.vlans', 'ports.neighbors', 'ports.nodes', 'lifecycleEvents'])->loadCount('ports');
+        $links = $this->portLinks($device->ports->pluck('id')->all());
 
-        return new DeviceResource($device->load(['location', 'ports.vlans', 'lifecycleEvents'])->loadCount('ports'));
+        $data = (new DeviceResource($device))->resolve($request);
+        $data['ports'] = array_map(fn (array $port) => $port + ['links' => array_values($links[$port['id']] ?? [])],
+            DevicePortResource::collection($device->ports)->resolve($request));
+
+        return response()->json(['data' => $data]);
+    }
+
+    /** @return array<string, array<string, array>> Port-ID → Verbindungen mit Gegenstelle */
+    private function portLinks(array $portIds): array
+    {
+        if ($portIds === []) {
+            return [];
+        }
+        $connections = Connection::query()
+            ->where(fn ($q) => $q->whereIn('port_a_id', $portIds)->orWhereIn('port_b_id', $portIds)
+                ->orWhereIn('expected_port_a_id', $portIds)->orWhereIn('expected_port_b_id', $portIds))
+            ->with(['portA.device', 'portB.device', 'expectedPortA.device', 'expectedPortB.device'])->get();
+        $own = array_flip($portIds);
+        $links = [];
+        foreach ($connections as $c) {
+            foreach ([['port_a_id', 'portB', 'actual'], ['port_b_id', 'portA', 'actual'], ['expected_port_a_id', 'expectedPortB', 'expected'], ['expected_port_b_id', 'expectedPortA', 'expected']] as [$column, $peerRelation, $kind]) {
+                $portId = $c->{$column};
+                if (! $portId || ! isset($own[$portId])) {
+                    continue;
+                }
+                $peer = $c->{$peerRelation};
+                $key = $c->id.'|'.($peer?->id ?? '-');
+                $links[$portId][$key] ??= [
+                    'connection_id' => $c->id, 'actual' => false, 'expected' => false, 'cable_type' => $c->cable_type, 'cable_name' => $c->cable_name,
+                    'peer' => $peer ? ['port_id' => $peer->id, 'port_name' => $peer->name, 'device_id' => $peer->device->id, 'device_name' => $peer->device->name, 'device_type' => $peer->device->type] : null,
+                ];
+                $links[$portId][$key][$kind] = true;
+            }
+        }
+
+        return $links;
     }
 
     /**

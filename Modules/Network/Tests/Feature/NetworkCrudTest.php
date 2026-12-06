@@ -48,6 +48,22 @@ class NetworkCrudTest extends TestCase
             ->assertJsonPath('data.site_id', $this->site->id)->assertJsonPath('data.location.path', 'Haus A / 1. OG / Serverraum / Rack 1');
     }
 
+    public function test_device_detail_lists_links_neighbors_and_clients_per_port(): void
+    {
+        $this->actingAs($this->technician());
+        $p1 = $this->port($this->switch, 'Port 1');
+        $pp = $this->port($this->patchpanel, '1.4/G.15');
+        Connection::factory()->between($p1, $pp)->create(['expected_port_a_id' => $p1->id, 'expected_port_b_id' => $pp->id]);
+        $p1->neighbors()->create(['remote_sys_name' => 'UDM', 'remote_chassis_id' => 'AA:BB:CC:00:00:10', 'remote_port_id' => 'Port 5', 'source' => 'unifi', 'first_seen_at' => now(), 'last_seen_at' => now()]);
+        $p1->nodes()->create(['mac_address' => 'DE:AD:BE:EF:00:01', 'first_seen_at' => now(), 'last_seen_at' => now()]);
+
+        $port = collect($this->getJson("/api/v1/devices/{$this->switch->id}")->assertOk()->json('data.ports'))->firstWhere('name', 'Port 1');
+
+        $this->assertSame(['PP-A1', '1.4/G.15', true, true], [$port['links'][0]['peer']['device_name'], $port['links'][0]['peer']['port_name'], $port['links'][0]['actual'], $port['links'][0]['expected']]);
+        $this->assertSame('UDM', $port['neighbors'][0]['sys_name']);
+        $this->assertSame('DE:AD:BE:EF:00:01', $port['nodes'][0]['mac_address']);
+    }
+
     public function test_rack_units_are_checked(): void
     {
         $this->actingAs($this->technician());

@@ -1,0 +1,148 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { Building, DoorOpen, Layers, Pencil, Plus, Server, Trash2 } from '@lucide/vue'
+import api, { errorMessage } from '../utils/api'
+import { useAuthStore } from '../stores/auth'
+import { useNetworkMeta } from '../utils/network'
+import CustomerTabs from '../components/CustomerTabs.vue'
+import ErrorBox from '../components/ErrorBox.vue'
+
+const props = defineProps({ id: { type: String, required: true } })
+const auth = useAuthStore()
+const meta = useNetworkMeta()
+
+const locations = ref([])
+const sites = ref([])
+const error = ref('')
+const form = ref(null)
+const canEdit = computed(() => auth.can('network.write'))
+
+const ICONS = { building: Building, floor: Layers, room: DoorOpen, rack: Server }
+const PARENT_TYPES = { building: [], floor: ['building'], room: ['building', 'floor'], rack: ['building', 'floor', 'room'] }
+
+const byId = computed(() => Object.fromEntries(locations.value.map((l) => [l.id, l])))
+function depth(l) {
+  let d = 0
+  for (let p = byId.value[l.parent_id]; p; p = byId.value[p.parent_id]) d++
+  return d
+}
+const parentOptions = computed(() =>
+  form.value ? locations.value.filter((l) => PARENT_TYPES[form.value.type].includes(l.type) && l.site_id === form.value.site_id && l.id !== form.value.id) : [],
+)
+
+async function load() {
+  error.value = ''
+  try {
+    const [l, c] = await Promise.all([api.get(`/api/v1/customers/${props.id}/locations`), api.get(`/api/v1/customers/${props.id}`)])
+    locations.value = l.data.data
+    sites.value = c.data.data.sites || []
+  } catch (e) {
+    error.value = errorMessage(e)
+  }
+}
+
+function create(parent = null) {
+  const childType = { building: 'floor', floor: 'room', room: 'rack' }[parent?.type] || 'building'
+  form.value = { type: childType, name: '', site_id: parent?.site_id || sites.value[0]?.id || '', parent_id: parent?.id || null, rack_units: null, max_load_kg: null, floor_area_m2: null, description: '' }
+}
+function edit(l) {
+  form.value = { ...l }
+}
+async function save() {
+  const f = form.value
+  const payload = {
+    type: f.type, name: f.name, site_id: f.site_id, parent_id: f.parent_id || null, description: f.description || null,
+    rack_units: f.type === 'rack' ? f.rack_units || null : null,
+    max_load_kg: f.type === 'rack' ? f.max_load_kg || null : null,
+    floor_area_m2: f.type === 'room' ? f.floor_area_m2 || null : null,
+  }
+  try {
+    if (f.id) await api.patch(`/api/v1/locations/${f.id}`, payload)
+    else await api.post(`/api/v1/customers/${props.id}/locations`, payload)
+    form.value = null
+    load()
+  } catch (e) {
+    error.value = errorMessage(e)
+  }
+}
+async function remove(l) {
+  if (!confirm(`„${l.path}“ löschen?`)) return
+  try {
+    await api.delete(`/api/v1/locations/${l.id}`)
+    load()
+  } catch (e) {
+    error.value = errorMessage(e)
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div>
+    <CustomerTabs :customer-id="id" />
+    <div class="space-y-4">
+      <ErrorBox :message="error" />
+      <div class="flex items-center justify-between">
+        <p class="text-sm text-gray-400">Gebäude, Etagen, Räume und Racks je Standort.</p>
+        <button v-if="canEdit" class="btn-primary" :disabled="!sites.length" @click="create()"><Plus class="h-4 w-4" /> Gebäude</button>
+      </div>
+      <p v-if="!sites.length" class="text-sm text-amber-400">Zuerst in der Übersicht einen Standort anlegen.</p>
+
+      <form v-if="form" class="card grid gap-3 md:grid-cols-3" @submit.prevent="save">
+        <div>
+          <label class="label">Typ</label>
+          <select v-model="form.type" class="input" :disabled="!!form.id">
+            <option v-for="(text, key) in meta?.location_types" :key="key" :value="key">{{ text }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">Name</label>
+          <input v-model="form.name" class="input" placeholder="z. B. 1.04" required />
+        </div>
+        <div>
+          <label class="label">Standort</label>
+          <select v-model="form.site_id" class="input" required>
+            <option v-for="s in sites" :key="s.id" :value="s.id">{{ s.name }}</option>
+          </select>
+        </div>
+        <div v-if="form.type !== 'building'" class="md:col-span-2">
+          <label class="label">Liegt in</label>
+          <select v-model="form.parent_id" class="input">
+            <option :value="null">– direkt am Standort –</option>
+            <option v-for="p in parentOptions" :key="p.id" :value="p.id">{{ p.path }}</option>
+          </select>
+        </div>
+        <div v-if="form.type === 'rack'" class="flex gap-2">
+          <div><label class="label">Höhe (HE)</label><input v-model.number="form.rack_units" type="number" min="1" max="60" class="input" /></div>
+          <div><label class="label">Traglast kg</label><input v-model.number="form.max_load_kg" type="number" min="0" class="input" /></div>
+        </div>
+        <div v-if="form.type === 'room'">
+          <label class="label">Fläche m²</label><input v-model.number="form.floor_area_m2" type="number" min="0" step="0.1" class="input" />
+        </div>
+        <textarea v-model="form.description" class="input md:col-span-3" rows="2" placeholder="Beschreibung" />
+        <div class="flex justify-end gap-2 md:col-span-3">
+          <button type="button" class="btn-secondary" @click="form = null">Abbrechen</button>
+          <button class="btn-primary">Speichern</button>
+        </div>
+      </form>
+
+      <div class="card divide-y divide-gray-800 p-0">
+        <div v-for="l in locations" :key="l.id" class="flex items-center justify-between gap-2 px-4 py-2 hover:bg-gray-900/50">
+          <div class="flex min-w-0 items-center gap-2" :style="{ paddingLeft: `${depth(l) * 1.25}rem` }">
+            <component :is="ICONS[l.type]" class="h-4 w-4 shrink-0 text-gray-500" />
+            <RouterLink :to="{ name: 'customer-devices', params: { id }, query: { location_id: l.id } }" class="truncate hover:text-blue-400">{{ l.name }}</RouterLink>
+            <span class="text-xs text-gray-500">{{ meta?.location_types?.[l.type] }}<template v-if="l.rack_units"> · {{ l.rack_units }} HE</template></span>
+            <span v-if="l.devices_count" class="rounded bg-gray-800 px-1.5 text-xs text-gray-400">{{ l.devices_count }} Geräte</span>
+          </div>
+          <div v-if="canEdit" class="flex shrink-0 gap-1">
+            <button v-if="l.type !== 'rack'" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="Darin anlegen" @click="create(l)"><Plus class="h-4 w-4" /></button>
+            <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" @click="edit(l)"><Pencil class="h-4 w-4" /></button>
+            <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" @click="remove(l)"><Trash2 class="h-4 w-4" /></button>
+          </div>
+        </div>
+        <p v-if="!locations.length" class="px-4 py-3 text-sm text-gray-500">Noch keine Orte.</p>
+      </div>
+    </div>
+  </div>
+</template>

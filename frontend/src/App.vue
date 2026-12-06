@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Building2, KeyRound, LogOut, PlugZap, Network } from '@lucide/vue'
+import { Building2, KeyRound, LogOut, PlugZap, Network, Search } from '@lucide/vue'
 import { useAuthStore } from './stores/auth'
 
 const auth = useAuthStore()
@@ -11,6 +11,7 @@ const showShell = computed(() => auth.user && !route.meta.guest)
 
 const nav = computed(() =>
   [
+    { to: '/search', label: 'Suche', icon: Search },
     { to: '/customers', label: 'Kunden', icon: Building2 },
     { to: '/settings/tokens', label: 'API-Tokens', icon: KeyRound },
     { to: '/settings/integrations', label: 'Integrationen', icon: PlugZap, permission: 'integrations.manage' },
