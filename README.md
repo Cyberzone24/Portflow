@@ -15,9 +15,10 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Rechte | Rollen Administrator, Techniker, Leser. Kundenzugriff je Benutzer einschränkbar. Alle Änderungen landen im Aktivitätsprotokoll. |
 | Kunden und Standorte | Kunden kommen aus Cybertools, sonst lokal. Mehrere Standorte je Kunde, der Hauptstandort wird aus der Kundenanschrift angelegt. |
 | Cybertools | Abgleich alle 15 min: Kunden, Verträge (→ Leistungsmerkmale), Inventar mit MACs. Doku-Link je Kunde wird in Cybertools gesetzt. |
-| UniFi | Konsolen je Kunde (lokal oder Cloud Connector), Verbindungstest, Spike-Befehl `unifi:probe` |
+| Netzwerk | Gebäude/Etagen/Räume/Racks, Geräte mit Ports (Patchpanel/Switch in einem Schritt), Verbindungen, Dose erfassen (`record_link`), Kabelverfolgung, Portview, Soll/Ist-Abweichungen (Drift), Journal, Suche (auch Client-MAC) |
+| UniFi | Konsolen je Kunde (lokal oder Cloud Connector), lesender Abgleich alle 30 min (Geräte, Ports, VLANs, LLDP, Clients, Netze), Spike-Befehl `unifi:probe` |
 
-Noch nicht portiert (folgt in M2): Netzwerkdomäne (Räume, Racks, Geräte, Ports, Patchfelder, Verbindungen, `record_link`), SNMP, Journal, Anbindung des CLI an die neue API.
+Noch nicht portiert: SNMP-Abgleich, Schwachstellen-Scan mit Sensoren, Konfigurationsprüfungen (M3 ff.).
 
 ## Module
 
@@ -26,7 +27,8 @@ Modules/
   UserManagement   Anmeldung (FreeIPA/lokal), Rollen, Benutzer, API-Tokens
   Customers        Kunden, Standorte, Zuordnung Benutzer ↔ Kunde
   Cybertools       Token-API-Client, Abgleich, Doku-Links
-  Unifi            Konsolen, API-Client, Probe (Spike)
+  Network          Orte, Geräte, Ports, Verbindungen, VLANs/IP-Bereiche, record_link, Trace, Portview, Drift, Journal
+  Unifi            Konsolen, API-Client, Abgleich, Probe (Spike)
 ```
 
 Jedes Modul bringt Migrationen, Routen (`/api/v1/…`), Konfiguration und Tests mit. Die Basis dafür ist `App\Support\ModuleServiceProvider`.
@@ -119,6 +121,25 @@ php artisan unifi:probe <konsolen-uuid>
 - Der Bericht liegt unter `storage/app/private/unifi-probe/probe-*.json`. Er enthält Feldpfade und Fähigkeiten (Port-Liste, PoE, VLAN, LLDP, Client-Port, Uplink, Firmware, Netze, WLANs), aber **keine Werte**.
 - Mit `--samples` kommen maskierte Beispielwerte dazu (MACs, IPs, Namen gekürzt).
 - `--no-legacy` überspringt die inoffizielle API.
+
+## UniFi-Abgleich: `unifi:sync`
+
+Der Abgleich schreibt nur **Ist-Daten**. Soll (Dokumentation) bleibt unangetastet, Abweichungen zeigt die Drift-Ansicht.
+
+```bash
+php artisan unifi:sync                  # alle Konsolen mit aktivem Abgleich
+php artisan unifi:sync "UDM Zentrale"   # eine Konsole (Name oder ID)
+```
+
+- Geräte werden über MAC, Seriennummer oder eindeutigen Namen zugeordnet. Neue Geräte landen ohne Ort im *Eingangskorb* (`GET …/devices?unplaced=1`), mit Journal-Eintrag. Name, Ort und Typ bestehender Geräte ändert der Abgleich nicht.
+- Ports: Status, Geschwindigkeit, PoE-Leistung und VLANs (Port-Profil bzw. Override). Neu angelegte Ports übernehmen die VLANs zusätzlich als Soll.
+- LLDP-Nachbarn und Uplinks (auch bei Access Points ohne LLDP), Clients als Sichtung *MAC an Port* (Aufbewahrung 90 Tage).
+- Netze werden zu VLANs und IP-Bereichen. Eigene Einträge werden nur ergänzt.
+- Bevorzugt wird die Controller-API, weil nur sie VLANs, LLDP und Client-Ports liefert. Ist sie nicht nutzbar, reicht die offizielle API für Geräte und Ports; der Status steht dann auf `partial`.
+- Mehrere UniFi-Sites: je Site eine Konsole mit `unifi_site` anlegen.
+- Intervall über `UNIFI_SYNC_EVERY_MINUTES` (0 = nur manuell), in der Oberfläche bzw. per `POST /api/v1/unifi-consoles/{id}/sync` sofort.
+
+Die Feldzuordnung steht vollständig in `Modules/Unifi/Services/UnifiMapper.php` und wird mit den Probe-Berichten echter Konsolen abgeglichen.
 
 ## CLI
 

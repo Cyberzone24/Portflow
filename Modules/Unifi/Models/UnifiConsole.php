@@ -18,7 +18,7 @@ class UnifiConsole extends Model
 
     public const MODE_CLOUD = 'cloud';
 
-    protected $fillable = ['customer_id', 'site_id', 'name', 'mode', 'base_url', 'console_id', 'network_path', 'api_key', 'verify_tls'];
+    protected $fillable = ['customer_id', 'site_id', 'name', 'mode', 'base_url', 'console_id', 'network_path', 'unifi_site', 'api_key', 'verify_tls', 'sync_enabled'];
 
     protected $hidden = ['api_key'];
 
@@ -29,13 +29,16 @@ class UnifiConsole extends Model
             'verify_tls' => 'boolean',
             'last_probe_at' => 'datetime',
             'last_probe_summary' => 'array',
+            'sync_enabled' => 'boolean',
+            'last_sync_at' => 'datetime',
+            'last_sync_stats' => 'array',
         ];
     }
 
     public function getActivitylogOptions(): LogOptions
     {
         // Schlüssel nie ins Änderungsprotokoll
-        return LogOptions::defaults()->logOnly(['name', 'mode', 'base_url', 'console_id', 'verify_tls', 'site_id'])->logOnlyDirty()->dontSubmitEmptyLogs();
+        return LogOptions::defaults()->logOnly(['name', 'mode', 'base_url', 'console_id', 'unifi_site', 'verify_tls', 'sync_enabled', 'site_id'])->logOnlyDirty()->dontSubmitEmptyLogs();
     }
 
     public function customer(): BelongsTo
