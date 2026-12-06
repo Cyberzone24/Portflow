@@ -1,22 +1,29 @@
-"""LLDP capture using scapy.
+"""LLDP-Erfassung mit scapy.
 
-Listens on the chosen interface for the next LLDP frame (EtherType 0x88cc)
-and returns the parsed neighbour info. Requires raw socket capability
-(CAP_NET_RAW on Linux, Npcap on Windows).
+Wartet auf der gewählten Schnittstelle auf den nächsten LLDP-Frame (EtherType 0x88cc) und liefert die
+Nachbar-Daten. Braucht Raw-Socket-Rechte (Linux: CAP_NET_RAW, Windows: Npcap).
 """
 
 from __future__ import annotations
 
 import platform
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
-# Scapy is heavy; import lazily so non-capture commands stay fast.
+LLDP_ETHERTYPE = 0x88CC
+
+
+class CaptureUnavailable(RuntimeError):
+    """Mitschnitt auf diesem System nicht möglich (fehlende Bibliothek oder Rechte)."""
+
+
 def _import_scapy():
-    from scapy.all import sniff  # noqa: F401  (re-exported)
-    from scapy.contrib import lldp  # noqa: F401
-    from scapy.layers.l2 import Ether  # noqa: F401
-    return sniff, lldp, Ether
+    try:
+        from scapy.all import sniff  # noqa: F401
+        from scapy.contrib import lldp as _lldp  # noqa: F401  (registriert die LLDP-Schichten)
+    except ImportError as exc:  # pragma: no cover - Installationsfehler
+        raise CaptureUnavailable(f"scapy ist nicht installiert ({exc}). Bitte `pip install -e .` im Ordner cli ausführen.") from exc
+    return sniff
 
 
 @dataclass
@@ -52,109 +59,118 @@ def _format_mac(raw: bytes) -> str:
     return ":".join(f"{b:02x}" for b in raw)
 
 
-def _decode_chassis(tlv) -> str:
-    sub = getattr(tlv, "subtype", None)
-    val = getattr(tlv, "id", b"") or b""
-    if isinstance(val, str):
-        return val
-    if sub == 4 and len(val) == 6:  # MAC address
-        return _format_mac(val)
-    try:
-        return val.decode("utf-8", errors="ignore")
-    except Exception:
-        return val.hex()
+def _field(layer: Any, name: str) -> Any:
+    """Feld genau dieser TLV lesen.
+
+    getattr() löst unbekannte Attribute in scapy über die folgenden Schichten auf. So landete früher die
+    System-Beschreibung im System-Namen (B-09). Deshalb nur die eigenen Felder der Schicht lesen.
+    """
+    fields = getattr(layer, "fields", {}) or {}
+    if name in fields:
+        return fields[name]
+    return (getattr(layer, "default_fields", {}) or {}).get(name)
 
 
-def _decode_port(tlv) -> str:
-    val = getattr(tlv, "id", b"") or b""
-    if isinstance(val, str):
-        return val
-    sub = getattr(tlv, "subtype", None)
-    if sub == 3 and len(val) == 6:  # MAC
-        return _format_mac(val)
-    try:
-        return val.decode("utf-8", errors="ignore").strip("\x00")
-    except Exception:
-        return val.hex()
+def _text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="ignore").strip("\x00").strip()
+    return str(value).strip("\x00").strip()
 
 
-def _decode_text(tlv) -> str:
-    raw = getattr(tlv, "description", b"") or b""
-    if isinstance(raw, str):
-        return raw.strip("\x00")
-    try:
-        return raw.decode("utf-8", errors="ignore").strip("\x00")
-    except Exception:
-        return raw.hex()
+def _decode_id(layer: Any, mac_subtype: int) -> str:
+    value = _field(layer, "id")
+    if isinstance(value, bytes) and _field(layer, "subtype") == mac_subtype and len(value) == 6:
+        return _format_mac(value)
+    return _text(value)
 
 
-def _decode_mgmt(tlv) -> str:
-    addr = getattr(tlv, "management_address", b"") or b""
-    sub = getattr(tlv, "management_address_subtype", None)
+def _decode_mgmt(layer: Any) -> str:
+    addr = _field(layer, "management_address") or b""
+    sub = _field(layer, "management_address_subtype")
     if isinstance(addr, str):
         return addr
-    # 1 = IPv4, 2 = IPv6
-    if sub == 1 and len(addr) == 4:
+    if sub == 1 and len(addr) == 4:  # IPv4
         return ".".join(str(b) for b in addr)
-    if sub == 2 and len(addr) == 16:
+    if sub == 2 and len(addr) == 16:  # IPv6
         return ":".join(addr.hex()[i : i + 4] for i in range(0, 32, 4))
     if len(addr) == 6:
         return _format_mac(addr)
     return addr.hex() if addr else ""
 
 
-def capture(iface: str, timeout: int = 120) -> LldpNeighbour:
-    """Block until one LLDP frame arrives or the timeout elapses."""
-    from datetime import datetime, timezone
-
-    sniff, lldp, _Ether = _import_scapy()
-
-    pkts = sniff(
-        iface=iface,
-        filter="ether proto 0x88cc",
-        timeout=timeout,
-        count=1,
-        store=True,
-    )
-    if not pkts:
-        raise TimeoutError(
-            f"No LLDP frame received on {iface!r} within {timeout}s. "
-            "Check that the cable is plugged in and the switch advertises LLDP."
-        )
-
-    pkt = pkts[0]
-    n = LldpNeighbour(captured_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
-
-    # Walk through stacked LLDPDU* layers.
+def parse(pkt: Any, captured_at: str = "") -> LldpNeighbour:
+    """LLDP-Frame (scapy-Paket) in Nachbar-Daten übersetzen."""
+    n = LldpNeighbour(captured_at=captured_at)
     layer = pkt
-    while layer is not None:
+    while layer is not None and layer.__class__.__name__ != "NoPayload":
         cls = layer.__class__.__name__
         if cls == "LLDPDUChassisID":
-            n.chassis_id = _decode_chassis(layer)
+            n.chassis_id = _decode_id(layer, mac_subtype=4)
         elif cls == "LLDPDUPortID":
-            n.port_id = _decode_port(layer)
+            n.port_id = _decode_id(layer, mac_subtype=3)
         elif cls == "LLDPDUPortDescription":
-            n.port_desc = _decode_text(layer)
+            n.port_desc = _text(_field(layer, "description"))
         elif cls == "LLDPDUSystemName":
-            n.sys_name = _decode_text(layer)
+            n.sys_name = _text(_field(layer, "system_name"))
         elif cls == "LLDPDUSystemDescription":
-            n.sys_desc = _decode_text(layer)
-        elif cls == "LLDPDUManagementAddress":
+            n.sys_desc = _text(_field(layer, "description"))
+        elif cls == "LLDPDUManagementAddress" and not n.mgmt_address:
             n.mgmt_address = _decode_mgmt(layer)
         elif cls == "LLDPDUGenericOrganisationSpecific":
-            # IEEE 802.1 Port VLAN ID TLV: OUI 00-80-c2, subtype 1, payload = 2 bytes pvid.
-            oui = getattr(layer, "org_code", None)
-            sub = getattr(layer, "subtype", None)
-            data = getattr(layer, "data", b"") or b""
-            if oui in (0x0080C2, b"\x00\x80\xc2") and sub == 1 and len(data) >= 2:
+            # IEEE 802.1 Port VLAN ID: OUI 00-80-c2, Subtyp 1, 2 Byte PVID
+            oui = _field(layer, "org_code")
+            data = _field(layer, "data") or b""
+            if oui in (0x0080C2, b"\x00\x80\xc2") and _field(layer, "subtype") == 1 and len(data) >= 2:
                 n.pvid = int.from_bytes(data[:2], "big")
-        layer = layer.payload if hasattr(layer, "payload") and layer.payload else None
-
+        layer = getattr(layer, "payload", None)
     return n
 
 
+def _is_lldp(pkt: Any) -> bool:
+    return getattr(pkt, "type", None) == LLDP_ETHERTYPE
+
+
+def capture(iface: str, timeout: int = 120) -> LldpNeighbour:
+    """Blockiert, bis ein LLDP-Frame ankommt oder die Wartezeit abläuft."""
+    from datetime import datetime, timezone
+
+    sniff = _import_scapy()
+    try:
+        pkts = sniff(iface=iface, filter=f"ether proto {LLDP_ETHERTYPE:#06x}", timeout=timeout, count=1, store=True)
+    except PermissionError:
+        raise
+    except Exception as exc:
+        if "libpcap" not in str(exc).lower() and "filter" not in str(exc).lower():
+            raise CaptureUnavailable(f"Mitschnitt auf {iface!r} nicht möglich: {exc}") from exc
+        # Ohne libpcap kein BPF-Filter (B-10): unter Linux trotzdem mitschneiden und in Python filtern
+        if platform.system() != "Linux":
+            raise CaptureUnavailable(
+                "Npcap fehlt oder ist nicht im WinPcap-kompatiblen Modus installiert (https://npcap.com/)."
+                if platform.system() == "Windows"
+                else f"libpcap fehlt ({exc}). Bitte libpcap installieren."
+            ) from exc
+        try:
+            pkts = sniff(iface=iface, lfilter=_is_lldp, timeout=timeout, count=1, store=True)
+        except PermissionError:
+            raise
+        except Exception as exc2:
+            raise CaptureUnavailable(
+                f"Mitschnitt auf {iface!r} nicht möglich: {exc2}. Abhilfe: libpcap installieren "
+                "(Debian/Ubuntu: sudo apt install libpcap0.8)."
+            ) from exc2
+
+    if not pkts:
+        raise TimeoutError(
+            f"Kein LLDP-Frame auf {iface!r} innerhalb von {timeout}s. "
+            "Ist das Kabel gesteckt und sendet der Switch LLDP?"
+        )
+    return parse(pkts[0], datetime.now(timezone.utc).isoformat(timespec="seconds"))
+
+
 def list_interfaces() -> list[str]:
-    """Best-effort list of usable network interfaces."""
+    """Verfügbare Netzwerkschnittstellen (bestmöglich)."""
     try:
         from scapy.all import get_if_list  # type: ignore
 

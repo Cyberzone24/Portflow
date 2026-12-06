@@ -78,8 +78,21 @@ jobs:
           npm ci --no-audit --no-fund
           VITE_API_URL=same-origin npm run build
 
+  cli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: CLI-Tests
+        working-directory: cli
+        run: |
+          pip install -e . pytest
+          python -m pytest -q tests
+
   image:
-    needs: [tests, frontend]
+    needs: [tests, frontend, cli]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

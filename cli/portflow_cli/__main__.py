@@ -1,9 +1,8 @@
-"""Command line entry point: pfcli ..."""
+"""Kommandozeile: pfcli …"""
 
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from typing import Any
 
@@ -12,33 +11,13 @@ from rich.console import Console
 from rich.prompt import Confirm, Prompt
 from rich.table import Table
 
-from . import __version__, api, config, lldp, queue
+from . import __version__, api, config, lldp, payload as pl, queue
 
 console = Console()
 
-DEVICE_TYPES: list[tuple[str, str]] = [
-    ("notebook", "Notebook"),
-    ("desktop", "Desktop"),
-    ("thinclient", "Thinclient"),
-    ("phone", "Telefon"),
-    ("printer", "Drucker"),
-    ("accesspoint", "Accesspoint"),
-    ("server", "Server"),
-    ("switch", "Switch"),
-    ("router", "Router"),
-    ("firewall", "Firewall"),
-    ("loadbalancer", "Loadbalancer"),
-    ("storage", "Storage"),
-    ("sensor", "Sensor"),
-    ("ups", "USV"),
-    ("pdu", "PDU"),
-]
-DEVICE_TYPE_LABELS = {value: label for value, label in DEVICE_TYPES}
 
-
-def _device_label(device_type: str) -> str:
-    normalized = str(device_type or "").strip().lower()
-    return DEVICE_TYPE_LABELS.get(normalized, normalized or "Gerät")
+def _interactive() -> bool:
+    return sys.stdin.isatty()
 
 
 def _pick_select(message: str, choices: list[tuple[str, str]], default: str | None = None) -> str | None:
@@ -46,11 +25,7 @@ def _pick_select(message: str, choices: list[tuple[str, str]], default: str | No
         import questionary
         from questionary import Choice
 
-        return questionary.select(
-            message,
-            choices=[Choice(title=title, value=value) for value, title in choices],
-            default=default,
-        ).ask()
+        return questionary.select(message, choices=[Choice(title=t, value=v) for v, t in choices], default=default).ask()
     except Exception:
         console.print(f"[bold]{message}:[/]")
         for index, (value, title) in enumerate(choices, 1):
@@ -63,154 +38,70 @@ def _pick_select(message: str, choices: list[tuple[str, str]], default: str | No
 
 
 def _pick_device_type(default: str = "notebook") -> str:
-    choices = [(value, f"{label} ({value})") for value, label in DEVICE_TYPES]
-    return _pick_select("Gerätetyp", choices, default=default) or default
-
-
-def _expand_outlet_ports(raw_outlet: str) -> list[str]:
-    text = re.sub(r"\s+", "", str(raw_outlet or "").strip())
-    if text == "":
-        return []
-    match = re.match(r"^(?P<prefix>.*?)(?P<start>\d+)-(?P<end>\d+)$", text)
-    if not match:
-        return [text]
-    prefix = match.group("prefix")
-    start_text = match.group("start")
-    end_text = match.group("end")
-    start = int(start_text)
-    end = int(end_text)
-    step = 1 if end >= start else -1
-    width = max(len(start_text), len(end_text))
-    return [f"{prefix}{number:0{width}d}" for number in range(start, end + step, step)]
-
-
-def _infer_paired_outlet(raw_outlet: str) -> tuple[str, list[str]] | None:
-    text = re.sub(r"\s+", "", str(raw_outlet or "").strip())
-    match = re.match(r"^(?P<prefix>.*?)(?P<number>\d+)$", text)
-    if text == "" or match is None:
-        return None
-    prefix = match.group("prefix")
-    number_text = match.group("number")
-    number = int(number_text)
-    first = number if number % 2 == 1 else number - 1
-    second = first + 1
-    if first <= 0:
-        return None
-    width = len(number_text)
-    ports = [f"{prefix}{first:0{width}d}", f"{prefix}{second:0{width}d}"]
-    caption = f"{prefix}{first:0{width}d}-{second:0{width}d}"
-    return caption, ports
-
-
-def _normalize_outlet(raw_outlet: str, preferred_recorded_port: str | None = None) -> tuple[str, list[str], str]:
-    text = re.sub(r"\s+", "", str(raw_outlet or "").strip())
-    outlet_ports = _expand_outlet_ports(text)
-    if not outlet_ports:
-        return "", [], ""
-    if len(outlet_ports) == 1:
-        paired = _infer_paired_outlet(outlet_ports[0])
-        if paired is not None:
-            outlet_caption, outlet_ports = paired
-            recorded_outlet_port = preferred_recorded_port or text or outlet_ports[0]
-            if recorded_outlet_port not in outlet_ports:
-                recorded_outlet_port = outlet_ports[0]
-            return outlet_caption, outlet_ports, recorded_outlet_port
-    recorded_outlet_port = preferred_recorded_port or outlet_ports[0]
-    if recorded_outlet_port not in outlet_ports:
-        recorded_outlet_port = outlet_ports[0]
-    return text, outlet_ports, recorded_outlet_port
+    choices = [(value, f"{label} ({value})") for value, label in pl.DEVICE_TYPES]
+    return _pick_select("Gerätetyp", choices, default=pl.device_type(default, "notebook")) or default
 
 
 def _choose_recorded_port(outlet_ports: list[str], default: str | None = None) -> str:
-    if not outlet_ports:
-        return ""
-    if len(outlet_ports) == 1:
-        return outlet_ports[0]
-    choices = [(port, port) for port in outlet_ports]
-    picked = _pick_select(
-        "Welcher Port der Dose wurde gerade aufgenommen?",
-        choices,
-        default=default or outlet_ports[0],
-    )
+    if len(outlet_ports) <= 1:
+        return outlet_ports[0] if outlet_ports else ""
+    picked = _pick_select("Welcher Port der Dose wurde gerade aufgenommen?", [(p, p) for p in outlet_ports], default=default or outlet_ports[0])
     return picked or default or outlet_ports[0]
 
 
 def _print_neighbour(neighbour: lldp.LldpNeighbour) -> None:
-    table = Table(title="LLDP neighbour", box=box.SIMPLE_HEAVY, show_header=False)
-    rows = [
-        ("System name", neighbour.sys_name or "—"),
-        ("Mgmt address", neighbour.mgmt_address or "—"),
-        ("Chassis ID", neighbour.chassis_id or "—"),
-        ("Port ID", neighbour.port_id or "—"),
-        ("Port description", neighbour.port_desc or "—"),
-        ("PVID", str(neighbour.pvid) if neighbour.pvid is not None else "—"),
-    ]
-    for key, value in rows:
-        table.add_row(f"[bold]{key}[/]", value)
+    table = Table(title="LLDP-Nachbar", box=box.SIMPLE_HEAVY, show_header=False)
+    for key, value in (
+        ("System-Name", neighbour.sys_name),
+        ("System-Beschreibung", neighbour.sys_desc),
+        ("Management-Adresse", neighbour.mgmt_address),
+        ("Chassis-ID", neighbour.chassis_id),
+        ("Port-ID", neighbour.port_id),
+        ("Port-Beschreibung", neighbour.port_desc),
+        ("PVID", str(neighbour.pvid) if neighbour.pvid is not None else ""),
+    ):
+        table.add_row(f"[bold]{key}[/]", value or "—")
     console.print(table)
 
 
-def _build_payload(
-    room: str,
-    outlet_caption: str,
-    recorded_outlet_port: str,
-    outlet_ports: list[str],
-    neighbour: lldp.LldpNeighbour | None,
-    expected_device: dict[str, Any] | None,
-    force: bool,
-) -> dict[str, Any]:
-    payload: dict[str, Any] = {
-        "schema_version": 2,
-        "room": room,
-        "outlet_caption": outlet_caption,
-        "recorded_outlet_port": recorded_outlet_port,
-        "outlet_ports": outlet_ports,
-        "reserved_outlet_ports": [port for port in outlet_ports if port != recorded_outlet_port],
-        "lldp": neighbour.as_lldp_dict() if neighbour is not None else {},
-    }
-    if expected_device:
-        payload["expected_device"] = expected_device
-    if force:
-        payload["force"] = True
-    return payload
-
-
 def _record_summary(record: queue.Record) -> dict[str, str]:
-    payload = record.payload or {}
-    lldp_data = payload.get("lldp", {}) if isinstance(payload, dict) else {}
-    expected = payload.get("expected_device") if isinstance(payload, dict) else None
-    outlet_ports = payload.get("outlet_ports") if isinstance(payload, dict) else None
-    outlet_caption = str(payload.get("outlet_caption") or "")
-    if outlet_caption == "" and isinstance(outlet_ports, list) and outlet_ports:
-        outlet_caption = ", ".join(str(port) for port in outlet_ports)
+    p = pl.upgrade(record.payload or {})
+    lldp_data = p.get("lldp") or {}
+    expected = p.get("expected_device") or {}
     return {
         "id": str(record.id),
         "captured_at": record.captured_at,
-        "room": str(payload.get("room") or ""),
-        "outlet": outlet_caption,
-        "recorded_port": str(payload.get("recorded_outlet_port") or payload.get("outlet_caption") or ""),
-        "switch": str(lldp_data.get("sys_name") or lldp_data.get("mgmt_address") or ""),
+        "customer": str(p.get("customer") or ""),
+        "room": str(p.get("room") or ""),
+        "outlet": str(p.get("outlet_caption") or ", ".join(p.get("outlet_ports") or [])),
+        "recorded_port": str(p.get("recorded_port") or ""),
+        "switch": str(lldp_data.get("sys_name") or lldp_data.get("mgmt_address") or lldp_data.get("chassis_id") or ""),
         "switch_port": str(lldp_data.get("port_id") or lldp_data.get("port_desc") or ""),
-        "device": str((expected or {}).get("caption") or ""),
+        "device": " ".join(x for x in (str(expected.get("name") or ""), f"[{expected['mac']}]" if expected.get("mac") else "") if x),
         "status": record.status,
         "note": str(record.last_error or record.server_link or ""),
     }
 
 
 def _print_record(record: queue.Record) -> None:
-    summary = _record_summary(record)
-    payload = record.payload or {}
-    table = Table(title=f"Record #{record.id}", box=box.SIMPLE_HEAVY, show_header=False)
-    table.add_row("[bold]Status[/]", summary["status"])
-    table.add_row("[bold]Erfasst am[/]", summary["captured_at"])
-    table.add_row("[bold]Raum[/]", summary["room"] or "—")
-    table.add_row("[bold]Dose[/]", summary["outlet"] or "—")
-    table.add_row("[bold]Aufgenommener Port[/]", summary["recorded_port"] or "—")
-    table.add_row("[bold]Vorgemerkte Ports[/]", ", ".join(payload.get("reserved_outlet_ports") or []) or "—")
-    table.add_row("[bold]Switch[/]", summary["switch"] or "—")
-    table.add_row("[bold]Switch-Port[/]", summary["switch_port"] or "—")
-    table.add_row("[bold]Endgerät[/]", summary["device"] or "—")
-    table.add_row("[bold]Hinweis[/]", summary["note"] or "—")
+    s = _record_summary(record)
+    p = pl.upgrade(record.payload or {})
+    table = Table(title=f"Datensatz #{record.id}", box=box.SIMPLE_HEAVY, show_header=False)
+    for key, value in (
+        ("Status", s["status"]),
+        ("Erfasst am", s["captured_at"]),
+        ("Kunde", s["customer"] or "(Standardkunde)"),
+        ("Raum", s["room"]),
+        ("Dose", s["outlet"]),
+        ("Aufgenommener Port", s["recorded_port"]),
+        ("Weitere Dosen-Ports", ", ".join(x for x in p.get("outlet_ports") or [] if x != s["recorded_port"])),
+        ("Switch", s["switch"]),
+        ("Switch-Port", s["switch_port"]),
+        ("Endgerät", s["device"]),
+        ("Ersetzen erlaubt (force)", "ja" if p.get("force") else "nein"),
+        ("Hinweis", s["note"]),
+    ):
+        table.add_row(f"[bold]{key}[/]", value or "—")
     console.print(table)
 
 
@@ -219,281 +110,267 @@ def _pick_interface(preferred_iface: str | None) -> str | None:
         return preferred_iface
     interfaces = lldp.list_interfaces()
     if not interfaces:
-        console.print("[red]No network interfaces detected.[/]")
+        console.print("[red]Keine Netzwerkschnittstelle gefunden.[/]")
         return None
-    return _pick_select("Capture interface", [(iface, iface) for iface in interfaces], default=interfaces[0])
+    return _pick_select("Schnittstelle für den Mitschnitt", [(i, i) for i in interfaces], default=interfaces[0])
 
 
-def _collect_expected_device(
-    args: argparse.Namespace,
-    *,
-    existing: dict[str, Any] | None = None,
-    interactive: bool = True,
-) -> dict[str, Any] | None:
-    arg_requested = any(value not in (None, "") for value in (args.expected_device, args.expected_type))
-    if interactive and not arg_requested:
+def _collect_expected_device(args: argparse.Namespace, *, existing: dict[str, Any] | None = None, interactive: bool = True) -> dict[str, Any] | None:
+    requested = any(getattr(args, k, None) not in (None, "") for k in ("expected_device", "expected_type", "expected_mac"))
+    if interactive and not requested:
         if not Confirm.ask("Endgerät an dieser Dose erfassen?", default=existing is not None):
             return None
-    elif not interactive and not arg_requested and existing is None:
+    elif not requested and existing is None:
+        return None
+    existing = existing or {}
+
+    dtype = args.expected_type or (_pick_device_type(existing.get("type") or "notebook") if interactive else existing.get("type") or "other")
+    dtype = pl.device_type(dtype)
+    name_default = str(args.expected_device or existing.get("name") or pl.device_label(dtype))
+    name = args.expected_device or (Prompt.ask("Gerätename", default=name_default) if interactive else name_default)
+    name = str(name or "").strip()
+    if name == "":
         return None
 
-    dtype_default = str(args.expected_type or (existing or {}).get("type") or "notebook")
-    dtype = args.expected_type or (_pick_device_type(dtype_default) if interactive else dtype_default)
-    caption_default = str(args.expected_device or (existing or {}).get("caption") or _device_label(dtype))
-    caption = args.expected_device or (Prompt.ask("Gerätename", default=caption_default) if interactive else caption_default)
-    caption = str(caption or "").strip()
-    if caption == "":
-        return None
+    mac_input = args.expected_mac
+    if mac_input is None and interactive:
+        mac_input = Prompt.ask("MAC-Adresse (optional)", default=str(existing.get("mac") or ""))
+    mac_input = str(mac_input if mac_input is not None else existing.get("mac") or "").strip()
+    mac = pl.normalize_mac(mac_input) if mac_input else None
+    if mac_input and mac is None:
+        raise SystemExit(f"Ungültige MAC-Adresse: {mac_input}")
 
-    return {"caption": caption, "type": str(dtype).strip().lower()}
-
-
-def _collect_force_flag(
-    args: argparse.Namespace,
-    *,
-    existing: bool = False,
-    interactive: bool = True,
-) -> bool:
-    force_arg = getattr(args, "force", None)
-    if force_arg is not None:
-        return bool(force_arg)
-    if interactive:
-        return bool(Confirm.ask("Konflikte beim Sync überschreiben?", default=existing))
-    return bool(existing)
+    device = {"name": name, "type": dtype}
+    if mac:
+        device["mac"] = mac
+    return device
 
 
-def _payload_from_record_interactive(record: queue.Record, args: argparse.Namespace) -> dict[str, Any]:
-    payload = dict(record.payload or {})
-    room_default = str(payload.get("room") or "")
-    if args.room is not None:
-        room = str(args.room).strip()
-    else:
-        room = str(Prompt.ask("Raumnummer", default=room_default)).strip()
+def _outlet_from_input(outlet_input: str, recorded_port: str | None, interactive: bool) -> tuple[str, list[str], str]:
+    caption, ports, recorded = pl.normalize_outlet(outlet_input, preferred_recorded_port=recorded_port)
+    # Doppeldose direkt eingegeben („G.15-16“): nachfragen, welcher Port aufgenommen wurde
+    if len(ports) > 1 and not recorded_port and outlet_input.replace(" ", "") == caption and interactive:
+        recorded = _choose_recorded_port(ports, recorded)
+    return caption, ports, recorded
 
-    outlet_default = str(payload.get("recorded_outlet_port") or payload.get("outlet_caption") or "")
-    if args.outlet is not None:
-        outlet_input = str(args.outlet).strip()
-    else:
-        outlet_input = str(Prompt.ask("Dose / Netzwerkport", default=outlet_default)).strip()
 
-    outlet_caption, outlet_ports, recorded_outlet_port = _normalize_outlet(
-        outlet_input,
-        preferred_recorded_port=str(args.recorded_port or payload.get("recorded_outlet_port") or ""),
-    )
-    if room == "":
-        raise SystemExit("Raumnummer darf nicht leer sein.")
-    if not outlet_ports:
-        raise SystemExit("Dose / Netzwerkport darf nicht leer sein.")
-    if len(outlet_ports) > 1 and not args.recorded_port and recorded_outlet_port == outlet_ports[0] and outlet_input == outlet_caption:
-        recorded_outlet_port = _choose_recorded_port(outlet_ports, recorded_outlet_port)
-    elif len(outlet_ports) > 1 and not args.recorded_port and outlet_input == recorded_outlet_port:
-        pass
-    elif len(outlet_ports) > 1 and not args.recorded_port:
-        recorded_outlet_port = _choose_recorded_port(outlet_ports, recorded_outlet_port)
-    expected_device = _collect_expected_device(
-        args,
-        existing=payload.get("expected_device") if isinstance(payload.get("expected_device"), dict) else None,
-        interactive=True,
-    )
-    force_value = _collect_force_flag(args, existing=bool(payload.get("force")), interactive=True)
-
-    payload.update(
-        {
-            "schema_version": 2,
-            "room": room,
-            "outlet_caption": outlet_caption,
-            "recorded_outlet_port": recorded_outlet_port,
-            "outlet_ports": outlet_ports,
-            "reserved_outlet_ports": [port for port in outlet_ports if port != recorded_outlet_port],
-        }
-    )
-    if expected_device is None:
-        payload.pop("expected_device", None)
-    else:
-        payload["expected_device"] = expected_device
-    if force_value:
-        payload["force"] = True
-    else:
-        payload.pop("force", None)
-    return payload
+# ---------------------------------------------------------------------- Befehle
 
 
 def cmd_login(args: argparse.Namespace) -> int:
     cfg = config.Config.load()
     if args.url:
         cfg.base_url = args.url.rstrip("/")
-    if args.user:
-        cfg.username = args.user
     if not cfg.base_url:
-        cfg.base_url = Prompt.ask("Portflow base URL").rstrip("/")
-    if not cfg.username:
-        cfg.username = Prompt.ask("Username")
-    cfg.password = Prompt.ask("Password", password=True)
+        cfg.base_url = Prompt.ask("Portflow-URL (z. B. https://portflow.example)").rstrip("/")
     cfg.verify_tls = not args.insecure
-    ok, msg = api.ping(cfg)
-    if ok:
-        cfg.save()
-        console.print(f"[green]✓[/] Login OK as {cfg.username} @ {cfg.base_url}")
-        return 0
-    console.print(f"[red]✗ Login failed:[/] {msg}")
-    console.print("[dim]Credentials not saved.[/]")
-    return 2
+    console.print("[dim]Token in Portflow erstellen: Profil → API-Tokens → „Lesen und schreiben“.[/]")
+    cfg.token = (args.token or Prompt.ask("API-Token", password=True)).strip()
+
+    try:
+        with api.ApiClient(cfg) as client:
+            user = client.me()
+    except api.ApiError as exc:
+        console.print(f"[red]✗ Anmeldung fehlgeschlagen:[/] {exc.message}")
+        console.print("[dim]Nichts gespeichert.[/]")
+        return 2
+    cfg.user = str(user.get("username") or user.get("name") or "")
+    cfg.save()
+    console.print(f"[green]✓[/] Angemeldet als {user.get('name') or cfg.user} @ {cfg.base_url}")
+    if not cfg.customer_id:
+        console.print("[dim]Standardkunde festlegen:  pfcli customer[/]")
+    return 0
 
 
 def cmd_logout(_: argparse.Namespace) -> int:
-    cfg = config.Config.load()
-    if cfg.username:
-        try:
-            import keyring  # type: ignore
+    config.Config.load().forget()
+    console.print("[green]✓[/] Abgemeldet, Token und Einstellungen entfernt.")
+    return 0
 
-            keyring.delete_password(config.APP_NAME, cfg.username)
-        except Exception:
-            pass
-    path = config.CONFIG_PATH()
-    if path.exists():
-        path.unlink()
-    console.print("[green]✓[/] Logged out, config cleared.")
+
+def cmd_customer(args: argparse.Namespace) -> int:
+    cfg = config.Config.load()
+    config.require_configured(cfg)
+    with api.ApiClient(cfg) as client:
+        try:
+            if args.ref:
+                customer = client.resolve_customer(args.ref)
+            else:
+                search = Prompt.ask("Suche (Name oder Nummer, leer = alle)", default="") if _interactive() else ""
+                found = client.customers(search or None)
+                if not found:
+                    console.print("Keine Kunden gefunden.")
+                    return 1
+                choices = [(c["id"], f"{c.get('customer_number') or '–'}  {c['name']}") for c in found]
+                picked = _pick_select("Standardkunde", choices, default=cfg.customer_id or None)
+                customer = next((c for c in found if c["id"] == picked), None)
+                if customer is None:
+                    return 1
+        except api.ApiError as exc:
+            console.print(f"[red]✗[/] {exc.message}")
+            return 1
+    cfg.customer_id = customer["id"]
+    cfg.customer_name = customer.get("name") or ""
+    cfg.save()
+    console.print(f"[green]✓[/] Standardkunde: {cfg.customer_name}")
     return 0
 
 
 def cmd_record(args: argparse.Namespace) -> int:
-    room = str(args.room or Prompt.ask("Raumnummer", default="")).strip()
+    interactive = _interactive()
+    room = str(args.room or (Prompt.ask("Raum", default="") if interactive else "")).strip()
     if room == "":
-        console.print("[red]Raumnummer required.[/]")
+        console.print("[red]Raum fehlt (--room).[/]")
         return 1
-    outlet_input = str(args.outlet or Prompt.ask("Dose / Netzwerkport", default="")).strip()
+    outlet_input = str(args.outlet or (Prompt.ask("Dose / Netzwerkport", default="") if interactive else "")).strip()
     if outlet_input == "":
-        console.print("[red]Dose / Netzwerkport required.[/]")
+        console.print("[red]Dose fehlt (--outlet).[/]")
         return 1
-    outlet_caption, outlet_ports, recorded_outlet_port = _normalize_outlet(
-        outlet_input,
-        preferred_recorded_port=args.recorded_port,
-    )
-    if len(outlet_ports) > 1 and not args.recorded_port and outlet_input == outlet_caption:
-        recorded_outlet_port = _choose_recorded_port(outlet_ports, recorded_outlet_port)
-    if not recorded_outlet_port:
+    caption, ports, recorded = _outlet_from_input(outlet_input, args.recorded_port, interactive)
+    if not recorded:
         console.print("[red]Kein aufgenommener Port gewählt.[/]")
         return 1
 
-    expected_device = _collect_expected_device(args, interactive=True)
-    wants_lldp = Confirm.ask(
-        "LLDP-Scan für diesen Port ausführen?",
-        default=expected_device is not None,
-    )
+    expected_device = _collect_expected_device(args, interactive=interactive)
+    if args.no_lldp:
+        wants_lldp = False
+    elif args.iface or not interactive:
+        wants_lldp = True
+    else:
+        wants_lldp = Confirm.ask("LLDP-Mitschnitt für diesen Port starten?", default=True)
+
     neighbour: lldp.LldpNeighbour | None = None
     if wants_lldp:
         iface = _pick_interface(args.iface)
         if not iface:
             return 2
-
-        console.print(f"[cyan]Listening for LLDP on {iface} (timeout {args.timeout}s)…[/]")
+        console.print(f"[cyan]Warte auf LLDP an {iface} (höchstens {args.timeout}s) …[/]")
         try:
             neighbour = lldp.capture(iface, timeout=args.timeout)
         except PermissionError as exc:
             console.print(
-                f"[red]Permission denied: {exc}[/]\n"
-                "On Linux: sudo setcap cap_net_raw,cap_net_admin=eip $(readlink -f $(which python3))"
+                f"[red]Keine Berechtigung für den Mitschnitt: {exc}[/]\n"
+                "Linux: sudo setcap cap_net_raw,cap_net_admin=eip \"$(readlink -f \"$(which python3)\")\"\n"
+                "Windows: Eingabeaufforderung als Administrator starten."
             )
+            return 2
+        except lldp.CaptureUnavailable as exc:
+            console.print(f"[red]{exc}[/]\n[dim]Ohne Mitschnitt erfassen: --no-lldp[/]")
             return 2
         except TimeoutError as exc:
             console.print(f"[yellow]{exc}[/]")
             return 1
         _print_neighbour(neighbour)
     else:
-        console.print("[dim]LLDP-Scan übersprungen.[/]")
+        console.print("[dim]Ohne LLDP-Mitschnitt (nur Dose ↔ Patchpanel).[/]")
 
-    payload = _build_payload(
-        room=room,
-        outlet_caption=outlet_caption,
-        recorded_outlet_port=recorded_outlet_port,
-        outlet_ports=outlet_ports,
-        neighbour=neighbour,
-        expected_device=expected_device,
-        force=args.force,
+    record_payload = pl.build(
+        room=room, outlet_caption=caption, recorded_port=recorded, outlet_ports=ports,
+        neighbour=neighbour, expected_device=expected_device, force=args.force, customer=args.customer,
     )
-    record_id = queue.enqueue(payload)
-    console.print(f"[green]✓[/] Queued as record #{record_id}.")
+    record_id = queue.enqueue(record_payload)
+    console.print(f"[green]✓[/] Gespeichert als Datensatz #{record_id}.")
 
     if args.sync:
-        return cmd_sync(argparse.Namespace(only=record_id, dry_run=False))
+        return cmd_sync(argparse.Namespace(only=record_id, dry_run=False, force=False, yes=False, customer=None))
     cfg = config.Config.load()
-    if not (cfg.base_url and cfg.username and cfg.password):
-        console.print("[yellow]Not logged in — record stored offline. Run `pfcli sync` later.[/]")
+    if not (cfg.base_url and cfg.token):
+        console.print("[yellow]Nicht angemeldet – Datensatz bleibt lokal. Später `pfcli sync` ausführen.[/]")
     return 0
 
 
+def _print_plan(result: dict) -> None:
+    console.print(f"    {result.get('summary') or ''}")
+    for conflict in result.get("conflicts") or []:
+        between = " ↔ ".join(conflict.get("between") or []) or conflict.get("connection_id", "?")
+        console.print(f"    [yellow]ersetzt ({conflict.get('kind')}):[/] {between}")
+
+
 def cmd_sync(args: argparse.Namespace) -> int:
+    """Erst Vorschau (dry_run) je Datensatz, bei Konflikten Rückfrage, dann schreiben."""
     cfg = config.Config.load()
     config.require_configured(cfg)
     items = queue.pending()
     if args.only:
-        items = [record for record in items if record.id == args.only]
+        items = [r for r in items if r.id == args.only]
     if not items:
-        console.print("Nothing to sync.")
+        console.print("Nichts zu übertragen.")
         return 0
 
-    if not args.dry_run:
-        with api.ApiClient(cfg) as client:
-            auth_ok, auth_message = client.ping()
-            if not auth_ok:
-                console.print(f"[red]✗ Sync login failed:[/] {auth_message}")
-                return 1
-
-            ok = 0
-            fail = 0
-            for record in items:
-                try:
-                    response = client.post_record_link(record.payload)
-                    queue.mark_synced(record.id, str(response.get("summary") or "ok"))
-                    console.print(f"[green]✓[/] #{record.id}  {response.get('summary') or 'ok'}")
-                    ok += 1
-                except api.ApiError as exc:
-                    queue.mark_failed(record.id, f"HTTP {exc.status}: {exc.body}")
-                    console.print(f"[red]✗[/] #{record.id}  HTTP {exc.status}  {exc.body}")
-                    fail += 1
-                except Exception as exc:
-                    queue.mark_failed(record.id, str(exc))
-                    console.print(f"[red]✗[/] #{record.id}  {exc}")
-                    fail += 1
-            console.print(f"[bold]Done.[/] synced={ok} failed={fail}")
-            return 0 if fail == 0 else 1
-
-    ok = 0
-    fail = 0
-    for record in items:
-        summary = _record_summary(record)
-        if args.dry_run:
-            console.print(f"[dim]would sync #{record.id}: {summary['recorded_port'] or summary['outlet']}[/]")
-            continue
+    ok = fail = skipped = 0
+    interactive = _interactive() and not args.yes
+    with api.ApiClient(cfg) as client:
         try:
-            response = api.post_record_link(cfg, record.payload)
-            queue.mark_synced(record.id, str(response.get("summary") or "ok"))
-            console.print(f"[green]✓[/] #{record.id}  {response.get('summary') or 'ok'}")
-            ok += 1
+            client.me()
         except api.ApiError as exc:
-            queue.mark_failed(record.id, f"HTTP {exc.status}: {exc.body}")
-            console.print(f"[red]✗[/] #{record.id}  HTTP {exc.status}  {exc.body}")
-            fail += 1
-        except Exception as exc:
-            queue.mark_failed(record.id, str(exc))
-            console.print(f"[red]✗[/] #{record.id}  {exc}")
-            fail += 1
-    console.print(f"[bold]Done.[/] synced={ok} failed={fail}")
-    return 0 if fail == 0 else 1
+            console.print(f"[red]✗ Anmeldung fehlgeschlagen:[/] {exc.message}")
+            return 1
+
+        customers: dict[str, dict] = {}
+        for record in items:
+            ref = args.customer or record.payload.get("customer") or cfg.customer_id
+            label = _record_summary(record)
+            title = f"#{record.id} {label['room']} · {label['recorded_port']}"
+            if not ref:
+                queue.mark_failed(record.id, "Kein Kunde: --customer angeben oder `pfcli customer` ausführen.")
+                console.print(f"[red]✗[/] {title}: kein Kunde (pfcli customer)")
+                fail += 1
+                continue
+            try:
+                if ref not in customers:
+                    customers[ref] = client.resolve_customer(ref)
+                customer_id = customers[ref]["id"]
+
+                plan = client.record_link(customer_id, pl.to_api(record.payload, dry_run=True))
+                if args.dry_run:
+                    console.print(f"[cyan]Vorschau[/] {title} ({customers[ref].get('name')})")
+                    _print_plan(plan)
+                    continue
+
+                force = bool(record.payload.get("force")) or args.force
+                if plan.get("conflicts") and not force:
+                    console.print(f"[yellow]![/] {title}: bestehende Verbindungen würden ersetzt")
+                    _print_plan(plan)
+                    if interactive and Confirm.ask("    Ersetzen?", default=False):
+                        force = True
+                    else:
+                        queue.mark_failed(record.id, "Konflikt: bestehende Verbindungen würden ersetzt (mit --force bzw. `pfcli edit --force` bestätigen).")
+                        skipped += 1
+                        continue
+
+                result = client.record_link(customer_id, pl.to_api(record.payload, force=force))
+                summary = str(result.get("summary") or "ok")
+                queue.mark_synced(record.id, summary)
+                console.print(f"[green]✓[/] {title}: {summary}")
+                ok += 1
+            except api.ApiError as exc:
+                if not args.dry_run:
+                    queue.mark_failed(record.id, exc.message)
+                console.print(f"[red]✗[/] {title}: {exc.message}")
+                fail += 1
+                if exc.status in (0, 401):
+                    break
+
+    if not args.dry_run:
+        console.print(f"[bold]Fertig.[/] übertragen={ok} offen (Konflikt)={skipped} fehlgeschlagen={fail}")
+    return 0 if fail == 0 and skipped == 0 else 1
 
 
 def cmd_status(_: argparse.Namespace) -> int:
     stats = queue.stats()
     cfg = config.Config.load()
-    table = Table(box=box.SIMPLE_HEAVY)
-    table.add_column("Field")
-    table.add_column("Value")
-    table.add_row("Server", cfg.base_url or "—")
-    table.add_row("User", cfg.username or "—")
-    table.add_row("Pending", str(stats.get("pending", 0)))
-    table.add_row("Failed", str(stats.get("failed", 0)))
-    table.add_row("Synced", str(stats.get("synced", 0)))
-    table.add_row("Queue DB", queue.db_path())
+    table = Table(box=box.SIMPLE_HEAVY, show_header=False)
+    for key, value in (
+        ("Server", cfg.base_url),
+        ("Benutzer", cfg.user),
+        ("Token", "gespeichert" if cfg.token else "—"),
+        ("Standardkunde", cfg.customer_name),
+        ("Offen", str(stats.get("pending", 0))),
+        ("Fehlgeschlagen", str(stats.get("failed", 0))),
+        ("Übertragen", str(stats.get("synced", 0))),
+        ("Warteschlange", queue.db_path()),
+    ):
+        table.add_row(f"[bold]{key}[/]", value or "—")
     console.print(table)
     return 0
 
@@ -501,24 +378,15 @@ def cmd_status(_: argparse.Namespace) -> int:
 def cmd_list(args: argparse.Namespace) -> int:
     rows = queue.list_records(args.status)
     if not rows:
-        console.print("No records.")
+        console.print("Keine Datensätze.")
         return 0
     table = Table(box=box.SIMPLE_HEAVY)
-    for column in ("ID", "When", "Room", "Outlet", "Recorded Port", "Switch", "Switch Port", "Status", "Device"):
+    for column in ("ID", "Erfasst", "Raum", "Dose", "Port", "Switch", "Switch-Port", "Status", "Endgerät"):
         table.add_column(column)
     for record in rows:
-        summary = _record_summary(record)
-        table.add_row(
-            summary["id"],
-            summary["captured_at"],
-            summary["room"] or "—",
-            summary["outlet"] or "—",
-            summary["recorded_port"] or "—",
-            summary["switch"] or "—",
-            summary["switch_port"] or "—",
-            summary["status"],
-            summary["device"] or "—",
-        )
+        s = _record_summary(record)
+        table.add_row(s["id"], s["captured_at"], s["room"] or "—", s["outlet"] or "—", s["recorded_port"] or "—",
+                      s["switch"] or "—", s["switch_port"] or "—", s["status"], s["device"] or "—")
     console.print(table)
     return 0
 
@@ -526,114 +394,161 @@ def cmd_list(args: argparse.Namespace) -> int:
 def cmd_show(args: argparse.Namespace) -> int:
     record = queue.get_record(args.record_id)
     if record is None:
-        console.print(f"[red]Record #{args.record_id} not found.[/]")
+        console.print(f"[red]Datensatz #{args.record_id} nicht gefunden.[/]")
         return 1
     _print_record(record)
     return 0
 
 
 def cmd_edit(args: argparse.Namespace) -> int:
+    """Alles außer dem LLDP-Mitschnitt lokal ändern; setzt den Datensatz auf „offen“."""
     record = queue.get_record(args.record_id)
     if record is None:
-        console.print(f"[red]Record #{args.record_id} not found.[/]")
+        console.print(f"[red]Datensatz #{args.record_id} nicht gefunden.[/]")
         return 1
-    updated_payload = _payload_from_record_interactive(record, args)
-    queue.update_payload(record.id, updated_payload, status="pending")
-    console.print(f"[green]✓[/] Record #{record.id} updated and reset to pending.")
+    interactive = _interactive()
+    p = pl.upgrade(record.payload)
+
+    ask = lambda label, value, default: str(value if value is not None else (Prompt.ask(label, default=default) if interactive else default)).strip()  # noqa: E731
+    room = ask("Raum", args.room, str(p.get("room") or ""))
+    outlet_input = ask("Dose / Netzwerkport", args.outlet, str(p.get("recorded_port") or p.get("outlet_caption") or ""))
+    if room == "" or outlet_input == "":
+        raise SystemExit("Raum und Dose dürfen nicht leer sein.")
+    caption, ports, recorded = _outlet_from_input(outlet_input, args.recorded_port or p.get("recorded_port"), interactive)
+    expected = _collect_expected_device(args, existing=p.get("expected_device"), interactive=interactive)
+
+    if args.force is not None:
+        force = args.force
+    elif interactive:
+        force = Confirm.ask("Bestehende Verbindungen beim Übertragen ersetzen (force)?", default=bool(p.get("force")))
+    else:
+        force = bool(p.get("force"))
+
+    p.update({"room": room, "outlet_caption": caption, "outlet_ports": ports, "recorded_port": recorded})
+    if args.customer is not None:
+        p["customer"] = args.customer or None
+    p = {k: v for k, v in p.items() if v is not None}
+    if expected is None:
+        p.pop("expected_device", None)
+    else:
+        p["expected_device"] = expected
+    if force:
+        p["force"] = True
+    else:
+        p.pop("force", None)
+    queue.update_payload(record.id, p, status="pending")
+    console.print(f"[green]✓[/] Datensatz #{record.id} geändert und wieder offen.")
     return 0
 
 
 def cmd_delete(args: argparse.Namespace) -> int:
     record = queue.get_record(args.record_id)
     if record is None:
-        console.print(f"[red]Record #{args.record_id} not found.[/]")
+        console.print(f"[red]Datensatz #{args.record_id} nicht gefunden.[/]")
         return 1
     if not args.yes:
         _print_record(record)
-        if not Confirm.ask(f"Record #{record.id} wirklich löschen?", default=False):
-            console.print("Aborted.")
+        if not Confirm.ask(f"Datensatz #{record.id} wirklich löschen?", default=False):
+            console.print("Abgebrochen.")
             return 1
     if not queue.delete_record(record.id):
-        console.print(f"[red]Record #{record.id} could not be deleted.[/]")
+        console.print(f"[red]Datensatz #{record.id} konnte nicht gelöscht werden.[/]")
         return 1
-    console.print(f"[green]✓[/] Deleted record #{record.id}.")
+    console.print(f"[green]✓[/] Datensatz #{record.id} gelöscht.")
     return 0
 
 
 def cmd_purge(_: argparse.Namespace) -> int:
-    count = queue.purge_synced()
-    console.print(f"Removed {count} synced record(s).")
+    console.print(f"{queue.purge_synced()} übertragene Datensätze entfernt.")
     return 0
 
 
+def _expected_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--expected-device", help="Name des Endgeräts an der Dose, z. B. „Drucker EG“")
+    parser.add_argument("--expected-type", help="Gerätetyp: " + ", ".join(v for v, _ in pl.DEVICE_TYPES))
+    parser.add_argument("--expected-mac", help="MAC-Adresse des Endgeräts (beliebige Schreibweise)")
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="pfcli", description="Portflow on-site CLI")
+    parser = argparse.ArgumentParser(prog="pfcli", description="Portflow vor Ort: Dosen per LLDP erfassen und übertragen")
     parser.add_argument("--version", action="version", version=f"pfcli {__version__}")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    login_parser = sub.add_parser("login", help="Configure server URL + credentials")
-    login_parser.add_argument("--url")
-    login_parser.add_argument("--user")
-    login_parser.add_argument("--insecure", action="store_true", help="Disable TLS verification")
-    login_parser.set_defaults(func=cmd_login)
+    p = sub.add_parser("login", help="Server und API-Token einrichten")
+    p.add_argument("--url", help="Adresse von Portflow, z. B. https://portflow.example")
+    p.add_argument("--token", help="API-Token (sonst verdeckte Abfrage; nicht in Skripten im Klartext ablegen)")
+    p.add_argument("--insecure", action="store_true", help="TLS-Zertifikat nicht prüfen")
+    p.set_defaults(func=cmd_login)
 
-    logout_parser = sub.add_parser("logout", help="Forget stored credentials")
-    logout_parser.set_defaults(func=cmd_logout)
+    p = sub.add_parser("logout", help="Token und Einstellungen entfernen")
+    p.set_defaults(func=cmd_logout)
 
-    record_parser = sub.add_parser("record", help="Capture LLDP and queue a new link record")
-    record_parser.add_argument("--iface", help="Network interface to listen on")
-    record_parser.add_argument("--timeout", type=int, default=120)
-    record_parser.add_argument("--room", help="Room caption, e.g. 9.440")
-    record_parser.add_argument("--outlet", help="Network outlet caption or paired outlet, e.g. 1.4/G.15-16")
-    record_parser.add_argument("--recorded-port", help="Which concrete outlet port was recorded")
-    record_parser.add_argument("--expected-device", help="Caption of the device normally on this port")
-    record_parser.add_argument("--expected-type", default=None)
-    record_parser.add_argument("--sync", action="store_true", help="Sync immediately after capture")
-    record_parser.add_argument("--force", action="store_true", help="Overwrite conflicting connections on the server")
-    record_parser.set_defaults(func=cmd_record)
+    p = sub.add_parser("customer", help="Standardkunde wählen")
+    p.add_argument("ref", nargs="?", help="Kunden-ID, -Nummer oder Name (ohne Angabe: Auswahl)")
+    p.set_defaults(func=cmd_customer)
 
-    sync_parser = sub.add_parser("sync", help="Push queued records to the server")
-    sync_parser.add_argument("--only", type=int, help="Sync just this record id")
-    sync_parser.add_argument("--dry-run", action="store_true")
-    sync_parser.set_defaults(func=cmd_sync)
+    p = sub.add_parser("record", help="Dose erfassen (LLDP-Mitschnitt) und lokal speichern")
+    p.add_argument("--iface", help="Netzwerkschnittstelle für den Mitschnitt")
+    p.add_argument("--timeout", type=int, default=120, help="Wartezeit auf LLDP in Sekunden (Standard 120)")
+    p.add_argument("--no-lldp", action="store_true", help="Ohne Mitschnitt erfassen (nur Dose ↔ Patchpanel)")
+    p.add_argument("--room", help="Raum, z. B. 1.04")
+    p.add_argument("--outlet", help="Dose bzw. Port, z. B. 1.4/G.15 oder 1.4/G.15-16")
+    p.add_argument("--recorded-port", help="Welcher Port der Dose aufgenommen wurde")
+    p.add_argument("--customer", help="Kunde (ID, Nummer oder Name); Standard: pfcli customer")
+    _expected_args(p)
+    p.add_argument("--force", action="store_true", help="Bestehende Verbindungen beim Übertragen ohne Rückfrage ersetzen")
+    p.add_argument("--sync", action="store_true", help="Direkt übertragen")
+    p.set_defaults(func=cmd_record)
 
-    status_parser = sub.add_parser("status", help="Show queue and config summary")
-    status_parser.set_defaults(func=cmd_status)
+    p = sub.add_parser("sync", help="Offene Datensätze übertragen (mit Vorschau und Rückfrage bei Konflikten)")
+    p.add_argument("--only", type=int, help="Nur diesen Datensatz")
+    p.add_argument("--dry-run", action="store_true", help="Nur Vorschau vom Server, nichts schreiben")
+    p.add_argument("--force", action="store_true", help="Konflikte ohne Rückfrage ersetzen")
+    p.add_argument("--yes", action="store_true", help="Keine Rückfragen; Konflikte ohne --force bleiben offen")
+    p.add_argument("--customer", help="Kunde für alle Datensätze dieses Laufs")
+    p.set_defaults(func=cmd_sync)
 
-    list_parser = sub.add_parser("list", help="List queued records")
-    list_parser.add_argument("--status", choices=["pending", "failed", "synced"])
-    list_parser.set_defaults(func=cmd_list)
+    p = sub.add_parser("status", help="Einstellungen und Warteschlange")
+    p.set_defaults(func=cmd_status)
 
-    show_parser = sub.add_parser("show", help="Show one queued record in detail")
-    show_parser.add_argument("record_id", type=int)
-    show_parser.set_defaults(func=cmd_show)
+    p = sub.add_parser("list", help="Datensätze auflisten")
+    p.add_argument("--status", choices=["pending", "failed", "synced"])
+    p.set_defaults(func=cmd_list)
 
-    edit_parser = sub.add_parser("edit", help="Edit a queued record locally")
-    edit_parser.add_argument("record_id", type=int)
-    edit_parser.add_argument("--room")
-    edit_parser.add_argument("--outlet")
-    edit_parser.add_argument("--recorded-port")
-    edit_parser.add_argument("--expected-device")
-    edit_parser.add_argument("--expected-type")
-    edit_force_group = edit_parser.add_mutually_exclusive_group()
-    edit_force_group.add_argument("--force", dest="force", action="store_true", default=None, help="Overwrite conflicting connections on the server")
-    edit_force_group.add_argument("--no-force", dest="force", action="store_false", help="Do not overwrite conflicting connections on the server")
-    edit_parser.set_defaults(func=cmd_edit)
+    p = sub.add_parser("show", help="Datensatz anzeigen")
+    p.add_argument("record_id", type=int)
+    p.set_defaults(func=cmd_show)
 
-    delete_parser = sub.add_parser("delete", help="Delete a queued record locally")
-    delete_parser.add_argument("record_id", type=int)
-    delete_parser.add_argument("--yes", action="store_true", help="Delete without confirmation")
-    delete_parser.set_defaults(func=cmd_delete)
+    p = sub.add_parser("edit", help="Datensatz lokal ändern")
+    p.add_argument("record_id", type=int)
+    p.add_argument("--room")
+    p.add_argument("--outlet")
+    p.add_argument("--recorded-port")
+    p.add_argument("--customer", help="Kunde (leer = Standardkunde)")
+    _expected_args(p)
+    force = p.add_mutually_exclusive_group()
+    force.add_argument("--force", dest="force", action="store_true", default=None, help="Konflikte beim Übertragen ersetzen")
+    force.add_argument("--no-force", dest="force", action="store_false", help="Konflikte nicht ersetzen")
+    p.set_defaults(func=cmd_edit)
 
-    purge_parser = sub.add_parser("purge", help="Delete records that have been synced")
-    purge_parser.set_defaults(func=cmd_purge)
+    p = sub.add_parser("delete", help="Datensatz lokal löschen")
+    p.add_argument("record_id", type=int)
+    p.add_argument("--yes", action="store_true", help="Ohne Rückfrage")
+    p.set_defaults(func=cmd_delete)
+
+    p = sub.add_parser("purge", help="Übertragene Datensätze entfernen")
+    p.set_defaults(func=cmd_purge)
 
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return int(args.func(args) or 0)
+    try:
+        return int(args.func(args) or 0)
+    except KeyboardInterrupt:
+        console.print("\nAbgebrochen.")
+        return 130
 
 
 if __name__ == "__main__":

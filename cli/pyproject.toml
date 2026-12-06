@@ -1,7 +1,7 @@
 [project]
 name = "portflow-cli"
-version = "0.2.0"
-description = "Portflow on-site CLI: capture LLDP, record patchpanel↔switch links, sync to Portflow API."
+version = "0.3.0"
+description = "Portflow vor Ort: Dosen per LLDP erfassen und über die Portflow-API (/api/v1) übertragen."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

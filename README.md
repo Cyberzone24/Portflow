@@ -143,7 +143,7 @@ Die Feldzuordnung steht vollständig in `Modules/Unifi/Services/UnifiMapper.php`
 
 ## CLI
 
-Das LLDP-Erfassungswerkzeug liegt unverändert in [`cli/`](cli/). Die Anbindung an die neue API (`/api/v1`, Token aus *API-Tokens*) folgt mit der Netzwerkdomäne in M2.
+Das LLDP-Erfassungswerkzeug `pfcli` liegt in [`cli/`](cli/) und spricht `/api/v1` mit einem API-Token (Profil → API-Tokens, „Lesen und schreiben“). Beim Übertragen zeigt es erst die Vorschau des Servers und fragt nach, bevor bestehende Verbindungen ersetzt werden. Details: [`cli/README.md`](cli/README.md).
 
 ## Lizenz
 

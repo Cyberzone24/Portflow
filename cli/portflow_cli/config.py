@@ -1,4 +1,4 @@
-"""Persistent configuration helpers (server URL + credentials)."""
+"""Gespeicherte Einstellungen: Server, API-Token, Standardkunde."""
 
 from __future__ import annotations
 
@@ -27,29 +27,39 @@ def data_dir() -> Path:
 CONFIG_PATH = lambda: config_dir() / "config.json"  # noqa: E731
 
 
+def _keyring():
+    try:
+        import keyring  # type: ignore
+
+        return keyring
+    except Exception:
+        return None
+
+
 @dataclass
 class Config:
     base_url: str = ""
-    username: str = ""
-    # Password is stored in OS keyring when available, or here as a fallback
-    # (only if the user explicitly opts in via `pfcli login --save-plain`).
-    password: str = ""
+    # API-Token aus Portflow (Profil → API-Tokens, Berechtigung „write“). Liegt im Schlüsselbund des
+    # Betriebssystems, sonst in der Konfigurationsdatei (nur für den Benutzer lesbar).
+    token: str = ""
+    user: str = ""
+    customer_id: str = ""
+    customer_name: str = ""
     verify_tls: bool = True
 
     def save(self) -> None:
         data = asdict(self)
-        # Never persist the password if the keyring is in use.
-        if data.get("password"):
+        kr = _keyring()
+        if data.get("token") and kr is not None:
             try:
-                import keyring  # type: ignore
-
-                keyring.set_password(APP_NAME, self.username, data["password"])
-                data["password"] = ""
+                kr.set_password(APP_NAME, self.base_url, data["token"])
+                data["token"] = ""
             except Exception:
-                # Fall back to plain storage with restrictive perms.
                 pass
         path = CONFIG_PATH()
-        path.write_text(json.dumps(data, indent=2))
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(json.dumps(data, indent=2))
         try:
             os.chmod(path, 0o600)
         except OSError:
@@ -61,21 +71,29 @@ class Config:
         if not path.exists():
             return cls()
         raw = json.loads(path.read_text() or "{}")
+        # Felder älterer Versionen (username/password der DEV-API) werden ignoriert
         cfg = cls(**{k: v for k, v in raw.items() if k in cls.__annotations__})
-        if not cfg.password and cfg.username:
-            try:
-                import keyring  # type: ignore
+        if not cfg.token and cfg.base_url:
+            kr = _keyring()
+            if kr is not None:
+                try:
+                    cfg.token = kr.get_password(APP_NAME, cfg.base_url) or ""
+                except Exception:
+                    pass
+        return cfg
 
-                stored = keyring.get_password(APP_NAME, cfg.username)
-                if stored:
-                    cfg.password = stored
+    def forget(self) -> None:
+        kr = _keyring()
+        if kr is not None and self.base_url:
+            try:
+                kr.delete_password(APP_NAME, self.base_url)
             except Exception:
                 pass
-        return cfg
+        path = CONFIG_PATH()
+        if path.exists():
+            path.unlink()
 
 
 def require_configured(cfg: Config) -> None:
-    if not cfg.base_url or not cfg.username or not cfg.password:
-        raise SystemExit(
-            "Not configured yet. Run:  pfcli login --url https://portflow.example/ --user <name>"
-        )
+    if not cfg.base_url or not cfg.token:
+        raise SystemExit("Noch nicht angemeldet. Bitte zuerst:  pfcli login --url https://portflow.example")
