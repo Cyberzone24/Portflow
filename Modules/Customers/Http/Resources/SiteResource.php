@@ -23,6 +23,7 @@ class SiteResource extends JsonResource
             'is_primary' => $this->is_primary,
             'source' => $this->source,
             'notes' => $this->notes,
+            'default_cable_type' => $this->default_cable_type,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

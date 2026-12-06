@@ -1,0 +1,61 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Modules\Network\Http\Controllers\AddressingController;
+use Modules\Network\Http\Controllers\ConnectionController;
+use Modules\Network\Http\Controllers\DeviceController;
+use Modules\Network\Http\Controllers\LifecycleController;
+use Modules\Network\Http\Controllers\LocationController;
+use Modules\Network\Http\Controllers\PortController;
+use Modules\Network\Http\Controllers\SearchController;
+use Modules\Network\Http\Controllers\WorkflowController;
+
+Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->group(function () {
+    Route::get('network/meta', [WorkflowController::class, 'meta']);
+    Route::get('search', SearchController::class);
+
+    // Orte
+    Route::get('customers/{customer}/locations', [LocationController::class, 'index']);
+    Route::post('customers/{customer}/locations', [LocationController::class, 'store']);
+    Route::get('locations/{location}', [LocationController::class, 'show']);
+    Route::patch('locations/{location}', [LocationController::class, 'update']);
+    Route::delete('locations/{location}', [LocationController::class, 'destroy']);
+
+    // Geräte und Ports
+    Route::get('customers/{customer}/devices', [DeviceController::class, 'index']);
+    Route::post('customers/{customer}/devices', [DeviceController::class, 'store']);
+    Route::get('devices/{device}', [DeviceController::class, 'show']);
+    Route::patch('devices/{device}', [DeviceController::class, 'update']);
+    Route::delete('devices/{device}', [DeviceController::class, 'destroy']);
+    Route::post('devices/{device}/ports', [PortController::class, 'store']);
+    Route::post('devices/{device}/lifecycle', [LifecycleController::class, 'store']);
+    Route::delete('devices/{device}/lifecycle/{event}', [LifecycleController::class, 'destroy']);
+    Route::get('ports/{port}', [PortController::class, 'show']);
+    Route::patch('ports/{port}', [PortController::class, 'update']);
+    Route::delete('ports/{port}', [PortController::class, 'destroy']);
+    Route::get('ports/{port}/trace', [PortController::class, 'trace']);
+    Route::post('ports/{port}/drift/accept', [WorkflowController::class, 'acceptDrift']);
+
+    // Verbindungen
+    Route::get('customers/{customer}/connections', [ConnectionController::class, 'index']);
+    Route::post('customers/{customer}/connections', [ConnectionController::class, 'store']);
+    Route::get('connections/{connection}', [ConnectionController::class, 'show']);
+    Route::patch('connections/{connection}', [ConnectionController::class, 'update']);
+    Route::delete('connections/{connection}', [ConnectionController::class, 'destroy']);
+
+    // VLANs und IP-Bereiche
+    Route::get('customers/{customer}/vlans', [AddressingController::class, 'vlans']);
+    Route::post('customers/{customer}/vlans', [AddressingController::class, 'storeVlan']);
+    Route::patch('vlans/{vlan}', [AddressingController::class, 'updateVlan']);
+    Route::delete('vlans/{vlan}', [AddressingController::class, 'destroyVlan']);
+    Route::get('customers/{customer}/ip-ranges', [AddressingController::class, 'ipRanges']);
+    Route::post('customers/{customer}/ip-ranges', [AddressingController::class, 'storeIpRange']);
+    Route::patch('ip-ranges/{range}', [AddressingController::class, 'updateIpRange']);
+    Route::delete('ip-ranges/{range}', [AddressingController::class, 'destroyIpRange']);
+
+    // Workflows
+    Route::post('customers/{customer}/links', [WorkflowController::class, 'recordLink']);
+    Route::get('customers/{customer}/portview', [WorkflowController::class, 'portview']);
+    Route::get('customers/{customer}/drift', [WorkflowController::class, 'drift']);
+    Route::get('customers/{customer}/journal', [WorkflowController::class, 'journal']);
+});

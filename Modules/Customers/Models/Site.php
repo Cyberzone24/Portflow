@@ -27,7 +27,7 @@ class Site extends Model
 
     protected $fillable = [
         'customer_id', 'name', 'street', 'address_addition', 'zip_code', 'city', 'country', 'lat', 'lng',
-        'is_primary', 'source', 'notes',
+        'is_primary', 'source', 'notes', 'default_cable_type',
     ];
 
     protected function casts(): array

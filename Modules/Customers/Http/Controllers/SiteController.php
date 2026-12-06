@@ -98,6 +98,7 @@ class SiteController extends Controller
             'lng' => ['nullable', 'numeric', 'between:-180,180'],
             'is_primary' => ['boolean'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'default_cable_type' => ['nullable', 'string', 'max:50'],
         ];
     }
 }

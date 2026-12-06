@@ -1,0 +1,11 @@
+{
+    "name": "Network",
+    "alias": "network",
+    "description": "Netzwerkdokumentation: Orte, Geräte, Ports, Verbindungen, VLANs, Drift",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Network\\Providers\\NetworkServiceProvider"
+    ],
+    "files": []
+}
