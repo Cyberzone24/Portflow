@@ -149,6 +149,7 @@ class FindingController extends Controller
             'Device' => ['type' => 'device', 'id' => $f->subject_id],
             'DevicePort' => ['type' => 'device', 'id' => $f->data['device_id'] ?? DevicePort::query()->whereKey($f->subject_id)->value('device_id'), 'port' => $f->subject_id],
             'Wlan', 'IpRange', 'Vlan' => ['type' => 'networks'],
+            'ScanHost' => ['type' => 'scans'],
             default => null,
         };
 

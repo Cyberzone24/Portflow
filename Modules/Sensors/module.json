@@ -1,0 +1,11 @@
+{
+    "name": "Sensors",
+    "alias": "sensors",
+    "description": "Sensoren beim Kunden bzw. lokal: Enrollment, Job-Warteschlange (Long-Polling), Discovery-Scans und Ergebnisse",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Sensors\\Providers\\SensorsServiceProvider"
+    ],
+    "files": []
+}

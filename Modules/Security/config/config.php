@@ -12,6 +12,8 @@ return [
         Rules\FirmwareBehind::class,
         Rules\UnusedPortActive::class,
         Rules\UnknownClient::class,
+        Rules\ScanInsecureService::class,
+        Rules\ScanUnknownHost::class,
     ],
 
     // Nächtliche Prüfung aller Kunden (Uhrzeit, leer = aus); zusätzlich nach jedem Abgleich

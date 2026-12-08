@@ -12,6 +12,7 @@ use Modules\Network\Models\DevicePort;
 use Modules\Network\Models\DevicePortNode;
 use Modules\Network\Models\IpRange;
 use Modules\Network\Models\Wlan;
+use Modules\Sensors\Models\ScanHost;
 
 /** Daten eines Kunden für die Regeln, je Lauf einmal geladen */
 class CheckContext
@@ -84,6 +85,13 @@ class CheckContext
         }
 
         return $this->cache['known_macs'];
+    }
+
+    /** Discovery-Ergebnisse (letzte Sichtung innerhalb von $days Tagen) */
+    public function scanHosts(int $days = 14): Collection
+    {
+        return $this->cache['scan_hosts'][$days] ??= ScanHost::query()->where('customer_id', $this->customer->id)
+            ->where('last_seen_at', '>=', now()->subDays($days))->orderBy('ip')->get();
     }
 
     /** VLAN-IDs der Gast-WLANs (dort sind fremde Geräte normal) */

@@ -47,6 +47,21 @@ services:
       web:
         condition: service_started
 
+  # Lokaler Sensor des Masters (optional): docker compose --profile sensor up -d
+  # Token: docker compose exec web php artisan sensor:local → SENSOR_ENROLLMENT_TOKEN in .env
+  sensor:
+    image: ${PORTFLOW_SENSOR_IMAGE:-ghcr.io/cyberzone24/portflow-sensor}:${PORTFLOW_TAG:-edge}
+    profiles: ["sensor"]
+    environment:
+      PORTFLOW_URL: http://web
+      PORTFLOW_ENROLLMENT_TOKEN: ${SENSOR_ENROLLMENT_TOKEN:-}
+    volumes:
+      - sensor:/var/lib/portflow-sensor
+    depends_on:
+      web:
+        condition: service_started
+    restart: unless-stopped
+
   db:
     image: postgres:17-alpine
     environment:
@@ -65,3 +80,4 @@ services:
 volumes:
   storage:
   pgdata:
+  sensor:

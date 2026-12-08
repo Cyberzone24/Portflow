@@ -19,5 +19,6 @@ Modules/*/Tests
 docs
 deploy
 cli
+sensor
 *.md
 .phpunit.cache

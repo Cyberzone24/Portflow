@@ -12,6 +12,7 @@ const routes = [
   { path: '/customers/:id/drift', name: 'customer-drift', component: () => import('../views/DriftView.vue'), props: true },
   { path: '/customers/:id/networks', name: 'customer-networks', component: () => import('../views/NetworksView.vue'), props: true },
   { path: '/customers/:id/security', name: 'customer-security', component: () => import('../views/SecurityView.vue'), props: true },
+  { path: '/customers/:id/scans', name: 'customer-scans', component: () => import('../views/ScansView.vue'), props: true },
   { path: '/customers/:id/journal', name: 'customer-journal', component: () => import('../views/JournalView.vue'), props: true },
   { path: '/customers/:id/record', name: 'customer-record', component: () => import('../views/RecordLinkView.vue'), props: true },
   { path: '/devices/:id', name: 'device', component: () => import('../views/DeviceView.vue'), props: true },

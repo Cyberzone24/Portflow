@@ -4,5 +4,6 @@
     "Cybertools": true,
     "Unifi": true,
     "Network": true,
-    "Security": true
+    "Security": true,
+    "Sensors": true
 }

@@ -94,6 +94,7 @@ async function toggleRule(rule) {
 function subjectLink(f) {
   if (f.link?.type === 'device' && f.link.id) return { name: 'device', params: { id: f.link.id }, query: f.link.port ? { port: f.link.port } : {} }
   if (f.link?.type === 'networks') return { name: 'customer-networks', params: { id: props.id } }
+  if (f.link?.type === 'scans') return { name: 'customer-scans', params: { id: props.id }, query: { host: f.host } }
   return null
 }
 

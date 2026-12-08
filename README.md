@@ -18,9 +18,10 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Netzwerk | Gebäude/Etagen/Räume/Racks, Geräte mit Ports (Patchpanel/Switch in einem Schritt), Verbindungen, Dose erfassen (`record_link`), Kabelverfolgung, Portview, Soll/Ist-Abweichungen (Drift), Journal, Suche (auch Client-MAC) |
 | UniFi | Konsolen je Kunde (lokal oder Cloud Connector), lesender Abgleich alle 30 min (Geräte, Ports, VLANs, LLDP, Clients, Netze, WLANs), Spike-Befehl `unifi:probe` |
 | Netze | VLANs, IP-Bereiche und WLANs (SSID, Absicherung, Gast/Isolation) je Kunde, aus UniFi oder von Hand |
-| Sicherheit | Konfigurationsprüfung: versioniertes Regelwerk über die Doku, Befunde mit Schweregrad, Akzeptieren mit Begründung und Ablaufdatum, Regeln je Kunde abschaltbar |
+| Sicherheit | Konfigurationsprüfung: versioniertes Regelwerk über die Doku und Scan-Ergebnisse, Befunde mit Schweregrad, Akzeptieren mit Begründung und Ablaufdatum, Regeln je Kunde abschaltbar |
+| Sensoren und Scans | Sensor beim Kunden oder lokal (nur ausgehendes HTTPS, Enrollment-Token, sperrbar), Job-Warteschlange mit Long-Polling, Discovery-Scan (nmap) nur mit Vertragsmerkmal `network_scan`, Scan-Richtlinie je Standort (Ausschlüsse, Zeitfenster, Rate) |
 
-Noch nicht portiert: SNMP-Abgleich, Sensoren mit Discovery- und Schwachstellen-Scan.
+Noch nicht portiert: SNMP-Abgleich, Schwachstellen-Scan (CVE, Nuclei), Übernahme der Befunde als Aufgaben nach Cybertools.
 
 ## Module
 
@@ -32,6 +33,9 @@ Modules/
   Network          Orte, Geräte, Ports, Verbindungen, VLANs/IP-Bereiche, record_link, Trace, Portview, Drift, Journal
   Unifi            Konsolen, API-Client, Abgleich, Probe (Spike)
   Security         Prüfregeln, Befunde, Prüfläufe
+  Sensors          Sensoren, Enrollment, Jobs, Scan-Richtlinien, Discovery-Ergebnisse
+sensor/            Python-Sensor (Docker-Abbild mit nmap)
+cli/               LLDP-Erfassung vor Ort (pfcli)
 ```
 
 Jedes Modul bringt Migrationen, Routen (`/api/v1/…`), Konfiguration und Tests mit. Die Basis dafür ist `App\Support\ModuleServiceProvider`.
@@ -162,8 +166,20 @@ php artisan security:check 10042    # ein Kunde (Kundennummer oder ID)
 | `device.firmware_behind` | mittel | ältere Firmware als andere Geräte desselben Modells (kundenübergreifend) |
 | `port.unused_active` | niedrig | Switch-Port eingeschaltet, ohne Link und ohne dokumentierte Verbindung |
 | `client.unknown` | niedrig | MAC weder in Portflow noch im Cybertools-Inventar (Gast-VLANs ausgenommen) |
+| `scan.insecure_service` | hoch/mittel | Telnet, FTP, TFTP, r-Dienste offen; HTTP-Management an Infrastrukturgeräten |
+| `scan.unknown_host` | niedrig | Discovery fand einen Host ohne dokumentiertes Gerät, Client oder Inventareintrag |
 
 Befunde sind über Kunde, Regel und Fingerprint eindeutig: Ein Befund, der nicht mehr auftritt, wird *behoben*, tritt er wieder auf, ist er wieder *offen*. *Akzeptiert* (Recht `security.manage`) bleibt er bis zum Ablaufdatum. Neue Regeln: Klasse mit `Modules\Security\Checks\Rule` und Eintrag in `security.rules`.
+
+## Sensoren und Discovery
+
+Aktive Scans laufen nie vom Master direkt ins Kundennetz, sondern über einen **Sensor** ([`sensor/`](sensor/README.md)). Der Sensor verbindet sich nur ausgehend per HTTPS mit Portflow, holt Aufträge per Long-Polling und liefert die Ergebnisse.
+
+- **Einrichten**: Kunde → *Scans* → *Sensor einrichten*. Portflow zeigt einmalig ein Enrollment-Token (24 h) und den `docker run`-Befehl. Der Sensor tauscht es gegen ein eigenes Token; Tokens liegen nur als SHA-256 in der Datenbank. *Sperren* wirkt sofort.
+- **Lokaler Sensor** des Masters (für Kunden ohne eigenen Sensor, z. B. über VPN erreichbar): `php artisan sensor:local` gibt ein Enrollment-Token aus, Start mit `docker compose --profile sensor up -d` und `SENSOR_ENROLLMENT_TOKEN` in der `.env`.
+- **Rechtliches**: Discovery ist nur möglich, wenn der Kunde in Cybertools einen aktiven Vertrag mit dem Merkmal `network_scan` hat. Ziele müssen in dokumentierten IP-Bereichen des Kunden (bzw. des Standorts des Sensors) liegen, höchstens 4096 Adressen je Auftrag. Ausschlüsse, Scan-Fenster und Rate stehen in der Scan-Richtlinie je Kunde bzw. Standort. Jeder Auftrag wird mit Auftraggeber, Zielen, Zeitraum und Ergebnis im Journal protokolliert.
+- **Ergebnisse**: Hosts mit MAC, Hersteller und offenen Ports, zugeordnet zu dokumentierten Geräten. Danach läuft die Konfigurationsprüfung (`scan.*`-Regeln).
+- Maschinen-API: `POST /api/sensor/v1/enroll`, `POST …/heartbeat`, `POST …/rotate`, `GET …/jobs/next?wait=20`, `POST …/jobs/{id}/result`.
 
 ## CLI
 

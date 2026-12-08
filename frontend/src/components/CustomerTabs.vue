@@ -13,6 +13,7 @@ const tabs = [
   { name: 'customer-portview', label: 'Portview' },
   { name: 'customer-networks', label: 'Netze' },
   { name: 'customer-security', label: 'Sicherheit' },
+  { name: 'customer-scans', label: 'Scans' },
   { name: 'customer-drift', label: 'Abweichungen' },
   { name: 'customer-journal', label: 'Journal' },
   { name: 'customer-record', label: 'Dose erfassen' },

@@ -91,8 +91,26 @@ jobs:
           pip install -e . pytest
           python -m pytest -q tests
 
+  sensor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Sensor-Tests
+        working-directory: sensor
+        run: |
+          pip install -e . pytest
+          python -m pytest -q tests
+      - name: Sensor-Abbild bauen
+        run: |
+          docker build -t portflow-sensor:ci --build-arg SENSOR_VERSION=ci-${{ github.sha }} sensor
+          docker run --rm portflow-sensor:ci info
+          docker run --rm --entrypoint nmap portflow-sensor:ci --version | head -1
+
   image:
-    needs: [tests, frontend, cli]
+    needs: [tests, frontend, cli, sensor]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
