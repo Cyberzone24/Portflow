@@ -8,7 +8,7 @@ from typing import Any
 
 import requests
 
-from . import __version__
+from . import __version__, nuclei
 from .config import Settings
 
 
@@ -27,7 +27,7 @@ def describe() -> dict[str, Any]:
         "hostname": socket.gethostname(),
         "version": __version__,
         "platform": f"{platform.system()} {platform.release()} ({platform.machine()})",
-        "capabilities": ["discovery"],
+        "capabilities": ["discovery", "vulnerability"] + (["nuclei"] if nuclei.binary() else []),
     }
 
 

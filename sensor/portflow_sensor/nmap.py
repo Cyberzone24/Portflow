@@ -42,10 +42,16 @@ def build_command(params: dict[str, Any], *, binary: str = "nmap", is_root: bool
     max_rate = max(1, min(int(params.get("max_rate") or 300), 10000))
     root = privileged() if is_root is None else is_root
 
-    cmd = [binary, "-oX", "-", "-T4", "--max-rate", str(max_rate), "--top-ports", str(top_ports), "--host-timeout", "10m", "--open"]
+    intensity = params.get("version_intensity")
+    host_timeout = "30m" if intensity else "10m"
+
+    cmd = [binary, "-oX", "-", "-T4", "--max-rate", str(max_rate), "--top-ports", str(top_ports), "--host-timeout", host_timeout, "--open"]
     # Ohne Root kein SYN-/ARP-Scan: TCP-Connect
     cmd.append("-sS" if root else "-sT")
-    if params.get("service_detection", True):
+    if intensity:
+        # Schwachstellen-Scan: gründliche Versionserkennung, liefert die CPEs für den CVE-Abgleich
+        cmd += ["-sV", "--version-intensity", str(max(0, min(int(intensity), 9)))]
+    elif params.get("service_detection", True):
         cmd += ["-sV", "--version-light"]
     if exclude:
         cmd += ["--exclude", ",".join(exclude)]
@@ -87,6 +93,8 @@ def parse(xml_text: str) -> list[dict[str, Any]]:
                 "service": svc.get("name") if svc is not None else None,
                 "product": svc.get("product") if svc is not None else None,
                 "version": svc.get("version") if svc is not None else None,
+                "tunnel": svc.get("tunnel") if svc is not None else None,
+                "cpe": [c.text.strip() for c in svc.findall("cpe") if c.text] if svc is not None else [],
             })
         if entry["ip"]:
             hosts.append(entry)
@@ -101,7 +109,7 @@ def scanner_version(xml_text: str) -> str | None:
     return f"nmap {root.get('version')}" if root.get("version") else None
 
 
-def run_discovery(params: dict[str, Any], *, binary: str | None = None, timeout: int = 4 * 3600) -> dict[str, Any]:
+def run_discovery(params: dict[str, Any], *, binary: str | None = None, timeout: int = 6 * 3600) -> dict[str, Any]:
     binary = binary or shutil.which("nmap")
     if not binary:
         raise ScanError("nmap ist nicht installiert.")

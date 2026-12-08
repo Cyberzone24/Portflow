@@ -26,6 +26,8 @@ return [
         'max_addresses' => 1024,
         'top_ports' => 1000,
         'nuclei' => (bool) env('SENSOR_NUCLEI', true),
+        // volle Versionserkennung und Nuclei dauern deutlich länger als eine Discovery
+        'running_timeout_minutes' => 480,
     ],
 
     // Discovery-Ergebnisse aufbewahren (Tage ohne Sichtung)

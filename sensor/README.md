@@ -47,6 +47,19 @@ Befehle: `run` (Dauerbetrieb), `once` (ein Abruf, z. B. zum Testen), `enroll`, `
 | Typ | Ausführung |
 |---|---|
 | `discovery` | `nmap -oX - -T4 --max-rate … --top-ports … --open -sS|-sT -sV --version-light --exclude … <Ziele>`; Ergebnis: Hosts mit IP, MAC, Hersteller, Hostname und offenen Ports |
+| `vulnerability` | wie Discovery, aber Top 1000 Ports und `-sV --version-intensity 7`; Ergebnis zusätzlich mit CPEs je Dienst (CVE-Abgleich im Master). Ist Nuclei installiert und im Auftrag gewünscht, folgt `nuclei` auf allen Web-Diensten (siehe unten) |
+
+### Nuclei
+
+Das Docker-Abbild enthält Nuclei (Version fest im Dockerfile, Prüfsumme des Releases wird beim Bau geprüft). Ohne Docker: Nuclei-Binary in den `PATH` legen. Der Sensor meldet dann die Fähigkeit `nuclei`.
+
+- Nur Web-Dienste aus dem nmap-Lauf (`http(s)://IP:Port`), Schweregrade low bis critical.
+- Ausgeschlossen sind Templates mit den Tags `dos`, `fuzz`, `intrusive`, `bruteforce` und `default-login`: kein Lasttest, kein Durchprobieren von Eingaben, kein Raten von Zugangsdaten.
+- `-ni`: keine Interactsh-Callbacks über fremde Server, es verlassen keine Daten das Kundennetz außer zum Master.
+- Rate höchstens 150 Anfragen/s (bzw. die Rate der Scan-Richtlinie).
+- Templates lädt Nuclei beim ersten Lauf von GitHub in das Zustandsverzeichnis (Volume) und hält sie aktuell. Ohne Internetzugang des Sensors bleibt es beim Versionsabgleich, der Master meldet eine Warnung.
+
+Scheitert Nuclei, liefert der Sensor die erkannten Versionen trotzdem und meldet den Fehler als Warnung.
 
 Ziele und Ausschlüsse kommen vom Master und werden dort gegen die dokumentierten IP-Bereiche des Kunden geprüft. Der Sensor akzeptiert zusätzlich nur IPv4-Adressen und -Netze und ruft nmap ohne Shell auf. Ergebnisse für Adressen außerhalb des Auftrags verwirft der Master.
 

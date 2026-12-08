@@ -111,7 +111,12 @@ class SensorJobs
         $n = SensorJob::query()->where('status', 'queued')->where('created_at', '<', now()->subHours((int) config('sensors.queued_ttl_hours', 24)))
             ->update(['status' => 'expired', 'finished_at' => now(), 'error' => 'Nicht rechtzeitig vom Sensor abgeholt.']);
 
-        return $n + SensorJob::query()->where('status', 'running')->where('claimed_at', '<', now()->subMinutes((int) config('sensors.running_timeout_minutes', 120)))
-            ->update(['status' => 'failed', 'finished_at' => now(), 'error' => 'Kein Ergebnis vom Sensor (Zeitüberschreitung).']);
+        foreach (array_keys(SensorJob::TYPES) as $type) {
+            $minutes = (int) config("sensors.{$type}.running_timeout_minutes", config('sensors.running_timeout_minutes', 120));
+            $n += SensorJob::query()->where('type', $type)->where('status', 'running')->where('claimed_at', '<', now()->subMinutes($minutes))
+                ->update(['status' => 'failed', 'finished_at' => now(), 'error' => 'Kein Ergebnis vom Sensor (Zeitüberschreitung).']);
+        }
+
+        return $n;
     }
 }

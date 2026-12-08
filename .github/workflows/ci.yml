@@ -109,6 +109,8 @@ jobs:
           docker build -t portflow-sensor:ci --build-arg SENSOR_VERSION=ci-${{ github.sha }} sensor
           docker run --rm portflow-sensor:ci info
           docker run --rm --entrypoint nmap portflow-sensor:ci --version | head -1
+          docker run --rm --entrypoint nuclei portflow-sensor:ci -version 2>&1 | grep -i 'version'
+          docker run --rm portflow-sensor:ci info | grep -q '"nuclei"'
 
   image:
     needs: [tests, frontend, cli, sensor]

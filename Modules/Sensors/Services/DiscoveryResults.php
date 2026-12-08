@@ -74,7 +74,8 @@ class DiscoveryResults
     public function finish(SensorJob $job, string $status, array $result, ?string $error): SensorJob
     {
         $summary = ['scanner' => self::str($result['scanner'] ?? null, 80), 'command' => self::str($result['command'] ?? null, 500),
-            'started_at' => $result['started_at'] ?? null, 'finished_at' => $result['finished_at'] ?? null];
+            'started_at' => $result['started_at'] ?? null, 'finished_at' => $result['finished_at'] ?? null,
+            'warnings' => collect(is_array($result['warnings'] ?? null) ? $result['warnings'] : [])->map(fn ($w) => self::str($w, 500))->filter()->take(10)->values()->all() ?: null];
         if ($status === 'done') {
             $summary += $this->apply($job, $result);
             if ($job->type === 'vulnerability') {

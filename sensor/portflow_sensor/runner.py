@@ -6,7 +6,7 @@ import logging
 import time
 from typing import Any, Callable
 
-from . import nmap
+from . import nmap, vuln
 from .client import MasterClient, MasterError, Unauthorized
 from .config import Settings
 
@@ -16,6 +16,7 @@ Handler = Callable[[dict[str, Any]], dict[str, Any]]
 
 HANDLERS: dict[str, Handler] = {
     "discovery": nmap.run_discovery,
+    "vulnerability": vuln.run_vulnerability,
 }
 
 
