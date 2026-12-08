@@ -34,13 +34,17 @@ return [
         'iot' => 'IoT/Sensor',
         'pdu' => 'PDU',
         'ups' => 'USV',
+        'blindpanel' => 'Blindpanel',
         'other' => 'Sonstiges',
     ],
 
     // Port-Typen (DEV: Zahlencodes 0–99)
     'port_types' => [
         'rj45' => 'RJ45', 'sfp' => 'SFP/SFP+', 'qsfp' => 'QSFP', 'mpo' => 'MPO', 'lc' => 'LC', 'sc' => 'SC',
-        'mgmt' => 'Management', 'console' => 'Konsole', 'c14' => 'C14', 'c20' => 'C20', 'bnc' => 'BNC', 'other' => 'Sonstiges',
+        'mgmt' => 'Management', 'console' => 'Konsole', 'bnc' => 'BNC',
+        // Strom: Eingänge (C14, C20) und Abgänge (C13, C19, Schuko, CEE) z. B. an PDU und USV
+        'c14' => 'C14 (Eingang)', 'c20' => 'C20 (Eingang)', 'c13' => 'C13 (Abgang)', 'c19' => 'C19 (Abgang)', 'schuko' => 'Schuko', 'cee' => 'CEE (3-phasig)',
+        'other' => 'Sonstiges',
     ],
 
     'statuses' => ['active' => 'Aktiv', 'deactivated' => 'Deaktiviert', 'offline' => 'Offline', 'unused' => 'Ungenutzt'],

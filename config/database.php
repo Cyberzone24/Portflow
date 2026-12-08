@@ -32,6 +32,21 @@ return [
 
     'connections' => [
 
+        // Alte Portflow-Datenbank (DEV bzw. main) für portflow:import-legacy, nur lesend genutzt
+        'legacy' => [
+            'driver' => 'pgsql',
+            'url' => env('LEGACY_DB_URL'),
+            'host' => env('LEGACY_DB_HOST', '127.0.0.1'),
+            'port' => env('LEGACY_DB_PORT', '5432'),
+            'database' => env('LEGACY_DB_DATABASE', 'portflow'),
+            'username' => env('LEGACY_DB_USERNAME', 'portflow'),
+            'password' => env('LEGACY_DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'search_path' => 'public',
+            'sslmode' => env('LEGACY_DB_SSLMODE', 'prefer'),
+        ],
+
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DB_URL'),

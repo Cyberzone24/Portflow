@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\ModuleServiceProvider;
 use Illuminate\Support\Facades\Gate;
 use Modules\Customers\Models\Customer;
+use Modules\Network\Console\ImportLegacyCommand;
 use Modules\Network\Models\Connection;
 use Modules\Network\Models\Device;
 use Modules\Network\Models\DevicePort;
@@ -20,6 +21,8 @@ class NetworkServiceProvider extends ModuleServiceProvider
     protected string $name = 'Network';
 
     protected string $configKey = 'network';
+
+    protected array $commands = [ImportLegacyCommand::class];
 
     public function boot(): void
     {

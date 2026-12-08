@@ -3,7 +3,7 @@
 Netzwerkdokumentation für Cyberzone: Kunden, Standorte, Switches, Ports, Patchfelder, VLANs.
 Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventar werden mit Cybertools abgeglichen.
 
-> **Branch `rewrite`**: Neuaufbau auf dem Stack von Cybertools. Der Stand ist **M1 (Grundgerüst)**.
+> **Branch `rewrite`**: Neuaufbau auf dem Stack von Cybertools. Offene Punkte stehen als Issues mit dem Label `rewrite`.
 > Analyse des alten Stands, Konzept und Planung stehen in [`docs/analyse/`](docs/analyse/).
 
 ## Stand
@@ -21,7 +21,9 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Sicherheit | Konfigurationsprüfung: versioniertes Regelwerk über die Doku und Scan-Ergebnisse, Befunde mit Schweregrad, Akzeptieren mit Begründung und Ablaufdatum, Regeln je Kunde abschaltbar |
 | Sensoren und Scans | Sensor beim Kunden oder lokal (nur ausgehendes HTTPS, Enrollment-Token, sperrbar), Job-Warteschlange mit Long-Polling, Discovery-Scan (nmap) mit Vertragsmerkmal `network_scan`, Schwachstellen-Scan (Versionen → CVEs aus der NVD, Nuclei auf Web-Diensten) mit `vulnerability_scan`, Scan-Richtlinie je Standort (Ausschlüsse, Zeitfenster, Rate) |
 
-Noch nicht portiert: SNMP-Abgleich, Übernahme der Befunde als Aufgaben nach Cybertools.
+| Datenübernahme | `portflow:import-legacy` übernimmt Bestandsdaten aus der alten Portflow-Datenbank (DEV/main) |
+
+Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. SNMP, Automation, Benachrichtigungen, Import/Export, Ansichten).
 
 ## Module
 
@@ -191,6 +193,25 @@ Aktive Scans laufen nie vom Master direkt ins Kundennetz, sondern über einen **
 - **CVE-Abgleich**: Der Master fragt je Softwareversion (CPE aus nmap) die CVE-API der NVD (`services.nvd.nist.gov`) ab und prüft jeden Treffer lokal gegen Version bzw. Versionsbereich; Einträge für „alle Versionen“ ohne Bereich zählen nicht. CVSS 3.1 vor 3.0, 4.0 und 2; CVEs aus dem CISA-Katalog aktiv ausgenutzter Lücken (KEV) sind markiert. Ergebnisse liegen 7 Tage im Cache (kundenübergreifend), die Abfragen laufen im Prüf-Job vor den Regeln. Ohne Schlüssel erlaubt die NVD 5 Anfragen je 30 s; mit `NVD_API_KEY` in der `.env` (kostenlos bei der NVD) zehnmal so viele. Abschalten: `SECURITY_CVE_LOOKUP=false`. Abweichende Herstellernamen (nmap `igor_sysoev:nginx`, NVD `f5:nginx`) stehen in `security.cve.aliases`.
 - **Grenzen**: Der Abgleich ist versionsbasiert. Distributionen (Debian, Ubuntu, RHEL …) spielen Korrekturen oft zurück, ohne die Versionsnummer zu ändern; solche Befunde tragen einen Hinweis und sind zu prüfen und ggf. begründet zu akzeptieren. Dienste ohne erkennbare Version werden nicht bewertet.
 - Maschinen-API: `POST /api/sensor/v1/enroll`, `POST …/heartbeat`, `POST …/rotate`, `GET …/jobs/next?wait=20`, `POST …/jobs/{id}/result`.
+
+## Datenübernahme aus dem alten Portflow: `portflow:import-legacy`
+
+Liest die Datenbank des alten Stands (DEV/main, PostgreSQL) über die Verbindung `legacy` und legt Standorte, Geräte, Ports (mit IP/MAC/Soll-Werten), VLANs, IP-Bereiche, Port-VLANs, Verbindungen, Journal und Lebenszyklus an. Ohne `--commit` ist es ein Probelauf: alles läuft in einer Transaktion, die am Ende zurückgerollt wird, die Ausgabe zeigt Mengen und Warnungen.
+
+```bash
+# .env: Zugang zur alten Datenbank (nur lesend nötig)
+LEGACY_DB_HOST=alt-server
+LEGACY_DB_DATABASE=portflow
+LEGACY_DB_USERNAME=portflow
+LEGACY_DB_PASSWORD=…
+
+php artisan portflow:import-legacy --map="Kunde Muster GmbH=10042"           # Probelauf
+php artisan portflow:import-legacy --map="Kunde Muster GmbH=10042" --commit  # übernehmen
+```
+
+- **Kunden**: Jede Region der alten Datenbank wird einem Kunden zugeordnet: `--map="Regionsname=Kundennummer"` (mehrfach möglich), sonst über Kundennummer oder Namen, sonst `--customer=Kundennummer` für alle übrigen. Regionen ohne Zuordnung werden mit Warnung übersprungen.
+- **Struktur**: Gebäudekomplex → Standort (sonst der Hauptstandort des Kunden), Gebäude/Raum/Rack → Location. Status, Beschreibung und Typen werden übersetzt; unbekannte Gerätetypen werden zu „Sonstiges“ (Warnung).
+- **Wiederholbar**: Die Zuordnung alt → neu liegt in `legacy_import_map`. Ein zweiter Lauf aktualisiert statt doppelt anzulegen. Gerätevorlagen werden nur mit `--include-templates` übernommen. Positionen aus der alten 3D-Ansicht bleiben in der Zuordnungstabelle erhalten.
 
 ## CLI
 
