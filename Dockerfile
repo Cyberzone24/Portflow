@@ -2,7 +2,8 @@
 # Bauen:  docker build --build-arg APP_VERSION=0.1.0 -t ghcr.io/cyberzone24/portflow:0.1.0 .
 
 # --- Frontend (Vue) ----------------------------------------------------------------------------
-FROM node:22-alpine AS frontend
+# Frontend ist plattformunabhängig: nativ auf dem Builder bauen, auch bei Multi-Arch
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund

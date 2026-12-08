@@ -73,6 +73,11 @@ docker compose exec web php artisan portflow:create-admin notfall-admin
 - Die Instanz lauscht auf `127.0.0.1:8090`, HTTPS übernimmt ein vorgeschalteter Proxy.
 - Caddy im Container gibt nur `/api`, `/sanctum`, `/login-spa`, `/logout-spa` und `/up` an PHP weiter. Alles andere ist die SPA, interne Dateien sind nicht abrufbar.
 - Image selbst bauen: `docker build --build-arg APP_VERSION=0.1.0 -t ghcr.io/cyberzone24/portflow:0.1.0 .`
+- Fertige Abbilder (amd64 und arm64) veröffentlicht die CI nach grünem Durchlauf unter `ghcr.io/cyberzone24/portflow` und `ghcr.io/cyberzone24/portflow-sensor`:
+  - Push auf `main` → Tag `edge`
+  - Git-Tag `v1.2.3` → Tags `1.2.3`, `1.2` und `latest` (Vorabversionen wie `v1.3.0-rc1` ohne `latest`)
+  - Arbeitszweige und Pull Requests veröffentlichen nichts.
+  - In der `.env` der Instanz wählt `PORTFLOW_TAG` die Version.
 
 ## FreeIPA
 

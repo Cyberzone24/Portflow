@@ -1,9 +1,10 @@
-# Portflow (Rewrite) – Tests, Frontend, Abbild mit Starttest. Veröffentlichung folgt, sobald der Rewrite main ersetzt.
+# Portflow (Rewrite) – Tests, Frontend, Abbild mit Starttest; Veröffentlichung nur von main und Versions-Tags.
 name: ci
 
 on:
   push:
-    branches: [rewrite, "claude/**"]
+    branches: [main, rewrite, "claude/**"]
+    tags: ["v*"]
   pull_request:
     branches: [rewrite, main]
   workflow_dispatch:
@@ -165,3 +166,64 @@ jobs:
       - name: Logs bei Fehler
         if: failure()
         run: cd /tmp/pf && docker compose logs --tail 200
+
+  # Veröffentlicht nur von main (Tag edge) und Versions-Tags v1.2.3 (Tags 1.2.3, 1.2, latest).
+  # Arbeitszweige und Pull Requests bauen und testen nur.
+  publish:
+    needs: [image]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: portflow
+            context: .
+            version_arg: APP_VERSION
+          - name: portflow-sensor
+            context: sensor
+            version_arg: SENSOR_VERSION
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags bestimmen
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
+          tags: |
+            type=edge,branch=main
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else echo "value=edge-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Bauen und veröffentlichen
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            ${{ matrix.version_arg }}=${{ steps.version.outputs.value }}
+            APP_COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,scope=${{ matrix.name }},mode=max
