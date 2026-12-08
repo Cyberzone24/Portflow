@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Modules\Customers\Models\Customer;
 use Modules\Network\Events\NetworkObserved;
+use Modules\Network\Models\Connection;
 use Modules\Network\Models\Device;
 use Modules\Network\Models\DevicePortNeighbor;
 use Modules\Network\Models\DevicePortNode;
@@ -320,6 +321,53 @@ class SnmpTest extends TestCase
         $this->travel(31)->minutes();
         $this->artisan('snmp:poll', ['--due' => true]);
         $this->assertSame(2, SensorJob::query()->where('type', 'snmp')->count());
+    }
+
+    public function test_reports(): void
+    {
+        $token = $this->sensorToken();
+        $target = $this->target();
+        $this->pollViaSensor($target, $token, ['walks' => $this->walks()]);
+        $this->actingAs($this->technician());
+        $base = "/api/v1/customers/{$this->customer->id}/reports";
+
+        // Ungenutzte Ports: nur beobachtete Ports von Infrastrukturgeräten; nie aktiv oder zu lange her
+        $ge2 = $this->port($this->master, 'GigabitEthernet0/0/2');
+        $this->assertSame(['GigabitEthernet0/0/2'], collect($this->getJson("{$base}/stale-ports")->assertOk()->json('data'))->pluck('name')->all());
+        $this->port($this->master, 'GigabitEthernet0/0/1')->update(['last_active_on' => now()->subDays(40)]);
+        Connection::factory()->between($ge2, $this->port($this->patchpanel, '1.4/G.13'))->create();
+        $stale = collect($this->getJson("{$base}/stale-ports?days=30")->json('data'))->keyBy('name');
+        $this->assertSame(['GigabitEthernet0/0/1', 'GigabitEthernet0/0/2'], $stale->keys()->sort()->values()->all());
+        $this->assertSame([40, true, null], [$stale['GigabitEthernet0/0/1']['idle_days'], $stale['GigabitEthernet0/0/2']['connected'], $stale['GigabitEthernet0/0/2']['idle_days']]);
+
+        // Clients: Suche nach MAC-Teil, IP, VLAN
+        $this->assertSame(['00:11:22:33:44:55'], collect($this->getJson("{$base}/clients?q=44:55")->json('data'))->pluck('mac_address')->all());
+        $this->assertSame(['00:11:22:33:44:55'], collect($this->getJson("{$base}/clients?q=10.0.10")->json('data'))->pluck('mac_address')->all());
+        $this->getJson("{$base}/clients?q=20")->assertJsonPath('data.0.ip', '2001:db8::66')->assertJsonPath('data.0.device.name', 'SW-STACK-2');
+        $this->getJson("{$base}/clients")->assertJsonPath('meta.total', 2);
+
+        // Topologie: Gegenüber über die Chassis-MAC aufgelöst, Abgleich mit der Kabelverfolgung
+        $xge = $this->port($this->master, 'XGigabitEthernet0/0/3');
+        $row = fn () => $this->getJson("{$base}/topology")->assertOk()->json('data.0');
+        $this->assertSame(['undocumented', 'SW-CORE-01', 'Port 8'], [$row()['state'], $row()['remote']['device']['name'], $row()['remote']['port']['name']]);
+        $cable = Connection::factory()->between($xge, $this->port($this->switch, 'Port 8'))->create();
+        $this->assertSame('documented', $row()['state']);
+        $cable->update(['port_b_id' => $this->port($this->switch, 'Port 7')->id]);
+        $this->assertSame('mismatch', $row()['state']);
+
+        // Unbekannte Interfaces je Klasse
+        $res = $this->getJson("{$base}/unknown-interfaces")->assertOk();
+        $this->assertSame(['physical' => 1, 'virtual' => 1, 'system' => 2], $res->json('counts'));
+        $this->assertSame('GigabitEthernet2/0/1', $res->json('data.0.name'));
+        $this->assertSame(['Vlanif10'], collect($this->getJson("{$base}/unknown-interfaces?class=virtual")->json('data'))->pluck('name')->all());
+
+        // Lauf-Historie mit SNMP
+        $this->getJson("{$base}/runs")->assertOk()->assertJsonPath('data.0.type', 'snmp')->assertJsonPath('data.0.type_label', 'SNMP-Abfrage')
+            ->assertJsonPath('data.0.result.ports_created', 5);
+        $this->getJson("{$base}/runs?type=discovery")->assertJsonCount(0, 'data');
+
+        // Fremder Kunde
+        $this->actingAs($this->reader())->getJson("{$base}/topology")->assertForbidden();
     }
 
     public function test_target_api_validates_and_keeps_secrets(): void

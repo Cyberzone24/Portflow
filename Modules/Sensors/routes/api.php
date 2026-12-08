@@ -20,6 +20,7 @@ Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->gr
     Route::get('customers/{customer}/scans', [ScanController::class, 'index']);
     Route::post('customers/{customer}/scans', [ScanController::class, 'store']);
     Route::get('customers/{customer}/scan-hosts', [ScanController::class, 'hosts']);
+    Route::get('customers/{customer}/reports/runs', [ScanController::class, 'runs']);
     Route::get('scans/{job}', [ScanController::class, 'show']);
     Route::post('scans/{job}/cancel', [ScanController::class, 'cancel']);
 });

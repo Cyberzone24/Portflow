@@ -26,7 +26,7 @@ docker run -d --name portflow-sensor --restart unless-stopped --network host \
 ## Ohne Docker
 
 ```bash
-apt install nmap
+apt install nmap snmp   # snmp = net-snmp-Werkzeuge für SNMP-Aufträge
 pip install ./sensor
 PORTFLOW_URL=https://portflow.example.de PORTFLOW_STATE_DIR=/var/lib/portflow-sensor portflow-sensor enroll --token pfe_…
 portflow-sensor run
@@ -48,6 +48,7 @@ Befehle: `run` (Dauerbetrieb), `once` (ein Abruf, z. B. zum Testen), `enroll`, `
 |---|---|
 | `discovery` | `nmap -oX - -T4 --max-rate … --top-ports … --open -sS|-sT -sV --version-light --exclude … <Ziele>`; Ergebnis: Hosts mit IP, MAC, Hersteller, Hostname und offenen Ports |
 | `vulnerability` | wie Discovery, aber Top 1000 Ports und `-sV --version-intensity 7`; Ergebnis zusätzlich mit CPEs je Dienst (CVE-Abgleich im Master). Ist Nuclei installiert und im Auftrag gewünscht, folgt `nuclei` auf allen Web-Diensten (siehe unten) |
+| `snmp` | `snmpbulkwalk` je vom Master vorgegebenem Teilbaum (v2c oder v3); Ergebnis: Rohdaten `[Suffix, Typ, Wert]`, ausgewertet im Master. Zugangsdaten kommen nur mit dem Auftrag, liegen während der Abfrage in einer temporären `snmp.conf` (0600) und nie in der Prozessliste. Fähigkeit `snmp`, wenn net-snmp installiert ist |
 
 ### Nuclei
 

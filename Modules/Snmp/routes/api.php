@@ -9,4 +9,5 @@ Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->gr
     Route::patch('snmp-targets/{target}', [SnmpTargetController::class, 'update']);
     Route::delete('snmp-targets/{target}', [SnmpTargetController::class, 'destroy']);
     Route::post('snmp-targets/{target}/poll', [SnmpTargetController::class, 'poll']);
+    Route::get('customers/{customer}/reports/unknown-interfaces', [SnmpTargetController::class, 'unknownInterfaces']);
 });

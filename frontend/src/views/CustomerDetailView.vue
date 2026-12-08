@@ -5,6 +5,7 @@ import api, { errorMessage } from '../utils/api'
 import { useAuthStore } from '../stores/auth'
 import FeatureBadges from '../components/FeatureBadges.vue'
 import CustomerTabs from '../components/CustomerTabs.vue'
+import SnmpTargets from '../components/SnmpTargets.vue'
 import { formatDate } from '../utils/network'
 
 const props = defineProps({ id: { type: String, required: true } })
@@ -227,6 +228,8 @@ onMounted(load)
         </div>
         <p v-if="!consoles.length" class="text-sm text-gray-500">Keine Konsole hinterlegt.</p>
       </section>
+
+      <SnmpTargets :customer-id="customer.id" />
     </template>
   </div>
 </template>

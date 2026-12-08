@@ -7,6 +7,7 @@ use Modules\Network\Http\Controllers\DeviceController;
 use Modules\Network\Http\Controllers\LifecycleController;
 use Modules\Network\Http\Controllers\LocationController;
 use Modules\Network\Http\Controllers\PortController;
+use Modules\Network\Http\Controllers\ReportController;
 use Modules\Network\Http\Controllers\SearchController;
 use Modules\Network\Http\Controllers\WorkflowController;
 
@@ -62,4 +63,8 @@ Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->gr
     Route::get('customers/{customer}/portview', [WorkflowController::class, 'portview']);
     Route::get('customers/{customer}/drift', [WorkflowController::class, 'drift']);
     Route::get('customers/{customer}/journal', [WorkflowController::class, 'journal']);
+    // Berichte
+    Route::get('customers/{customer}/reports/stale-ports', [ReportController::class, 'stalePorts']);
+    Route::get('customers/{customer}/reports/clients', [ReportController::class, 'clients']);
+    Route::get('customers/{customer}/reports/topology', [ReportController::class, 'topology']);
 });

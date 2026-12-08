@@ -21,9 +21,11 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Sicherheit | Konfigurationsprüfung: versioniertes Regelwerk über die Doku und Scan-Ergebnisse, Befunde mit Schweregrad, Akzeptieren mit Begründung und Ablaufdatum, Regeln je Kunde abschaltbar |
 | Sensoren und Scans | Sensor beim Kunden oder lokal (nur ausgehendes HTTPS, Enrollment-Token, sperrbar), Job-Warteschlange mit Long-Polling, Discovery-Scan (nmap) mit Vertragsmerkmal `network_scan`, Schwachstellen-Scan (Versionen → CVEs aus der NVD, Nuclei auf Web-Diensten) mit `vulnerability_scan`, Scan-Richtlinie je Standort (Ausschlüsse, Zeitfenster, Rate) |
 
+| SNMP | Switches ohne UniFi (z. B. Huawei) per SNMP v2c/v3 über den Sensor: Interfaces, VLANs, MAC-/ARP-Tabellen, LLDP, PoE, Modell/Seriennummer, Stacks |
+| Berichte | Ungenutzte Ports, Clients je Port, LLDP-Topologie gegen die Kabeldoku, unbekannte Interfaces, Lauf-Historie aller Sensor-Jobs |
 | Datenübernahme | `portflow:import-legacy` übernimmt Bestandsdaten aus der alten Portflow-Datenbank (DEV/main) |
 
-Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. SNMP, Automation, Benachrichtigungen, Import/Export, Ansichten).
+Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Automation, Benachrichtigungen, Import/Export, Ansichten).
 
 ## Module
 
@@ -193,6 +195,29 @@ Aktive Scans laufen nie vom Master direkt ins Kundennetz, sondern über einen **
 - **CVE-Abgleich**: Der Master fragt je Softwareversion (CPE aus nmap) die CVE-API der NVD (`services.nvd.nist.gov`) ab und prüft jeden Treffer lokal gegen Version bzw. Versionsbereich; Einträge für „alle Versionen“ ohne Bereich zählen nicht. CVSS 3.1 vor 3.0, 4.0 und 2; CVEs aus dem CISA-Katalog aktiv ausgenutzter Lücken (KEV) sind markiert. Ergebnisse liegen 7 Tage im Cache (kundenübergreifend), die Abfragen laufen im Prüf-Job vor den Regeln. Ohne Schlüssel erlaubt die NVD 5 Anfragen je 30 s; mit `NVD_API_KEY` in der `.env` (kostenlos bei der NVD) zehnmal so viele. Abschalten: `SECURITY_CVE_LOOKUP=false`. Abweichende Herstellernamen (nmap `igor_sysoev:nginx`, NVD `f5:nginx`) stehen in `security.cve.aliases`.
 - **Grenzen**: Der Abgleich ist versionsbasiert. Distributionen (Debian, Ubuntu, RHEL …) spielen Korrekturen oft zurück, ohne die Versionsnummer zu ändern; solche Befunde tragen einen Hinweis und sind zu prüfen und ggf. begründet zu akzeptieren. Dienste ohne erkennbare Version werden nicht bewertet.
 - Maschinen-API: `POST /api/sensor/v1/enroll`, `POST …/heartbeat`, `POST …/rotate`, `GET …/jobs/next?wait=20`, `POST …/jobs/{id}/result`.
+
+## SNMP
+
+Für Switches ohne UniFi-Controller (z. B. Huawei, Cisco, HPE/Aruba). Die Abfrage läuft wie die Scans über einen **Sensor** (beim Kunden oder der lokale Sensor des Masters); der Master greift nie selbst ins Kundennetz.
+
+- **Einrichten**: Kunde → *Übersicht* → *SNMP* → *Gerät* (Recht `integrations.manage`). Je Gerät v2c (Community) oder v3 (Benutzer, Auth SHA/SHA-2/MD5, Priv AES/DES), Adresse (Standard: Management-IP), Module, Intervall und optional ein fester Sensor. Community und Passwörter liegen verschlüsselt in der Datenbank und werden nie ausgegeben.
+- **Ablauf**: Der Planer reiht alle 5 Minuten fällige Geräte ein (`snmp:poll --due`, Standardintervall `SNMP_INTERVAL_MINUTES=60`), höchstens ein offener Job je Gerät. Der Sensor bekommt die Zugangsdaten erst bei der Abholung, übergibt sie net-snmp über eine temporäre `snmp.conf` (nicht über die Kommandozeile) und liefert die Rohdaten der vorgegebenen Teilbäume. Ausgewertet wird auf dem Master, Herstellerbesonderheiten brauchen also kein Sensor-Update.
+- **Gelesen**: IF-MIB (Name, Alias, Status, Speed, Zähler), Q-BRIDGE (PVID, tagged/untagged), MAC-Tabelle, ARP/ipNetToPhysical (IPv4/IPv6), LLDP-Nachbarn, PoE-Status, ENTITY-MIB (Modell, Seriennummer, Firmware).
+- **Abgleich** (nur Ist-Werte): Ports werden über den Namen zugeordnet, Kurz- und Langform gelten gleich („GE0/0/1“ = „GigabitEthernet0/0/1“, „Gi1/0/1“, „XGE“ = „Te“). Hat ein Gerät noch keine Ports, legt die erste Abfrage die physischen Interfaces an; später neue Interfaces erscheinen im Bericht *Unbekannte Interfaces*. Ein Port gilt als heute aktiv, wenn er oben ist oder sich seine Oktett-Zähler seit der letzten Abfrage geändert haben. Client-MACs werden ohne Uplinks (Port mit LLDP-Nachbar oder mehr als 16 MACs) übernommen, die IP kommt aus den ARP-Tabellen aller SNMP-Geräte des Kunden.
+- **Stacks**: SNMP-Zugang am Stack-Master; die übrigen Mitglieder als Geräte mit derselben Stack-Gruppe und Stack-Unit anlegen. Interfaces „X/0/n“ gehen an Mitglied X (Zählung ab 0 oder 1 wird erkannt), Chassis-Seriennummern in Reihenfolge an die Mitglieder. Fehlt ein Mitglied, steht das als Warnung am Gerät.
+- **Sensor**: Fähigkeit `snmp`, sobald `snmpbulkwalk` (net-snmp) installiert ist; im Docker-Abbild enthalten.
+
+## Berichte
+
+Kunde → *Berichte*:
+
+| Bericht | Inhalt |
+|---|---|
+| Ungenutzte Ports | Beobachtete Ports von Switches, Routern, Firewalls und APs ohne Aktivität seit X Tagen (Standard 14), mit Hinweis auf dokumentierte Kabel |
+| Clients je Port | MAC, IP, Hostname, VLAN aus UniFi und SNMP, Suche auch nach MAC-Teilen |
+| LLDP-Topologie | Nachbarn aus UniFi, SNMP und CLI; Gegenüber über Chassis-MAC, Management-IP oder Namen aufgelöst und mit der Kabelverfolgung verglichen (dokumentiert, endet woanders, nicht dokumentiert) |
+| Unbekannte Interfaces | Interfaces der letzten SNMP-Abfrage ohne Port: physisch, Management, virtuell (VLAN-Interface, LAG, Tunnel), System |
+| Läufe | Alle Sensor-Jobs (Discovery, Schwachstellen, SNMP) mit Dauer, Ergebnis, Warnungen und Fehlern je Teilbaum |
 
 ## Datenübernahme aus dem alten Portflow: `portflow:import-legacy`
 

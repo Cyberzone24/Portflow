@@ -80,6 +80,26 @@ class SnmpTargetController extends Controller
         return response()->json(['data' => $this->json($target->refresh()->load('device', 'sensor', 'lastJob')), 'job_id' => $job->id], 202);
     }
 
+    /** Interfaces der letzten Abfragen ohne passenden Port, getrennt nach Klasse (physisch, Management, virtuell, System) */
+    public function unknownInterfaces(Request $request, Customer $customer): JsonResponse
+    {
+        $this->authorize('view', $customer);
+        $class = $request->query('class');
+        $rows = [];
+        foreach (SnmpTarget::query()->where('customer_id', $customer->id)->whereNotNull('snapshot')->with('device:id,name')->get() as $t) {
+            foreach ($t->snapshot['interfaces'] ?? [] as $i) {
+                if (! empty($i['port_id']) || ($class && ($i['class'] ?? null) !== $class)) {
+                    continue;
+                }
+                $rows[] = $i + ['target_id' => $t->id, 'device' => $t->device?->only(['id', 'name']), 'polled_at' => $t->snapshot['polled_at'] ?? null];
+            }
+        }
+        $order = ['physical' => 0, 'mgmt' => 1, 'virtual' => 2, 'system' => 3];
+        usort($rows, fn ($a, $b) => [$order[$a['class']] ?? 9, $a['device']['name'] ?? '', $a['index']] <=> [$order[$b['class']] ?? 9, $b['device']['name'] ?? '', $b['index']]);
+
+        return response()->json(['data' => $rows, 'counts' => collect($rows)->countBy('class')]);
+    }
+
     private function validated(Request $request, Customer $customer, ?SnmpTarget $current = null): array
     {
         $req = $current ? 'sometimes' : 'required';

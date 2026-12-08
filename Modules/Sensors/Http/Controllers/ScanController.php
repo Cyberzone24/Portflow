@@ -32,6 +32,26 @@ class ScanController extends Controller
         ]);
     }
 
+    /** Historie aller Sensor-Läufe (Scans, SNMP …) mit Diagnose */
+    public function runs(Request $request, Customer $customer): JsonResponse
+    {
+        $this->authorize('view', $customer);
+        $types = SensorJobs::types();
+        $page = SensorJob::query()->where('customer_id', $customer->id)
+            ->when($request->query('type'), fn ($q, $t) => $q->where('type', $t))
+            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->with(['sensor:id,name', 'requester:id,name'])->latest()->paginate(min((int) $request->query('per_page', 25), 100));
+
+        return response()->json([
+            'data' => collect($page->items())->map(fn ($j) => $this->json($j) + [
+                'type_label' => $types[$j->type] ?? $j->type,
+                'duration_s' => $j->claimed_at && $j->finished_at ? $j->claimed_at->diffInSeconds($j->finished_at) : null,
+            ]),
+            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
+            'types' => $types, 'statuses' => SensorJob::STATUSES,
+        ]);
+    }
+
     public function store(Request $request, Customer $customer, SensorJobs $jobs): JsonResponse
     {
         $this->authorize('manageSensors', $customer);
