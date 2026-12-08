@@ -49,6 +49,7 @@ Befehle: `run` (Dauerbetrieb), `once` (ein Abruf, z. B. zum Testen), `enroll`, `
 | `discovery` | `nmap -oX - -T4 --max-rate … --top-ports … --open -sS|-sT -sV --version-light --exclude … <Ziele>`; Ergebnis: Hosts mit IP, MAC, Hersteller, Hostname und offenen Ports |
 | `vulnerability` | wie Discovery, aber Top 1000 Ports und `-sV --version-intensity 7`; Ergebnis zusätzlich mit CPEs je Dienst (CVE-Abgleich im Master). Ist Nuclei installiert und im Auftrag gewünscht, folgt `nuclei` auf allen Web-Diensten (siehe unten) |
 | `snmp` | `snmpbulkwalk` je vom Master vorgegebenem Teilbaum (v2c oder v3); Ergebnis: Rohdaten `[Suffix, Typ, Wert]`, ausgewertet im Master. Zugangsdaten kommen nur mit dem Auftrag, liegen während der Abfrage in einer temporären `snmp.conf` (0600) und nie in der Prozessliste. Fähigkeit `snmp`, wenn net-snmp installiert ist |
+| `automation` | SSH-Sitzung (paramiko, interaktive Shell) zum Gerät: Profil-Befehle (Paging aus, Konfigurationsmodus), die vom Master gerenderten Befehle je Änderung, Commit, Verlassen, Speichern; Rückfragen wie `[Y/N]` beantwortet das Profil. Fehler werden dem auslösenden Befehl zugeordnet (Ausgabe bis zum nächsten Prompt), Strategie `stop`, `rollback` oder `continue`. Host-Key: Fingerprint wird gemeldet und bei Folgeaufträgen erzwungen. Ergebnis: Status und Ausgabe je Befehl, Protokoll der Sitzung. Zugangsdaten kommen nur mit dem Auftrag. Fähigkeit `automation`, wenn paramiko installiert ist (Abhängigkeit des Pakets) |
 
 ### Nuclei
 

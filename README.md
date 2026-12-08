@@ -24,8 +24,9 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | SNMP | Switches ohne UniFi (z. B. Huawei) per SNMP v2c/v3 über den Sensor: Interfaces, VLANs, MAC-/ARP-Tabellen, LLDP, PoE, Modell/Seriennummer, Stacks |
 | Berichte | Ungenutzte Ports, Clients je Port, LLDP-Topologie gegen die Kabeldoku, unbekannte Interfaces, Lauf-Historie aller Sensor-Jobs |
 | Datenübernahme | `portflow:import-legacy` übernimmt Bestandsdaten aus der alten Portflow-Datenbank (DEV/main) |
+| Automation | Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil (Huawei mit/ohne Commit, Cisco IOS), Vorschau, Warteschlange, Fehlerstrategien mit Rückbau, Host-Key-Prüfung |
 
-Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Automation, Benachrichtigungen, Import/Export, Ansichten).
+Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Benachrichtigungen, Import/Export, Ansichten).
 
 ## Module
 
@@ -38,6 +39,8 @@ Modules/
   Unifi            Konsolen, API-Client, Abgleich, Probe (Spike)
   Security         Prüfregeln, Befunde, Prüfläufe
   Sensors          Sensoren, Enrollment, Jobs, Scan-Richtlinien, Discovery-Ergebnisse
+  Snmp             SNMP-Zugänge, Abfrage über den Sensor, Abgleich in Ist-Daten
+  Automation       SSH-Zugänge, Vorlagen, Änderungswarteschlange, Ausführung über den Sensor
 sensor/            Python-Sensor (Docker-Abbild mit nmap)
 cli/               LLDP-Erfassung vor Ort (pfcli)
 ```
@@ -206,6 +209,22 @@ Für Switches ohne UniFi-Controller (z. B. Huawei, Cisco, HPE/Aruba). Die Abfrag
 - **Abgleich** (nur Ist-Werte): Ports werden über den Namen zugeordnet, Kurz- und Langform gelten gleich („GE0/0/1“ = „GigabitEthernet0/0/1“, „Gi1/0/1“, „XGE“ = „Te“). Hat ein Gerät noch keine Ports, legt die erste Abfrage die physischen Interfaces an; später neue Interfaces erscheinen im Bericht *Unbekannte Interfaces*. Ein Port gilt als heute aktiv, wenn er oben ist oder sich seine Oktett-Zähler seit der letzten Abfrage geändert haben. Client-MACs werden ohne Uplinks (Port mit LLDP-Nachbar oder mehr als 16 MACs) übernommen, die IP kommt aus den ARP-Tabellen aller SNMP-Geräte des Kunden.
 - **Stacks**: SNMP-Zugang am Stack-Master; die übrigen Mitglieder als Geräte mit derselben Stack-Gruppe und Stack-Unit anlegen. Interfaces „X/0/n“ gehen an Mitglied X (Zählung ab 0 oder 1 wird erkannt), Chassis-Seriennummern in Reihenfolge an die Mitglieder. Fehlt ein Mitglied, steht das als Warnung am Gerät.
 - **Sensor**: Fähigkeit `snmp`, sobald `snmpbulkwalk` (net-snmp) installiert ist; im Docker-Abbild enthalten.
+
+## SSH-Automation
+
+Konfigurationsänderungen auf Switches (DEV `automation.php`). Wie Scans und SNMP läuft auch das über den **Sensor**: Der Master verbindet sich nie selbst mit einem Gerät.
+
+- **Zugang** (Recht `integrations.manage`): Gerät → *SSH-Automation* → *Zugang*. Profil, Adresse (Standard: Management-IP), Port, Benutzer und Passwort oder privater Schlüssel (mit Passphrase). Geheimnisse liegen verschlüsselt in der Datenbank, werden nie ausgegeben und nicht ins Änderungsprotokoll geschrieben. Bei Stacks reicht der Zugang am Stack-Master; Ports der Mitglieder laufen darüber.
+- **Host-Key**: Beim ersten Kontakt meldet der Sensor den Fingerprint (SHA256), der Master speichert ihn (Eintrag im Journal). Danach bricht der Sensor bei einem anderen Schlüssel ab, bevor er einen Befehl sendet. Zurücksetzen über das Schlüssel-Symbol; ändert sich die Adresse, wird er neu gelernt.
+- **Änderungen** (Recht `automation.execute`, Administrator und Techniker): am Port *Auf dem Gerät ändern* oder im Abschnitt *Änderung*. Vorlagen: Access-VLAN (mit bzw. ohne Loopback-Schutz und DHCP-Snooping), Trunk mit erlaubten VLANs und PVID, Beschreibung, Port ab- und einschalten, Port freigeben. *Soll-VLANs übernehmen* erzeugt aus dem dokumentierten Soll automatisch Access oder Trunk. Die Vorschau zeigt die ganze Sitzung (Vorbereitung, Konfigurationsmodus, Befehle, Commit, Speichern) und den Rückbau.
+- **Prüfung der Werte**: Jede Variable wird nach ihrem Typ geprüft, bevor sie in eine Befehlszeile kommt: Interface-Namen nur `[A-Za-z0-9-/.:]`, VLANs 1–4094, VLAN-Listen („10,20,30-40“ oder „10 20 30 to 40“) werden im Format des Profils neu geschrieben, Texte nur ASCII ohne Steuerzeichen und ohne „?“ (löst in VRP und IOS die Hilfe aus). Leere optionale Werte lassen die ganze Zeile entfallen.
+- **Beschreibung** nach Konvention `AUTOMATION_DESCRIPTION` (Standard `PF|{{patch}}|{{outlet}}|{{remote}}`): Patchfeld-Port, Dose und Endgerät aus der Kabelverfolgung, Umlaute umgeschrieben, höchstens 80 Zeichen. Ohne dokumentierten Kabelweg muss die Beschreibung angegeben werden.
+- **Ausführung**: *Vormerken* sammelt Änderungen je Gerät, *Alle ausführen* bzw. *Sofort ausführen* übergibt sie in einem Auftrag an den Sensor (höchstens ein offener Auftrag je Gerät). Zugangsdaten und Host-Key kommen erst bei der Abholung dazu und stehen nie in `sensor_jobs`. Der Sensor ordnet Fehler (`Error:`, `% Invalid …`, Fehlermarke `^`) genau dem auslösenden Befehl zu.
+- **Fehlerstrategien** (Standard je Zugang oder `AUTOMATION_STRATEGY`): *anhalten*, *anhalten und zurückbauen* (Rückbau-Befehle der bereits ausgeführten Änderungen in umgekehrter Reihenfolge; nur wenn der vorherige Ist-Zustand aus SNMP oder UniFi bekannt ist) und *alle ausführen*. Mit Commit-Profil (Huawei CE) wird bei einem Fehler nicht übernommen, sondern verworfen. Gespeichert (`save`, Rückfrage mit Y) wird nur, wenn etwas angewendet wurde.
+- **Danach**: Ergebnis je Befehl mit Ausgabe im Verlauf (30 Tage) und im Journal von Port bzw. Gerät; ist das Gerät per SNMP eingebunden, wird sofort eine Abfrage eingereiht, damit das Ist stimmt. Scheitert die Verbindung (Netz, Anmeldung, Host-Key), bleiben die Änderungen vorgemerkt. Bricht die Sitzung mitten in der Ausführung ab, meldet der Sensor den bis dahin erreichten Stand und speichert nicht; der Zustand am Gerät ist dann zu prüfen.
+- **Profile und Vorlagen** stehen in `Modules/Automation/config/config.php` (Familie `huawei` bzw. `cisco`, Prompts, Rückfragen, Fehlermuster). Die Huawei-Profile entsprechen DEV; *mit Commit* verwirft nicht übernommene Änderungen über `return` mit Antwort N. Vor dem ersten produktiven Einsatz je Gerätefamilie an einem Testgerät prüfen.
+- **UniFi**: Schreibende Änderungen über den UniFi-Controller sind noch nicht umgesetzt (UniFi-Switches haben keine CLI-Konfiguration).
+- API: `GET|PUT|DELETE /api/v1/devices/{id}/automation`, `POST …/automation/preview`, `POST …/automation/changes` (`execute: true` = sofort), `POST …/automation/execute`, `DELETE /api/v1/automation-changes/{id}`, `GET /api/v1/customers/{id}/automation/changes?status=open`.
 
 ## Berichte
 

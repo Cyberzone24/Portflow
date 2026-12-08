@@ -6,5 +6,6 @@
     "Network": true,
     "Security": true,
     "Sensors": true,
-    "Snmp": true
+    "Snmp": true,
+    "Automation": true
 }

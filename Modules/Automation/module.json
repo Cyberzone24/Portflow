@@ -1,0 +1,11 @@
+{
+    "name": "Automation",
+    "alias": "automation",
+    "description": "Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil, Warteschlange, Fehlerstrategien, Rückbau",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Automation\\Providers\\AutomationServiceProvider"
+    ],
+    "files": []
+}

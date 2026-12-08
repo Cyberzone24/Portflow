@@ -8,6 +8,7 @@ use Modules\Network\Models\JournalEntry;
 use Modules\Sensors\Contracts\SensorJobHandler;
 use Modules\Sensors\Models\Sensor;
 use Modules\Sensors\Models\SensorJob;
+use Modules\Sensors\Services\SensorJobs;
 use Modules\Snmp\Models\SnmpTarget;
 
 /**
@@ -56,21 +57,9 @@ class SnmpJobs implements SensorJobHandler
         return $job;
     }
 
-    /** Festgelegter Sensor, sonst eigener Sensor des Kunden mit SNMP (gleicher Standort und zuletzt gesehen zuerst), sonst lokaler Sensor */
     public function pickSensor(SnmpTarget $target): ?Sensor
     {
-        $usable = fn (?Sensor $s) => $s && ! $s->isRevoked() && $s->enrolled_at && in_array(self::TYPE, $s->capabilities ?? [], true)
-            && ($s->customer_id === null || $s->customer_id === $target->customer_id);
-        if ($target->sensor_id) {
-            return $usable($target->sensor) ? $target->sensor : null;
-        }
-        $siteId = $target->device?->site_id;
-        $candidates = Sensor::query()->whereNull('revoked_at')->whereNotNull('enrolled_at')
-            ->where(fn ($q) => $q->where('customer_id', $target->customer_id)->orWhereNull('customer_id'))
-            ->get()->filter($usable)
-            ->sortBy(fn (Sensor $s) => [$s->customer_id ? 0 : 1, $s->site_id === $siteId ? 0 : 1, -($s->last_seen_at?->getTimestamp() ?? 0)]);
-
-        return $candidates->first();
+        return SensorJobs::pickCapable($target->customer_id, $target->device?->site_id, self::TYPE, $target->sensor);
     }
 
     public function paramsForSensor(SensorJob $job): array

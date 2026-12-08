@@ -8,7 +8,7 @@ from typing import Any
 
 import requests
 
-from . import __version__, nuclei, snmp
+from . import __version__, automation, nuclei, snmp
 from .config import Settings
 
 
@@ -27,7 +27,7 @@ def describe() -> dict[str, Any]:
         "hostname": socket.gethostname(),
         "version": __version__,
         "platform": f"{platform.system()} {platform.release()} ({platform.machine()})",
-        "capabilities": ["discovery", "vulnerability"] + (["nuclei"] if nuclei.binary() else []) + (["snmp"] if snmp.binary() else []),
+        "capabilities": ["discovery", "vulnerability"] + (["nuclei"] if nuclei.binary() else []) + (["snmp"] if snmp.binary() else []) + (["automation"] if automation.available() else []),
     }
 
 

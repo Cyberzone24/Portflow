@@ -1,12 +1,12 @@
 [project]
 name = "portflow-sensor"
 version = "0.1.0"
-description = "Portflow-Sensor: holt Aufträge vom Master (nur ausgehendes HTTPS) und führt Discovery-Scans mit nmap aus."
+description = "Portflow-Sensor: holt Aufträge vom Master (nur ausgehendes HTTPS) und führt Scans (nmap, Nuclei), SNMP-Abfragen und SSH-Änderungen aus."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Portflow" }]
-dependencies = ["requests>=2.31.0"]
+dependencies = ["requests>=2.31.0", "paramiko>=3.4"]
 
 [project.scripts]
 portflow-sensor = "portflow_sensor.__main__:main"

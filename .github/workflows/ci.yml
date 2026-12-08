@@ -111,6 +111,8 @@ jobs:
           docker run --rm --entrypoint nmap portflow-sensor:ci --version | head -1
           docker run --rm --entrypoint nuclei portflow-sensor:ci -version 2>&1 | grep -i 'version'
           docker run --rm portflow-sensor:ci info | grep -q '"nuclei"'
+          docker run --rm portflow-sensor:ci info | grep -q '"snmp"'
+          docker run --rm portflow-sensor:ci info | grep -q '"automation"'
 
   image:
     needs: [tests, frontend, cli, sensor]

@@ -102,6 +102,25 @@ class SensorJobs
         return $own ?? Sensor::query()->whereNull('customer_id')->where($usable)->orderByDesc('last_seen_at')->first();
     }
 
+    /**
+     * Sensor für Aufträge anderer Module (SNMP, Automation): festgelegter Sensor, sonst eigener Sensor des Kunden mit der Fähigkeit
+     * (gleicher Standort und zuletzt gesehen zuerst), sonst lokaler Sensor.
+     */
+    public static function pickCapable(string $customerId, ?string $siteId, string $capability, ?Sensor $fixed = null): ?Sensor
+    {
+        $usable = fn (?Sensor $s) => $s && ! $s->isRevoked() && $s->enrolled_at && in_array($capability, $s->capabilities ?? [], true)
+            && ($s->customer_id === null || $s->customer_id === $customerId);
+        if ($fixed) {
+            return $usable($fixed) ? $fixed : null;
+        }
+
+        return Sensor::query()->whereNull('revoked_at')->whereNotNull('enrolled_at')
+            ->where(fn ($q) => $q->where('customer_id', $customerId)->orWhereNull('customer_id'))
+            ->get()->filter($usable)
+            ->sortBy(fn (Sensor $s) => [$s->customer_id ? 0 : 1, $s->site_id === $siteId ? 0 : 1, -($s->last_seen_at?->getTimestamp() ?? 0)])
+            ->first();
+    }
+
     /** Nächsten Auftrag für den Sensor reservieren (atomar), Scan-Fenster beachten */
     public function claim(Sensor $sensor): ?SensorJob
     {
@@ -110,7 +129,8 @@ class SensorJobs
             ->orderBy('created_at')->limit(20)->get();
 
         foreach ($candidates as $job) {
-            $window = $this->scope->policy($job->customer_id, $job->site_id)['window'];
+            // Scan-Fenster gilt nur für Scans, nicht für SNMP-Abfragen oder beauftragte Änderungen
+            $window = isset(SensorJob::TYPES[$job->type]) ? $this->scope->policy($job->customer_id, $job->site_id)['window'] : null;
             if ($window instanceof ScanPolicy && ! $window->inWindow()) {
                 continue;
             }

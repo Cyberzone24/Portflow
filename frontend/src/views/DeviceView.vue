@@ -1,11 +1,12 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ChevronDown, ChevronRight, Pencil, Plus, Trash2, TriangleAlert } from '@lucide/vue'
+import { ArrowLeft, ChevronDown, ChevronRight, Pencil, Plus, Terminal, Trash2, TriangleAlert } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import { SOURCE_LABELS, formatDate, formatSpeed, formatVlans, label, useNetworkMeta } from '../utils/network'
 import ErrorBox from '../components/ErrorBox.vue'
 import TracePanel from '../components/TracePanel.vue'
+import DeviceAutomation from '../components/DeviceAutomation.vue'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
@@ -20,6 +21,7 @@ const editForm = ref(null)
 const open = ref(route.query.port || null)
 const portForm = ref(null)
 const newPort = ref(null)
+const automation = ref(null)
 
 const canEdit = computed(() => device.value?.can?.update)
 const isPassthrough = computed(() => meta.value?.passthrough_types?.includes(device.value?.type))
@@ -266,9 +268,10 @@ onMounted(load)
                         <span class="text-gray-500">({{ formatDate(n.last_seen_at) }})</span>
                       </div>
                     </div>
-                    <div v-if="canEdit && !portForm" class="flex gap-2">
-                      <button class="btn-secondary" @click="editPort(port)"><Pencil class="h-4 w-4" /> Port / Soll bearbeiten</button>
-                      <button class="btn-secondary" @click="removePort(port)"><Trash2 class="h-4 w-4" /></button>
+                    <div v-if="(canEdit || automation?.available) && !portForm" class="flex flex-wrap gap-2">
+                      <button v-if="canEdit" class="btn-secondary" @click="editPort(port)"><Pencil class="h-4 w-4" /> Port / Soll bearbeiten</button>
+                      <button v-if="automation?.available" class="btn-secondary" @click="automation.planFor(port)"><Terminal class="h-4 w-4" /> Auf dem Gerät ändern</button>
+                      <button v-if="canEdit" class="btn-secondary" @click="removePort(port)"><Trash2 class="h-4 w-4" /></button>
                     </div>
                     <form v-if="portForm && portForm.id === port.id" class="grid gap-3 md:grid-cols-4" @submit.prevent="savePort">
                       <div><label class="label">Name</label><input v-model="portForm.name" class="input" required /></div>
@@ -297,6 +300,8 @@ onMounted(load)
         </div>
         <p class="text-xs text-gray-500">VLANs: u = untagged, t = tagged. Grün = Soll und Ist stimmen, gelb = Abweichung. Punkt: grün up, rot down, grau deaktiviert/nie beobachtet.</p>
       </section>
+
+      <DeviceAutomation v-if="!isPassthrough && meta?.infrastructure_types?.includes(device.type) !== false" ref="automation" :device-id="device.id" :customer-id="device.customer_id" :ports="device.ports" />
     </template>
   </div>
 </template>
