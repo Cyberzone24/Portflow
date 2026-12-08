@@ -19,9 +19,9 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | UniFi | Konsolen je Kunde (lokal oder Cloud Connector), lesender Abgleich alle 30 min (Geräte, Ports, VLANs, LLDP, Clients, Netze, WLANs), Spike-Befehl `unifi:probe` |
 | Netze | VLANs, IP-Bereiche und WLANs (SSID, Absicherung, Gast/Isolation) je Kunde, aus UniFi oder von Hand |
 | Sicherheit | Konfigurationsprüfung: versioniertes Regelwerk über die Doku und Scan-Ergebnisse, Befunde mit Schweregrad, Akzeptieren mit Begründung und Ablaufdatum, Regeln je Kunde abschaltbar |
-| Sensoren und Scans | Sensor beim Kunden oder lokal (nur ausgehendes HTTPS, Enrollment-Token, sperrbar), Job-Warteschlange mit Long-Polling, Discovery-Scan (nmap) nur mit Vertragsmerkmal `network_scan`, Scan-Richtlinie je Standort (Ausschlüsse, Zeitfenster, Rate) |
+| Sensoren und Scans | Sensor beim Kunden oder lokal (nur ausgehendes HTTPS, Enrollment-Token, sperrbar), Job-Warteschlange mit Long-Polling, Discovery-Scan (nmap) mit Vertragsmerkmal `network_scan`, Schwachstellen-Scan (Versionen → CVEs aus der NVD, Nuclei auf Web-Diensten) mit `vulnerability_scan`, Scan-Richtlinie je Standort (Ausschlüsse, Zeitfenster, Rate) |
 
-Noch nicht portiert: SNMP-Abgleich, Schwachstellen-Scan (CVE, Nuclei), Übernahme der Befunde als Aufgaben nach Cybertools.
+Noch nicht portiert: SNMP-Abgleich, Übernahme der Befunde als Aufgaben nach Cybertools.
 
 ## Module
 
@@ -160,6 +160,7 @@ Regeln laufen über die vorhandene Dokumentation (keine aktiven Zugriffe ins Kun
 ```bash
 php artisan security:check          # alle aktiven Kunden
 php artisan security:check 10042    # ein Kunde (Kundennummer oder ID)
+php artisan security:check --no-cve  # ohne NVD-Abfragen, nur mit zwischengespeicherten CVE-Daten
 ```
 
 | Regel | Schwere | Prüft |
@@ -173,10 +174,12 @@ php artisan security:check 10042    # ein Kunde (Kundennummer oder ID)
 | `client.unknown` | niedrig | MAC weder in Portflow noch im Cybertools-Inventar (Gast-VLANs ausgenommen) |
 | `scan.insecure_service` | hoch/mittel | Telnet, FTP, TFTP, r-Dienste offen; HTTP-Management an Infrastrukturgeräten |
 | `scan.unknown_host` | niedrig | Discovery fand einen Host ohne dokumentiertes Gerät, Client oder Inventareintrag |
+| `vuln.cve` | höchste CVE, mit KEV mind. hoch | Softwareversion aus dem Schwachstellen-Scan mit bekannten CVEs (NVD), ein Befund je Dienst, Option `min_severity` (Standard mittel) |
+| `vuln.nuclei` | laut Template | Nuclei-Treffer auf einem Web-Dienst, ein Befund je Dienst und Template, Option `min_severity` (Standard niedrig) |
 
 Befunde sind über Kunde, Regel und Fingerprint eindeutig: Ein Befund, der nicht mehr auftritt, wird *behoben*, tritt er wieder auf, ist er wieder *offen*. *Akzeptiert* (Recht `security.manage`) bleibt er bis zum Ablaufdatum. Neue Regeln: Klasse mit `Modules\Security\Checks\Rule` und Eintrag in `security.rules`.
 
-## Sensoren und Discovery
+## Sensoren, Discovery und Schwachstellen-Scan
 
 Aktive Scans laufen nie vom Master direkt ins Kundennetz, sondern über einen **Sensor** ([`sensor/`](sensor/README.md)). Der Sensor verbindet sich nur ausgehend per HTTPS mit Portflow, holt Aufträge per Long-Polling und liefert die Ergebnisse.
 
@@ -184,6 +187,9 @@ Aktive Scans laufen nie vom Master direkt ins Kundennetz, sondern über einen **
 - **Lokaler Sensor** des Masters (für Kunden ohne eigenen Sensor, z. B. über VPN erreichbar): `php artisan sensor:local` gibt ein Enrollment-Token aus, Start mit `docker compose --profile sensor up -d` und `SENSOR_ENROLLMENT_TOKEN` in der `.env`.
 - **Rechtliches**: Discovery ist nur möglich, wenn der Kunde in Cybertools einen aktiven Vertrag mit dem Merkmal `network_scan` hat. Ziele müssen in dokumentierten IP-Bereichen des Kunden (bzw. des Standorts des Sensors) liegen, höchstens 4096 Adressen je Auftrag. Ausschlüsse, Scan-Fenster und Rate stehen in der Scan-Richtlinie je Kunde bzw. Standort. Jeder Auftrag wird mit Auftraggeber, Zielen, Zeitraum und Ergebnis im Journal protokolliert.
 - **Ergebnisse**: Hosts mit MAC, Hersteller und offenen Ports, zugeordnet zu dokumentierten Geräten. Danach läuft die Konfigurationsprüfung (`scan.*`-Regeln).
+- **Schwachstellen-Scan** (Merkmal `vulnerability_scan`, Sensor ab dieser Version): Top 1000 Ports mit gründlicher Versionserkennung, höchstens 1024 Adressen je Auftrag. Kann der Sensor Nuclei (im Docker-Abbild enthalten), prüft er die Web-Dienste mit nicht-invasiven Templates. Der Stand des letzten Schwachstellen-Scans gilt je Adresse, bis ein neuer Scan ihn ersetzt; Discovery-Scans ändern ihn nicht.
+- **CVE-Abgleich**: Der Master fragt je Softwareversion (CPE aus nmap) die CVE-API der NVD (`services.nvd.nist.gov`) ab und prüft jeden Treffer lokal gegen Version bzw. Versionsbereich; Einträge für „alle Versionen“ ohne Bereich zählen nicht. CVSS 3.1 vor 3.0, 4.0 und 2; CVEs aus dem CISA-Katalog aktiv ausgenutzter Lücken (KEV) sind markiert. Ergebnisse liegen 7 Tage im Cache (kundenübergreifend), die Abfragen laufen im Prüf-Job vor den Regeln. Ohne Schlüssel erlaubt die NVD 5 Anfragen je 30 s; mit `NVD_API_KEY` in der `.env` (kostenlos bei der NVD) zehnmal so viele. Abschalten: `SECURITY_CVE_LOOKUP=false`. Abweichende Herstellernamen (nmap `igor_sysoev:nginx`, NVD `f5:nginx`) stehen in `security.cve.aliases`.
+- **Grenzen**: Der Abgleich ist versionsbasiert. Distributionen (Debian, Ubuntu, RHEL …) spielen Korrekturen oft zurück, ohne die Versionsnummer zu ändern; solche Befunde tragen einen Hinweis und sind zu prüfen und ggf. begründet zu akzeptieren. Dienste ohne erkennbare Version werden nicht bewertet.
 - Maschinen-API: `POST /api/sensor/v1/enroll`, `POST …/heartbeat`, `POST …/rotate`, `GET …/jobs/next?wait=20`, `POST …/jobs/{id}/result`.
 
 ## CLI

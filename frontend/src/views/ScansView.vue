@@ -1,9 +1,9 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Ban, Copy, KeyRound, Play, Plus, Radar, Search, Trash2 } from '@lucide/vue'
+import { Ban, Bug, Copy, KeyRound, Play, Plus, Radar, Search, Trash2 } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
-import { formatDate, pageInfo } from '../utils/network'
+import { SEVERITY, formatDate, pageInfo } from '../utils/network'
 import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
 import Pager from '../components/Pager.vue'
@@ -15,7 +15,8 @@ const sensors = ref([])
 const localSensor = ref(null)
 const jobs = ref([])
 const jobsInfo = ref(null)
-const allowed = ref(true)
+const allowed = ref({ discovery: true, vulnerability: false })
+const anyAllowed = computed(() => Object.values(allowed.value).some(Boolean))
 const ranges = ref([])
 const sites = ref([])
 const hosts = ref([])
@@ -27,7 +28,7 @@ const notice = ref('')
 
 const sensorForm = ref(null)
 const enrollment = ref(null) // { sensor, token }
-const scan = reactive({ ip_range_ids: [], targets: '', exclude: '', sensor_id: '' })
+const scan = reactive({ type: 'discovery', ip_range_ids: [], targets: '', exclude: '', sensor_id: '' })
 const policyForm = ref(null)
 const openJob = ref(null)
 const hostFilter = reactive({ search: route.query.host || '', unknown: false, page: 1 })
@@ -40,6 +41,10 @@ const STATE = {
   revoked: ['gesperrt', 'bg-gray-800 text-gray-400'],
 }
 const JOB_STATUS = { queued: 'wartet', running: 'läuft', done: 'fertig', failed: 'fehlgeschlagen', cancelled: 'abgebrochen', expired: 'verfallen' }
+const TYPE = {
+  discovery: { label: 'Discovery', hint: 'Ping- und Port-Scan (Top-Ports, schnelle Diensterkennung).', contract: 'Netzwerk-Scan (network_scan)' },
+  vulnerability: { label: 'Schwachstellen', hint: 'Top 1000 Ports mit gründlicher Versionserkennung; Portflow gleicht die Versionen mit der NVD ab (CVE). Kann der Sensor Nuclei, prüft er zusätzlich die Web-Dienste mit nicht-invasiven Templates. Dauert deutlich länger, höchstens 1024 Adressen.', contract: 'Schwachstellen-Scan (vulnerability_scan)' },
+}
 const JOB_CLASS = { queued: 'text-amber-300', running: 'text-blue-300', done: 'text-green-400', failed: 'text-red-400', cancelled: 'text-gray-500', expired: 'text-gray-500' }
 
 const usableSensors = computed(() => sensors.value.filter((s) => s.state !== 'revoked' && s.state !== 'pending'))
@@ -63,7 +68,8 @@ async function loadJobs() {
   const { data } = await api.get(`/api/v1/customers/${props.id}/scans`, { params: { page: jobsPage.value } })
   jobs.value = data.data
   jobsInfo.value = pageInfo(data)
-  allowed.value = data.allowed.discovery
+  allowed.value = data.allowed
+  if (!allowed.value[scan.type]) scan.type = Object.keys(allowed.value).find((t) => allowed.value[t]) || 'discovery'
 }
 async function loadHosts() {
   const { data } = await api.get(`/api/v1/customers/${props.id}/scan-hosts`, { params: { search: hostFilter.search || undefined, unknown: hostFilter.unknown ? 1 : undefined, page: hostFilter.page, per_page: 50 } })
@@ -133,7 +139,7 @@ const lines = (text) => text.split(/[\s,;]+/).map((t) => t.trim()).filter(Boolea
 function startScan() {
   return call(async () => {
     await api.post(`/api/v1/customers/${props.id}/scans`, {
-      type: 'discovery',
+      type: scan.type,
       ip_range_ids: scan.ip_range_ids.length ? scan.ip_range_ids : undefined,
       targets: lines(scan.targets).length ? lines(scan.targets) : undefined,
       exclude: lines(scan.exclude),
@@ -239,7 +245,12 @@ onUnmounted(() => clearInterval(poll))
                 <td class="px-4 py-2 font-medium">{{ s.name }}<div v-if="s.token_hint" class="font-mono text-xs font-normal text-gray-500">Token …{{ s.token_hint }}</div></td>
                 <td class="px-4 py-2"><span class="rounded px-1.5 py-0.5 text-xs" :class="STATE[s.state]?.[1]">{{ STATE[s.state]?.[0] }}</span></td>
                 <td class="px-4 py-2 text-gray-400">{{ s.site?.name || 'alle' }}</td>
-                <td class="px-4 py-2 text-xs text-gray-400">{{ s.version || '–' }}<div>{{ s.hostname }} <span v-if="s.last_ip">({{ s.last_ip }})</span></div></td>
+                <td class="px-4 py-2 text-xs text-gray-400">
+                  {{ s.version || '–' }}
+                  <span v-if="s.capabilities?.includes('vulnerability')" class="ml-1 rounded bg-gray-800 px-1" title="kann Schwachstellen-Scans">CVE</span>
+                  <span v-if="s.capabilities?.includes('nuclei')" class="ml-1 rounded bg-gray-800 px-1" title="Nuclei installiert">Nuclei</span>
+                  <div>{{ s.hostname }} <span v-if="s.last_ip">({{ s.last_ip }})</span></div>
+                </td>
                 <td class="px-4 py-2 text-gray-400">{{ formatDate(s.last_seen_at) }}</td>
                 <td class="whitespace-nowrap px-2 py-1 text-right">
                   <template v-if="canManage">
@@ -259,11 +270,23 @@ onUnmounted(() => clearInterval(poll))
 
       <!-- Discovery -->
       <section class="space-y-2">
-        <h2 class="text-lg font-medium">Discovery-Scan</h2>
-        <p v-if="!allowed" class="rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-300">
-          Aktive Scans sind gesperrt: Für diesen Kunden gibt es in Cybertools keinen aktiven Vertrag mit dem Merkmal „Netzwerk-Scan“ (<code>network_scan</code>).
+        <h2 class="text-lg font-medium">Scans</h2>
+        <p v-if="!anyAllowed" class="rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-300">
+          Aktive Scans sind gesperrt: Für diesen Kunden gibt es in Cybertools keinen aktiven Vertrag mit dem Merkmal „Netzwerk-Scan“ (<code>network_scan</code>) bzw. „Schwachstellen-Scan“ (<code>vulnerability_scan</code>).
         </p>
         <form v-else-if="canManage" class="card space-y-3" @submit.prevent="startScan">
+          <div class="flex flex-wrap gap-2">
+            <label
+              v-for="(t, key) in TYPE"
+              :key="key"
+              class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm"
+              :class="[scan.type === key ? 'border-blue-500 bg-blue-950/40' : 'border-gray-700', !allowed[key] && 'cursor-not-allowed opacity-50']"
+              :title="allowed[key] ? '' : `Kein Vertrag mit dem Merkmal ${t.contract}`"
+            >
+              <input v-model="scan.type" type="radio" :value="key" :disabled="!allowed[key]" class="sr-only" />
+              <component :is="key === 'vulnerability' ? Bug : Radar" class="h-4 w-4" /> {{ t.label }}
+            </label>
+          </div>
           <div>
             <label class="label">IP-Bereiche</label>
             <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -287,7 +310,7 @@ onUnmounted(() => clearInterval(poll))
             </div>
           </div>
           <div class="flex items-center justify-between gap-2">
-            <p class="text-xs text-gray-500">Ping- und Port-Scan (Top-Ports, Diensterkennung). Ziele müssen in dokumentierten IP-Bereichen liegen; jeder Scan wird protokolliert.</p>
+            <p class="text-xs text-gray-500">{{ TYPE[scan.type].hint }} Ziele müssen in dokumentierten IP-Bereichen liegen; jeder Scan wird protokolliert.</p>
             <button class="btn-primary" :disabled="!scan.ip_range_ids.length && !scan.targets.trim()"><Play class="h-4 w-4" /> Scan starten</button>
           </div>
         </form>
@@ -298,11 +321,18 @@ onUnmounted(() => clearInterval(poll))
             <tbody class="divide-y divide-gray-800">
               <template v-for="j in jobs" :key="j.id">
                 <tr class="cursor-pointer hover:bg-gray-900/50" @click="toggleJob(j)">
-                  <td class="px-4 py-2"><Radar class="mr-1 inline h-4 w-4 text-gray-500" /><span class="font-mono text-xs">{{ j.params.targets.join(', ') }}</span></td>
+                  <td class="px-4 py-2">
+                    <component :is="j.type === 'vulnerability' ? Bug : Radar" class="mr-1 inline h-4 w-4 text-gray-500" /><span class="font-mono text-xs">{{ j.params.targets.join(', ') }}</span>
+                    <div class="text-xs text-gray-500">{{ TYPE[j.type]?.label || j.type }}</div>
+                  </td>
                   <td class="px-4 py-2" :class="JOB_CLASS[j.status]">{{ JOB_STATUS[j.status] || j.status }}</td>
                   <td class="px-4 py-2 text-gray-400">{{ j.sensor?.name || '–' }}</td>
                   <td class="px-4 py-2 text-xs text-gray-400">
-                    <template v-if="j.status === 'done'">{{ j.result.hosts }} Hosts ({{ j.result.new_hosts }} neu) · {{ j.result.services }} Ports</template>
+                    <template v-if="j.status === 'done'">
+                      {{ j.result.hosts }} Hosts ({{ j.result.new_hosts }} neu) · {{ j.result.services }} Ports
+                      <div v-if="j.type === 'vulnerability'">{{ j.result.versions }} Softwareversion(en) · {{ j.result.nuclei_findings }} Nuclei-Treffer</div>
+                      <div v-if="j.result.warnings?.length" class="text-amber-300">{{ j.result.warnings.length }} Warnung(en)</div>
+                    </template>
                     <span v-else-if="j.error" class="text-red-400">{{ j.error }}</span>
                     <template v-else>–</template>
                   </td>
@@ -318,6 +348,27 @@ onUnmounted(() => clearInterval(poll))
                       <template v-if="openJob.params.exclude?.length"> · ohne {{ openJob.params.exclude.join(', ') }}</template>
                       <template v-if="openJob.finished_at"> · fertig {{ formatDate(openJob.finished_at) }}</template>
                     </div>
+                    <p v-for="w in openJob.result?.warnings || []" :key="w" class="mb-1 text-amber-300">{{ w }}</p>
+                    <template v-if="openJob.type === 'vulnerability'">
+                      <div class="mb-1 mt-2 flex items-center justify-between text-gray-400">
+                        <span>Erkannte Versionen und Nuclei-Treffer</span>
+                        <RouterLink :to="{ name: 'customer-security', params: { id }, query: { rule: 'vuln.cve' } }" class="text-blue-400 hover:underline">CVE-Bewertung im Tab Sicherheit</RouterLink>
+                      </div>
+                      <div v-for="v in openJob.vulnerabilities" :key="v.id" class="flex flex-wrap gap-x-3 border-t border-gray-800 py-1">
+                        <span class="w-36 font-mono">{{ v.ip }}{{ v.port ? `:${v.port}` : '' }}</span>
+                        <template v-if="v.kind === 'cpe'">
+                          <span class="text-gray-300">{{ [v.product, v.version].filter(Boolean).join(' ') || v.name }}</span>
+                          <span class="font-mono text-gray-500">{{ v.cpe }}</span>
+                        </template>
+                        <template v-else>
+                          <span class="rounded px-1.5 text-xs" :class="SEVERITY[v.severity]?.class">{{ SEVERITY[v.severity]?.label }}</span>
+                          <span class="text-gray-300">{{ v.name }}</span>
+                          <span class="truncate text-gray-500">{{ v.matched_at }}</span>
+                        </template>
+                      </div>
+                      <p v-if="!openJob.vulnerabilities.length" class="text-gray-500">Keine Versionen mit CPE und keine Nuclei-Treffer.</p>
+                      <div class="mb-1 mt-3 text-gray-400">Hosts</div>
+                    </template>
                     <div v-for="h in openJob.hosts" :key="h.id" class="flex flex-wrap gap-x-3 border-t border-gray-800 py-1">
                       <span class="w-28 font-mono">{{ h.ip }}</span>
                       <span class="w-48 truncate text-gray-400">{{ h.device?.name || h.hostname || '–' }}</span>
@@ -356,7 +407,7 @@ onUnmounted(() => clearInterval(poll))
                 </td>
                 <td class="px-4 py-2 text-xs text-gray-400"><span class="font-mono">{{ h.mac_address || '–' }}</span><div>{{ h.vendor }}</div></td>
                 <td class="px-4 py-2 text-xs text-gray-400">
-                  <span v-for="s in h.services" :key="`${s.proto}${s.port}`" class="mr-1 inline-block rounded bg-gray-800 px-1" :title="[s.product, s.version].filter(Boolean).join(' ')">{{ s.port }}/{{ s.service || '?' }}</span>
+                  <span v-for="s in h.services" :key="`${s.proto}${s.port}`" class="mr-1 inline-block rounded bg-gray-800 px-1" :title="[s.product, s.version, ...(s.cpe || [])].filter(Boolean).join(' · ')">{{ s.port }}/{{ s.service || '?' }}</span>
                   <span v-if="!h.services?.length">–</span>
                 </td>
                 <td class="px-4 py-2 text-xs text-gray-400">{{ formatDate(h.last_seen_at) }}</td>

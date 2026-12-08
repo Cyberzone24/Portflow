@@ -42,6 +42,7 @@ return [
             'microsoft:iis' => 'microsoft:internet_information_services',
             'mysql:mysql' => 'oracle:mysql',
             'vsftpd:vsftpd' => 'beasts:vsftpd',
+            'redislabs:redis' => 'redis:redis',
             'apache:apache_http_server' => 'apache:http_server',
         ],
     ],

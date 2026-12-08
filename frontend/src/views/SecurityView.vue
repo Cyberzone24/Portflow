@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { RefreshCw, Search, ShieldCheck, Undo2 } from '@lucide/vue'
+import { ChevronDown, ChevronRight, RefreshCw, Search, ShieldCheck, Undo2 } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import { FINDING_STATUS, SEVERITY, formatDate, pageInfo } from '../utils/network'
 import CustomerTabs from '../components/CustomerTabs.vue'
@@ -19,6 +19,13 @@ const error = ref('')
 const busy = ref(false)
 const accepting = ref(null) // { finding, reason, until }
 const showRules = ref(false)
+const expanded = ref(new Set())
+const nvd = (id) => `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(id)}`
+function toggle(f) {
+  const next = new Set(expanded.value)
+  next.has(f.id) ? next.delete(f.id) : next.add(f.id)
+  expanded.value = next
+}
 
 const filter = reactive({
   status: route.query.status || 'open',
@@ -204,7 +211,22 @@ onMounted(async () => {
               <td class="px-4 py-2">
                 <div class="font-medium">{{ f.title }}</div>
                 <div v-if="f.details" class="text-xs text-gray-400">{{ f.details }}</div>
-                <div class="mt-0.5 text-xs text-gray-500">{{ f.rule_name }}</div>
+                <div class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
+                  {{ f.rule_name }}
+                  <a v-if="f.cve" :href="nvd(f.cve)" target="_blank" rel="noopener noreferrer" class="font-mono text-blue-400 hover:underline">{{ f.cve }}</a>
+                  <button v-if="f.data?.cves?.length > 1" class="flex items-center text-blue-400 hover:underline" @click="toggle(f)">
+                    <component :is="expanded.has(f.id) ? ChevronDown : ChevronRight" class="h-3 w-3" /> alle {{ f.data.total }} CVEs
+                  </button>
+                </div>
+                <table v-if="expanded.has(f.id)" class="mt-2 w-full text-xs">
+                  <tr v-for="c in f.data.cves" :key="c.id" class="border-t border-gray-800 align-top">
+                    <td class="whitespace-nowrap py-1 pr-2"><a :href="nvd(c.id)" target="_blank" rel="noopener noreferrer" class="font-mono text-blue-400 hover:underline">{{ c.id }}</a></td>
+                    <td class="whitespace-nowrap py-1 pr-2"><span class="rounded px-1" :class="SEVERITY[c.severity]?.class">{{ c.score ?? '–' }}</span></td>
+                    <td class="py-1 pr-2 text-gray-400"><span v-if="c.kev" class="mr-1 rounded bg-red-900/70 px-1 text-red-200" title="CISA: Known Exploited Vulnerabilities">aktiv ausgenutzt</span>{{ c.summary }}</td>
+                    <td class="whitespace-nowrap py-1 text-gray-500">{{ c.published }}</td>
+                  </tr>
+                  <tr v-if="f.data.total > f.data.cves.length"><td colspan="4" class="py-1 text-gray-500">… und {{ f.data.total - f.data.cves.length }} weitere</td></tr>
+                </table>
                 <div v-if="f.status === 'accepted'" class="mt-1 text-xs text-sky-300">
                   Akzeptiert von {{ f.accepted_by || '–' }}{{ f.accepted_until ? ` bis ${formatDate(f.accepted_until, false)}` : ' (unbefristet)' }}: {{ f.accepted_reason }}
                 </div>
@@ -213,7 +235,7 @@ onMounted(async () => {
               <td class="px-4 py-2 text-gray-400">
                 <RouterLink v-if="subjectLink(f)" :to="subjectLink(f)" class="hover:text-blue-400">{{ f.subject_label || 'öffnen' }}</RouterLink>
                 <span v-else>{{ f.subject_label || '–' }}</span>
-                <div v-if="f.host" class="font-mono text-xs">{{ f.host }}</div>
+                <div v-if="f.host" class="font-mono text-xs">{{ f.host }}<span v-if="f.service" class="ml-1 text-gray-500">{{ f.service }}</span></div>
               </td>
               <td class="whitespace-nowrap px-4 py-2 text-xs text-gray-400">
                 seit {{ formatDate(f.first_seen_at, false) }}<br />zuletzt {{ formatDate(f.last_seen_at) }}
