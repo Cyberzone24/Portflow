@@ -25,7 +25,7 @@ class Sensor:
         self.client = client or MasterClient(settings, settings.load_token())
         self.handlers = handlers or HANDLERS
         self.sleep = sleep
-        self._last_heartbeat = 0.0
+        self._last_heartbeat: float | None = None  # erster Heartbeat sofort, auch kurz nach dem Systemstart
 
     def ensure_enrolled(self) -> None:
         if self.client.token:
@@ -37,7 +37,7 @@ class Sensor:
         log.info("Eingeschrieben als „%s“ (%s)", data.get("name"), data.get("sensor_id"))
 
     def heartbeat(self, force: bool = False) -> None:
-        if force or time.monotonic() - self._last_heartbeat >= self.settings.heartbeat_seconds:
+        if force or self._last_heartbeat is None or time.monotonic() - self._last_heartbeat >= self.settings.heartbeat_seconds:
             self.client.heartbeat()
             self._last_heartbeat = time.monotonic()
 

@@ -70,6 +70,13 @@ def test_jobs_are_executed_and_errors_reported(tmp_path):
     assert client.heartbeats == 1  # nur einmal je Intervall
 
 
+def test_first_heartbeat_right_after_boot(tmp_path, monkeypatch):
+    monkeypatch.setattr("portflow_sensor.runner.time.monotonic", lambda: 3.0)  # Uptime 3 s
+    client = FakeClient(token="pfs_t")
+    Sensor(settings(tmp_path), client=client).once()
+    assert client.heartbeats == 1
+
+
 def test_network_errors_back_off_and_revocation_stops(tmp_path):
     waits = []
     client = FakeClient(token="pfs_t", fail=[MasterError(0, "weg"), MasterError(502, "Bad Gateway"), Unauthorized(401, "gesperrt")])
