@@ -14,7 +14,7 @@ class UnifiCollector
     public function __construct(protected UnifiClient $client, protected int $maxDetails = 300) {}
 
     /**
-     * @return array{api: string, site: array, devices: list<array>, clients: list<array>, networks: list<array>, warnings: list<string>}
+     * @return array{api: string, site: array, devices: list<array>, clients: list<array>, networks: list<array>, wlans: ?list<array>, warnings: list<string>}
      *
      * @throws UnifiConnectionException
      * @throws UnifiSyncException
@@ -30,6 +30,10 @@ class UnifiCollector
             $networks = UnifiMapper::legacyNetworks($this->legacy("s/{$ref}/rest/networkconf") ?? $this->warn($warnings, 'Netze (networkconf) nicht lesbar'));
             $portconf = $this->legacy("s/{$ref}/rest/portconf") ?? $this->warn($warnings, 'Port-Profile (portconf) nicht lesbar, VLANs nur aus Port-Overrides');
             $clients = $this->legacy("s/{$ref}/stat/sta") ?? $this->warn($warnings, 'Clients (stat/sta) nicht lesbar');
+            $wlanconf = $this->legacy("s/{$ref}/rest/wlanconf");
+            if ($wlanconf === null) {
+                $warnings[] = 'WLANs (wlanconf) nicht lesbar';
+            }
 
             return [
                 'api' => 'legacy',
@@ -37,6 +41,7 @@ class UnifiCollector
                 'devices' => UnifiMapper::legacyDevices($devices, $networks, $portconf),
                 'clients' => UnifiMapper::legacyClients($clients),
                 'networks' => $networks,
+                'wlans' => $wlanconf === null ? null : UnifiMapper::legacyWlans($wlanconf, $networks),
                 'warnings' => $warnings,
             ];
         }
@@ -67,6 +72,7 @@ class UnifiCollector
             'devices' => UnifiMapper::officialDevices($list['items'], $details),
             'clients' => [],
             'networks' => $networks['error'] ? [] : UnifiMapper::officialNetworks($networks['items']),
+            'wlans' => null, // nur über die Controller-API
             'warnings' => $warnings,
         ];
     }

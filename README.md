@@ -6,7 +6,7 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 > **Branch `rewrite`**: Neuaufbau auf dem Stack von Cybertools. Der Stand ist **M1 (Grundgerüst)**.
 > Analyse des alten Stands, Konzept und Planung stehen in [`docs/analyse/`](docs/analyse/).
 
-## Stand M1
+## Stand
 
 | Bereich | Inhalt |
 |---|---|
@@ -16,9 +16,11 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Kunden und Standorte | Kunden kommen aus Cybertools, sonst lokal. Mehrere Standorte je Kunde, der Hauptstandort wird aus der Kundenanschrift angelegt. |
 | Cybertools | Abgleich alle 15 min: Kunden, Verträge (→ Leistungsmerkmale), Inventar mit MACs. Doku-Link je Kunde wird in Cybertools gesetzt. |
 | Netzwerk | Gebäude/Etagen/Räume/Racks, Geräte mit Ports (Patchpanel/Switch in einem Schritt), Verbindungen, Dose erfassen (`record_link`), Kabelverfolgung, Portview, Soll/Ist-Abweichungen (Drift), Journal, Suche (auch Client-MAC) |
-| UniFi | Konsolen je Kunde (lokal oder Cloud Connector), lesender Abgleich alle 30 min (Geräte, Ports, VLANs, LLDP, Clients, Netze), Spike-Befehl `unifi:probe` |
+| UniFi | Konsolen je Kunde (lokal oder Cloud Connector), lesender Abgleich alle 30 min (Geräte, Ports, VLANs, LLDP, Clients, Netze, WLANs), Spike-Befehl `unifi:probe` |
+| Netze | VLANs, IP-Bereiche und WLANs (SSID, Absicherung, Gast/Isolation) je Kunde, aus UniFi oder von Hand |
+| Sicherheit | Konfigurationsprüfung: versioniertes Regelwerk über die Doku, Befunde mit Schweregrad, Akzeptieren mit Begründung und Ablaufdatum, Regeln je Kunde abschaltbar |
 
-Noch nicht portiert: SNMP-Abgleich, Schwachstellen-Scan mit Sensoren, Konfigurationsprüfungen (M3 ff.).
+Noch nicht portiert: SNMP-Abgleich, Sensoren mit Discovery- und Schwachstellen-Scan.
 
 ## Module
 
@@ -29,6 +31,7 @@ Modules/
   Cybertools       Token-API-Client, Abgleich, Doku-Links
   Network          Orte, Geräte, Ports, Verbindungen, VLANs/IP-Bereiche, record_link, Trace, Portview, Drift, Journal
   Unifi            Konsolen, API-Client, Abgleich, Probe (Spike)
+  Security         Prüfregeln, Befunde, Prüfläufe
 ```
 
 Jedes Modul bringt Migrationen, Routen (`/api/v1/…`), Konfiguration und Tests mit. Die Basis dafür ist `App\Support\ModuleServiceProvider`.
@@ -140,6 +143,27 @@ php artisan unifi:sync "UDM Zentrale"   # eine Konsole (Name oder ID)
 - Intervall über `UNIFI_SYNC_EVERY_MINUTES` (0 = nur manuell), in der Oberfläche bzw. per `POST /api/v1/unifi-consoles/{id}/sync` sofort.
 
 Die Feldzuordnung steht vollständig in `Modules/Unifi/Services/UnifiMapper.php` und wird mit den Probe-Berichten echter Konsolen abgeglichen.
+
+## Konfigurationsprüfung: `security:check`
+
+Regeln laufen über die vorhandene Dokumentation (keine aktiven Zugriffe ins Kundennetz): nachts für alle Kunden (`SECURITY_CHECK_AT`, Standard 02:17), nach jedem UniFi-Abgleich und auf Knopfdruck (Tab *Sicherheit*).
+
+```bash
+php artisan security:check          # alle aktiven Kunden
+php artisan security:check 10042    # ein Kunde (Kundennummer oder ID)
+```
+
+| Regel | Schwere | Prüft |
+|---|---|---|
+| `wlan.open` | hoch (Gast: niedrig) | WLAN ohne Verschlüsselung |
+| `wlan.weak_crypto` | hoch, WEP kritisch | WEP, WPA (v1), TKIP |
+| `wlan.guest_isolation` | mittel | Gast-WLAN ohne Client-Isolation bzw. im Firmen-VLAN |
+| `network.mgmt_shared` | mittel | Management-IPs der Infrastruktur im selben Netz wie Clients |
+| `device.firmware_behind` | mittel | ältere Firmware als andere Geräte desselben Modells (kundenübergreifend) |
+| `port.unused_active` | niedrig | Switch-Port eingeschaltet, ohne Link und ohne dokumentierte Verbindung |
+| `client.unknown` | niedrig | MAC weder in Portflow noch im Cybertools-Inventar (Gast-VLANs ausgenommen) |
+
+Befunde sind über Kunde, Regel und Fingerprint eindeutig: Ein Befund, der nicht mehr auftritt, wird *behoben*, tritt er wieder auf, ist er wieder *offen*. *Akzeptiert* (Recht `security.manage`) bleibt er bis zum Ablaufdatum. Neue Regeln: Klasse mit `Modules\Security\Checks\Rule` und Eintrag in `security.rules`.
 
 ## CLI
 

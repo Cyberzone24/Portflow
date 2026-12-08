@@ -62,3 +62,13 @@ export function pageInfo(body) {
   const m = body.meta || body
   return { page: m.current_page, last: m.last_page, total: m.total }
 }
+
+export const SEVERITY = {
+  critical: { label: 'Kritisch', class: 'bg-red-600 text-white' },
+  high: { label: 'Hoch', class: 'bg-red-900/70 text-red-200' },
+  medium: { label: 'Mittel', class: 'bg-amber-900/70 text-amber-200' },
+  low: { label: 'Niedrig', class: 'bg-sky-900/60 text-sky-200' },
+  info: { label: 'Info', class: 'bg-gray-800 text-gray-300' },
+}
+
+export const FINDING_STATUS = { open: 'Offen', accepted: 'Akzeptiert', fixed: 'Behoben' }

@@ -52,6 +52,10 @@ Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->gr
     Route::post('customers/{customer}/ip-ranges', [AddressingController::class, 'storeIpRange']);
     Route::patch('ip-ranges/{range}', [AddressingController::class, 'updateIpRange']);
     Route::delete('ip-ranges/{range}', [AddressingController::class, 'destroyIpRange']);
+    Route::get('customers/{customer}/wlans', [AddressingController::class, 'wlans']);
+    Route::post('customers/{customer}/wlans', [AddressingController::class, 'storeWlan']);
+    Route::patch('wlans/{wlan}', [AddressingController::class, 'updateWlan']);
+    Route::delete('wlans/{wlan}', [AddressingController::class, 'destroyWlan']);
 
     // Workflows
     Route::post('customers/{customer}/links', [WorkflowController::class, 'recordLink']);

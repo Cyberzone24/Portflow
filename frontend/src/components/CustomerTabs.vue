@@ -11,6 +11,8 @@ const tabs = [
   { name: 'customer-locations', label: 'Orte' },
   { name: 'customer-devices', label: 'Geräte' },
   { name: 'customer-portview', label: 'Portview' },
+  { name: 'customer-networks', label: 'Netze' },
+  { name: 'customer-security', label: 'Sicherheit' },
   { name: 'customer-drift', label: 'Abweichungen' },
   { name: 'customer-journal', label: 'Journal' },
   { name: 'customer-record', label: 'Dose erfassen' },

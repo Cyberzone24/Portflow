@@ -24,6 +24,8 @@ final class Permissions
 
     public const USERS_MANAGE = 'users.manage';
 
+    public const SECURITY_MANAGE = 'security.manage';
+
     public const ALL = [
         self::CUSTOMERS_VIEW_ALL => 'Alle Kunden sehen',
         self::CUSTOMERS_MANAGE => 'Kunden verwalten und Benutzern zuordnen',
@@ -31,6 +33,7 @@ final class Permissions
         self::NETWORK_WRITE => 'Netzwerkdokumentation bearbeiten',
         self::INTEGRATIONS_MANAGE => 'Integrationen (Cybertools, UniFi) verwalten',
         self::USERS_MANAGE => 'Benutzer und Rollen verwalten',
+        self::SECURITY_MANAGE => 'Sicherheitsprüfung: Befunde bewerten, Regeln und Sensoren verwalten',
     ];
 
     public const ROLE_ADMIN = 'Administrator';
@@ -43,9 +46,9 @@ final class Permissions
     public const ROLES = [
         self::ROLE_ADMIN => [
             self::CUSTOMERS_VIEW_ALL, self::CUSTOMERS_MANAGE, self::SITES_MANAGE, self::NETWORK_WRITE,
-            self::INTEGRATIONS_MANAGE, self::USERS_MANAGE,
+            self::INTEGRATIONS_MANAGE, self::USERS_MANAGE, self::SECURITY_MANAGE,
         ],
-        self::ROLE_TECHNICIAN => [self::CUSTOMERS_VIEW_ALL, self::SITES_MANAGE, self::NETWORK_WRITE],
+        self::ROLE_TECHNICIAN => [self::CUSTOMERS_VIEW_ALL, self::SITES_MANAGE, self::NETWORK_WRITE, self::SECURITY_MANAGE],
         self::ROLE_READER => [],
     ];
 

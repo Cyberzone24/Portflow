@@ -60,6 +60,60 @@ class UnifiMapper
         return $out;
     }
 
+    /**
+     * Controller-API rest/wlanconf → WLANs.
+     * Sicherheit: security (open|wep|wpapsk|wpaeap), wpa_mode (wpa1|wpa2|auto), wpa3_support/wpa3_transition, wpa_enc (ccmp|tkip|auto).
+     * VLAN über networkconf_id (neuere Versionen) bzw. vlan_enabled + vlan.
+     *
+     * @param  list<array>  $networks  Ergebnis von legacyNetworks (für networkconf_id → VLAN-ID)
+     */
+    public static function legacyWlans(array $wlanconf, array $networks): array
+    {
+        $vidOf = array_column($networks, 'vid', 'id');
+        $guestNetworks = array_column(array_filter($networks, fn ($n) => ($n['purpose'] ?? null) === 'guest'), 'id');
+        $out = [];
+        foreach ($wlanconf as $w) {
+            if (empty($w['_id']) || ! isset($w['name'])) {
+                continue;
+            }
+            $security = match ((string) ($w['security'] ?? 'open')) {
+                'wpapsk' => 'wpa_personal',
+                'wpaeap' => 'wpa_enterprise',
+                'wep' => 'wep',
+                default => 'open',
+            };
+            $protocol = null;
+            if (str_starts_with($security, 'wpa')) {
+                $mode = (string) ($w['wpa_mode'] ?? 'wpa2');
+                $protocol = match (true) {
+                    ! empty($w['wpa3_support']) && ! empty($w['wpa3_transition']) => 'wpa2_wpa3',
+                    ! empty($w['wpa3_support']) => 'wpa3',
+                    $mode === 'wpa1' => 'wpa1',
+                    $mode === 'auto' => 'wpa1', // „auto“ lässt WPA1 zu
+                    default => 'wpa2',
+                };
+            }
+            $networkId = $w['networkconf_id'] ?? null;
+            $vid = $networkId && isset($vidOf[$networkId]) ? $vidOf[$networkId]
+                : (! empty($w['vlan_enabled']) && (int) ($w['vlan'] ?? 0) > 0 ? (int) $w['vlan'] : null);
+            $out[] = [
+                'id' => (string) $w['_id'],
+                'ssid' => (string) $w['name'],
+                'security' => $security,
+                'protocol' => $protocol,
+                'encryption' => $protocol ? (strtolower((string) ($w['wpa_enc'] ?? 'ccmp')) ?: 'ccmp') : null,
+                'is_guest' => ! empty($w['is_guest']) || ($networkId && in_array($networkId, $guestNetworks, true)),
+                'client_isolation' => array_key_exists('l2_isolation', $w) ? (bool) $w['l2_isolation'] : null,
+                'hidden' => (bool) ($w['hide_ssid'] ?? false),
+                'enabled' => (bool) ($w['enabled'] ?? true),
+                'band' => ($w['wlan_band'] ?? null) ?: null,
+                'vid' => $vid,
+            ];
+        }
+
+        return $out;
+    }
+
     /** Offizielle API (ab Network 9.x): nur Name und VLAN-ID sicher vorhanden */
     public static function officialNetworks(array $networks): array
     {

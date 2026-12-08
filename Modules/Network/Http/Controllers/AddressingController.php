@@ -10,8 +10,9 @@ use Illuminate\Validation\Rule;
 use Modules\Customers\Models\Customer;
 use Modules\Network\Models\IpRange;
 use Modules\Network\Models\Vlan;
+use Modules\Network\Models\Wlan;
 
-/** VLANs und IP-Bereiche eines Kunden */
+/** VLANs, IP-Bereiche und WLANs eines Kunden */
 class AddressingController extends Controller
 {
     public function vlans(Customer $customer): JsonResponse
@@ -70,6 +71,34 @@ class AddressingController extends Controller
         return $this->destroy($range);
     }
 
+    public function wlans(Customer $customer): JsonResponse
+    {
+        $this->authorize('view', $customer);
+
+        return response()->json(['data' => Wlan::query()->where('customer_id', $customer->id)->with(['vlan', 'site'])->orderBy('ssid')->get()->map(fn ($w) => $this->wlanJson($w))]);
+    }
+
+    public function storeWlan(Request $request, Customer $customer): JsonResponse
+    {
+        $this->authorize('editNetwork', $customer);
+        $wlan = Wlan::create($this->wlanRules($request, $customer) + ['customer_id' => $customer->id]);
+
+        return response()->json(['data' => $this->wlanJson($wlan->load(['vlan', 'site']))], 201);
+    }
+
+    public function updateWlan(Request $request, Wlan $wlan): JsonResponse
+    {
+        $this->authorize('update', $wlan);
+        $wlan->update($this->wlanRules($request, $wlan->customer, $wlan));
+
+        return response()->json(['data' => $this->wlanJson($wlan->load(['vlan', 'site']))]);
+    }
+
+    public function destroyWlan(Wlan $wlan): JsonResponse
+    {
+        return $this->destroy($wlan);
+    }
+
     private function destroy(Model $model): JsonResponse
     {
         $this->authorize('delete', $model);
@@ -116,6 +145,41 @@ class AddressingController extends Controller
         }
 
         return $data;
+    }
+
+    private function wlanRules(Request $request, Customer $customer, ?Wlan $current = null): array
+    {
+        $data = $request->validate([
+            'ssid' => [$current ? 'sometimes' : 'required', 'string', 'max:32'],
+            'site_id' => ['nullable', 'uuid', Rule::exists('sites', 'id')->where('customer_id', $customer->id)],
+            'vlan_id' => ['nullable', 'uuid', Rule::exists('vlans', 'id')->where('customer_id', $customer->id)],
+            'security' => ['sometimes', Rule::in(array_keys(Wlan::SECURITY))],
+            'protocol' => ['nullable', Rule::in(array_keys(Wlan::PROTOCOLS))],
+            'encryption' => ['nullable', Rule::in(['ccmp', 'tkip', 'auto'])],
+            'is_guest' => ['sometimes', 'boolean'],
+            'client_isolation' => ['nullable', 'boolean'],
+            'hidden' => ['sometimes', 'boolean'],
+            'enabled' => ['sometimes', 'boolean'],
+            'description' => ['nullable', 'string', 'max:5000'],
+        ]);
+        // Bei offenen bzw. WEP-Netzen gibt es kein WPA-Protokoll
+        if (in_array($data['security'] ?? $current?->security, ['open', 'wep'], true)) {
+            $data['protocol'] = $data['encryption'] = null;
+        }
+
+        return $data;
+    }
+
+    private function wlanJson(Wlan $w): array
+    {
+        return $w->only(['id', 'customer_id', 'site_id', 'vlan_id', 'ssid', 'security', 'protocol', 'encryption', 'is_guest', 'client_isolation',
+            'hidden', 'enabled', 'band', 'description', 'source'])
+            + [
+                'security_label' => $w->securityLabel(),
+                'observed_at' => $w->observed_at?->toIso8601String(),
+                'site' => $w->site ? ['id' => $w->site->id, 'name' => $w->site->name] : null,
+                'vlan' => $w->vlan ? ['id' => $w->vlan->id, 'vid' => $w->vlan->vid, 'name' => $w->vlan->name] : null,
+            ];
     }
 
     public static function validCidr(?string $value): bool

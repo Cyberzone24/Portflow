@@ -13,6 +13,7 @@ use Modules\Network\Models\DevicePortNode;
 use Modules\Network\Models\IpRange;
 use Modules\Network\Models\JournalEntry;
 use Modules\Network\Models\Vlan;
+use Modules\Network\Models\Wlan;
 use Modules\Network\Tests\NetworkFixtures;
 use Modules\Unifi\Models\UnifiConsole;
 use Modules\Unifi\Services\UnifiMapper;
@@ -29,6 +30,12 @@ class UnifiSyncTest extends TestCase
 
     /** Antwort von stat/device, im Test veränderbar */
     private array $devices;
+
+    /** Antwort von rest/wlanconf, im Test veränderbar */
+    private array $wlans = [
+        ['_id' => 'w-office', 'name' => 'Firma', 'security' => 'wpapsk', 'wpa_mode' => 'wpa2', 'wpa_enc' => 'ccmp', 'networkconf_id' => 'n-office', 'enabled' => true],
+        ['_id' => 'w-guest', 'name' => 'Gast', 'security' => 'open', 'is_guest' => true, 'l2_isolation' => false, 'networkconf_id' => 'n-guest', 'enabled' => true],
+    ];
 
     protected function setUp(): void
     {
@@ -76,6 +83,7 @@ class UnifiSyncTest extends TestCase
                 ['_id' => 'pc-office', 'name' => 'Office', 'forward' => 'customize', 'native_networkconf_id' => 'n-office', 'tagged_networkconf_ids' => ['n-guest']],
                 ['_id' => 'pc-all', 'name' => 'All', 'forward' => 'all', 'native_networkconf_id' => 'n-lan'],
             ]),
+            self::BASE.'/api/s/default/rest/wlanconf' => fn () => $legacy($this->wlans),
             self::BASE.'/api/s/default/stat/sta' => $legacy([
                 ['mac' => 'de:ad:be:ef:00:01', 'ip' => '10.0.10.50', 'hostname' => 'drucker-eg', 'sw_mac' => 'aa:bb:cc:00:00:01', 'sw_port' => 1, 'is_wired' => true, 'last_seen' => now()->timestamp],
                 ['mac' => 'de:ad:be:ef:00:02', 'sw_mac' => 'ff:ff:ff:00:00:00', 'sw_port' => 4, 'is_wired' => true],
@@ -260,5 +268,33 @@ class UnifiSyncTest extends TestCase
 
         $this->assertSame('failed', $this->console->refresh()->last_sync_status);
         $this->assertStringContainsString('nicht erreichbar', $this->console->last_sync_error);
+    }
+
+    public function test_sync_documents_wlans_and_journals_security_changes(): void
+    {
+        $this->fakeLegacy();
+        $this->wlans[] = ['_id' => 'w-old', 'name' => 'Alt', 'security' => 'wpapsk', 'wpa_mode' => 'auto', 'wpa_enc' => 'tkip', 'vlan_enabled' => true, 'vlan' => 10];
+        $this->wlans[] = ['_id' => 'w-new', 'name' => 'Neu', 'security' => 'wpaeap', 'wpa3_support' => true, 'wpa3_transition' => true, 'hide_ssid' => true];
+
+        $stats = app(UnifiSync::class)->run($this->console);
+        $this->assertSame([4, 4], [$stats['wlans'], $stats['wlans_created']]);
+
+        $wlans = Wlan::query()->with('vlan')->orderBy('ssid')->get()->keyBy('ssid');
+        $this->assertSame(['wpa_personal', 'wpa2', 'ccmp', 10, false], [$wlans['Firma']->security, $wlans['Firma']->protocol, $wlans['Firma']->encryption, $wlans['Firma']->vlan->vid, $wlans['Firma']->is_guest]);
+        $this->assertSame(['open', null, true, false, 30], [$wlans['Gast']->security, $wlans['Gast']->protocol, $wlans['Gast']->is_guest, $wlans['Gast']->client_isolation, $wlans['Gast']->vlan->vid]);
+        $this->assertSame('WPA Personal (PSK) · TKIP', $wlans['Alt']->securityLabel());
+        $this->assertSame(['wpa_enterprise', 'wpa2_wpa3', true], [$wlans['Neu']->security, $wlans['Neu']->protocol, $wlans['Neu']->hidden]);
+
+        // Absicherung geändert, eine SSID gelöscht
+        $this->wlans[0]['security'] = 'open';
+        array_pop($this->wlans);
+        $stats = app(UnifiSync::class)->run($this->console);
+        $this->assertSame([0, 1], [$stats['wlans_created'], $stats['wlans_removed']]);
+        $this->assertNull(Wlan::query()->where('ssid', 'Neu')->first());
+        $this->assertSame(['wlan_discovered' => 4, 'wlan_removed' => 1, 'wlan_security_changed' => 1],
+            JournalEntry::query()->where('action', 'like', 'wlan_%')->get()->countBy('action')->sortKeys()->all());
+
+        $this->actingAs($this->technician())->getJson("/api/v1/customers/{$this->customer->id}/wlans")->assertOk()
+            ->assertJsonCount(3, 'data')->assertJsonPath('data.0.ssid', 'Alt')->assertJsonPath('data.1.security_label', 'Offen');
     }
 }

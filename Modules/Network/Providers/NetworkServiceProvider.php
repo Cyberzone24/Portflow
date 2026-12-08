@@ -12,6 +12,7 @@ use Modules\Network\Models\DevicePort;
 use Modules\Network\Models\IpRange;
 use Modules\Network\Models\Location;
 use Modules\Network\Models\Vlan;
+use Modules\Network\Models\Wlan;
 use Modules\Network\Policies\NetworkObjectPolicy;
 
 class NetworkServiceProvider extends ModuleServiceProvider
@@ -23,7 +24,7 @@ class NetworkServiceProvider extends ModuleServiceProvider
     public function boot(): void
     {
         parent::boot();
-        foreach ([Location::class, Device::class, DevicePort::class, Connection::class, Vlan::class, IpRange::class] as $model) {
+        foreach ([Location::class, Device::class, DevicePort::class, Connection::class, Vlan::class, IpRange::class, Wlan::class] as $model) {
             Gate::policy($model, NetworkObjectPolicy::class);
         }
         // Netzwerkdoku eines Kunden bearbeiten (anlegen, Workflows)

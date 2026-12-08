@@ -12,6 +12,7 @@ use Modules\Network\Models\DevicePort;
 use Modules\Network\Models\JournalEntry;
 use Modules\Network\Models\LifecycleEvent;
 use Modules\Network\Models\Location;
+use Modules\Network\Models\Wlan;
 use Modules\Network\Services\DriftDetector;
 use Modules\Network\Services\LinkException;
 use Modules\Network\Services\LinkRecorder;
@@ -144,6 +145,8 @@ class WorkflowController extends Controller
             'infrastructure_types' => config('network.infrastructure_types'),
             'drift_classes' => DriftDetector::CLASSES,
             'default_cable_type' => config('network.default_cable_type'),
+            'wlan_security' => Wlan::SECURITY,
+            'wlan_protocols' => Wlan::PROTOCOLS,
         ]]);
     }
 

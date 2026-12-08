@@ -5,6 +5,7 @@ namespace Modules\Unifi\Services;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Modules\Cybertools\Models\CybertoolsDevice;
+use Modules\Network\Events\NetworkObserved;
 use Modules\Network\Models\Device;
 use Modules\Network\Models\DevicePort;
 use Modules\Network\Models\DevicePortNeighbor;
@@ -12,6 +13,7 @@ use Modules\Network\Models\DevicePortNode;
 use Modules\Network\Models\IpRange;
 use Modules\Network\Models\JournalEntry;
 use Modules\Network\Models\Vlan;
+use Modules\Network\Models\Wlan;
 use Modules\Network\Support\PortNames;
 use Modules\Unifi\Models\UnifiConsole;
 
@@ -24,6 +26,7 @@ use Modules\Unifi\Models\UnifiConsole;
  *   Soll-VLANs werden nur bei neu angelegten Ports aus dem Ist übernommen.
  * - LLDP und Uplinks als Nachbarn, Clients als Sichtungen (MAC an Port).
  * - Netze als VLANs und IP-Bereiche (eigene Einträge werden ergänzt, nicht überschrieben).
+ * - WLANs mit Sicherheitseinstellungen; in UniFi gelöschte SSIDs werden entfernt.
  */
 class UnifiSync
 {
@@ -48,6 +51,7 @@ class UnifiSync
             'last_sync_error' => $snapshot['warnings'] ? implode("\n", $snapshot['warnings']) : null,
             'last_sync_stats' => $stats,
         ])->save();
+        NetworkObserved::dispatch($console->customer_id, self::SOURCE);
 
         return $stats;
     }
@@ -59,10 +63,14 @@ class UnifiSync
             'api' => $snapshot['api'] ?? null, 'site' => $snapshot['site']['name'] ?? null,
             'devices' => 0, 'devices_created' => 0, 'devices_offline' => 0, 'ports' => 0, 'ports_created' => 0, 'vlan_changes' => 0,
             'neighbors' => 0, 'clients' => 0, 'clients_unmatched' => 0, 'vlans_created' => 0, 'ip_ranges_created' => 0,
+            'wlans' => 0, 'wlans_created' => 0, 'wlans_removed' => 0,
         ];
 
         DB::transaction(function () use ($console, $snapshot) {
             $this->syncNetworks($console, $snapshot['networks'] ?? []);
+            if (isset($snapshot['wlans'])) {
+                $this->syncWlans($console, $snapshot['wlans']);
+            }
 
             $existing = Device::query()->where('customer_id', $console->customer_id)->get();
             $byMac = [];
@@ -370,6 +378,46 @@ class UnifiSync
                 $range->update(array_filter(['vlan_id' => $range->vlan_id ? null : $vlan->id, 'external_id' => $range->external_id ? null : $n['id']]
                     + collect($observed)->except('cidr')->filter(fn ($v, $k) => $v !== null && ! $range->{$k})->all()));
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- WLANs
+
+    protected function syncWlans(UnifiConsole $console, array $wlans): void
+    {
+        $customerId = $console->customer_id;
+        $vlans = Vlan::query()->where('customer_id', $customerId)
+            ->where(fn ($q) => $q->where('site_id', $console->site_id)->orWhereNull('site_id'))
+            ->orderByRaw('site_id is null')->get()->unique('vid')->keyBy('vid');
+        $existing = Wlan::query()->where('customer_id', $customerId)->where('source', self::SOURCE)
+            ->where(fn ($q) => $q->where('site_id', $console->site_id)->orWhereNull('site_id'))->get()->keyBy('external_id');
+
+        $seen = [];
+        foreach ($wlans as $w) {
+            $seen[] = $w['id'];
+            $values = collect($w)->only(['ssid', 'security', 'protocol', 'encryption', 'is_guest', 'client_isolation', 'hidden', 'enabled', 'band'])->all()
+                + ['vlan_id' => $w['vid'] ? $vlans->get($w['vid'])?->id : null, 'observed_at' => now()];
+            $wlan = $existing->get($w['id']);
+            if (! $wlan) {
+                $wlan = Wlan::create($values + ['customer_id' => $customerId, 'site_id' => $console->site_id, 'source' => self::SOURCE, 'external_id' => $w['id']]);
+                JournalEntry::record($wlan, $customerId, self::SOURCE, 'wlan_discovered', "WLAN „{$wlan->ssid}“ erkannt ({$wlan->securityLabel()})");
+                $this->stats['wlans_created']++;
+            } else {
+                $before = $wlan->securityLabel();
+                $wlan->fill($values);
+                $securityChanged = $wlan->isDirty(['security', 'protocol', 'encryption']);
+                $wlan->save();
+                if ($securityChanged) {
+                    JournalEntry::record($wlan, $customerId, self::SOURCE, 'wlan_security_changed', "WLAN „{$wlan->ssid}“: {$before} → {$wlan->securityLabel()}");
+                }
+            }
+            $this->stats['wlans']++;
+        }
+
+        foreach ($existing->reject(fn (Wlan $w) => in_array($w->external_id, $seen, true)) as $gone) {
+            JournalEntry::record($gone, $customerId, self::SOURCE, 'wlan_removed', "WLAN „{$gone->ssid}“ ist in UniFi nicht mehr vorhanden");
+            $gone->delete();
+            $this->stats['wlans_removed']++;
         }
     }
 }

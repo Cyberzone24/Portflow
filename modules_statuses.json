@@ -3,5 +3,6 @@
     "Customers": true,
     "Cybertools": true,
     "Unifi": true,
-    "Network": true
+    "Network": true,
+    "Security": true
 }

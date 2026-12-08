@@ -1,0 +1,11 @@
+{
+    "name": "Security",
+    "alias": "security",
+    "description": "Konfigurationsprüfung (Regelwerk über die Netzwerkdokumentation), Befunde, Sensoren und Scans",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Security\\Providers\\SecurityServiceProvider"
+    ],
+    "files": []
+}
