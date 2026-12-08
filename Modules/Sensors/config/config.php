@@ -21,6 +21,13 @@ return [
         'max_rate' => 300,
     ],
 
+    // Schwachstellen-Scan: volle Versionserkennung (CPE) und, falls der Sensor es kann, Nuclei auf Web-Diensten
+    'vulnerability' => [
+        'max_addresses' => 1024,
+        'top_ports' => 1000,
+        'nuclei' => (bool) env('SENSOR_NUCLEI', true),
+    ],
+
     // Discovery-Ergebnisse aufbewahren (Tage ohne Sichtung)
     'host_retention_days' => 180,
 ];

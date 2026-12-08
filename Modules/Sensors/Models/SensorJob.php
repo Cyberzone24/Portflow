@@ -13,7 +13,7 @@ class SensorJob extends Model
 {
     use BelongsToCustomer, HasUuids;
 
-    public const TYPES = ['discovery' => 'Discovery (Hosts und offene Ports)'];
+    public const TYPES = ['discovery' => 'Discovery (Hosts und offene Ports)', 'vulnerability' => 'Schwachstellen (Versionen, CVEs, Nuclei)'];
 
     /** Vertragsmerkmal aus Cybertools, ohne das der Job-Typ gesperrt ist */
     public const REQUIRED_FEATURE = ['discovery' => 'network_scan', 'vulnerability' => 'vulnerability_scan'];

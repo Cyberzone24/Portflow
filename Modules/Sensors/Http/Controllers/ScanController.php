@@ -11,6 +11,7 @@ use Modules\Network\Models\IpRange;
 use Modules\Sensors\Models\ScanHost;
 use Modules\Sensors\Models\Sensor;
 use Modules\Sensors\Models\SensorJob;
+use Modules\Sensors\Models\VulnObservation;
 use Modules\Sensors\Services\ScanException;
 use Modules\Sensors\Services\SensorJobs;
 
@@ -26,7 +27,8 @@ class ScanController extends Controller
         return response()->json([
             'data' => collect($page->items())->map(fn ($j) => $this->json($j)),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
-            'allowed' => ['discovery' => $customer->hasFeature(SensorJob::REQUIRED_FEATURE['discovery'])],
+            'allowed' => collect(SensorJob::TYPES)->mapWithKeys(fn ($label, $type) => [$type => $customer->hasFeature(SensorJob::REQUIRED_FEATURE[$type])]),
+            'types' => SensorJob::TYPES,
         ]);
     }
 
@@ -47,7 +49,7 @@ class ScanController extends Controller
         $sensor = isset($data['sensor_id']) ? Sensor::query()->findOrFail($data['sensor_id']) : null;
 
         try {
-            $job = $jobs->createDiscovery($customer, $request->user(), $targets, $sensor, $data['exclude'] ?? []);
+            $job = $jobs->create($data['type'], $customer, $request->user(), $targets, $sensor, $data['exclude'] ?? []);
         } catch (ScanException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -60,7 +62,11 @@ class ScanController extends Controller
         $this->authorize('view', $job->customer);
 
         return response()->json(['data' => $this->json($job->load(['sensor:id,name', 'requester:id,name']))
-            + ['hosts' => ScanHost::query()->where('last_job_id', $job->id)->orderByRaw('length(ip)')->orderBy('ip')->get()->map(fn ($h) => $this->hostJson($h))]]);
+            + ['hosts' => ScanHost::query()->where('last_job_id', $job->id)->orderByRaw('length(ip)')->orderBy('ip')->get()->map(fn ($h) => $this->hostJson($h))]
+            + ['vulnerabilities' => $job->type === 'vulnerability'
+                ? VulnObservation::query()->where('job_id', $job->id)->orderByRaw('length(ip)')->orderBy('ip')->orderBy('port')->get()
+                    ->map(fn ($o) => $o->only(['id', 'ip', 'port', 'proto', 'kind', 'cpe', 'product', 'version', 'template', 'name', 'severity', 'cves', 'matched_at']))
+                : []]]);
     }
 
     public function cancel(SensorJob $job, SensorJobs $jobs): JsonResponse

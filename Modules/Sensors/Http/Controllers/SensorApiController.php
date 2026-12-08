@@ -92,6 +92,7 @@ class SensorApiController extends Controller
             'error' => ['nullable', 'string', 'max:20000'],
             'result' => ['nullable', 'array'],
             'result.hosts' => ['nullable', 'array', 'max:65536'],
+            'result.findings' => ['nullable', 'array', 'max:5000'],
         ]);
 
         // Vollständiges Ergebnis: validated() enthielte nur die Unterschlüssel mit eigener Regel (result.hosts)

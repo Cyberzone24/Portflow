@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Customers\Models\Customer;
 use Modules\Sensors\Console\LocalSensorCommand;
 use Modules\Sensors\Models\ScanHost;
+use Modules\Sensors\Models\VulnObservation;
 use Modules\Sensors\Services\SensorJobs;
 use Modules\UserManagement\Support\Permissions;
 
@@ -30,7 +31,9 @@ class SensorsServiceProvider extends ModuleServiceProvider
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             $schedule->call(function () {
                 app(SensorJobs::class)->expire();
-                ScanHost::query()->where('last_seen_at', '<', now()->subDays((int) config('sensors.host_retention_days', 180)))->delete();
+                $cutoff = now()->subDays((int) config('sensors.host_retention_days', 180));
+                ScanHost::query()->where('last_seen_at', '<', $cutoff)->delete();
+                VulnObservation::query()->where('observed_at', '<', $cutoff)->delete();
             })->everyFifteenMinutes()->name('sensor-maintenance')->withoutOverlapping(10);
         });
     }

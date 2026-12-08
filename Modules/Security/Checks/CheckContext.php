@@ -13,6 +13,7 @@ use Modules\Network\Models\DevicePortNode;
 use Modules\Network\Models\IpRange;
 use Modules\Network\Models\Wlan;
 use Modules\Sensors\Models\ScanHost;
+use Modules\Sensors\Models\VulnObservation;
 
 /** Daten eines Kunden für die Regeln, je Lauf einmal geladen */
 class CheckContext
@@ -92,6 +93,19 @@ class CheckContext
     {
         return $this->cache['scan_hosts'][$days] ??= ScanHost::query()->where('customer_id', $this->customer->id)
             ->where('last_seen_at', '>=', now()->subDays($days))->orderBy('ip')->get();
+    }
+
+    /** Alle Scan-Hosts des Kunden nach IP (ohne Altersgrenze, für Bezeichnungen) */
+    public function scanHostsByIp(): Collection
+    {
+        return $this->cache['scan_hosts_by_ip'] ??= ScanHost::query()->where('customer_id', $this->customer->id)->get()->keyBy('ip');
+    }
+
+    /** Stand des letzten Schwachstellen-Scans: cpe (Softwareversionen) oder nuclei (Treffer) */
+    public function vulnObservations(string $kind): Collection
+    {
+        return $this->cache['vuln'][$kind] ??= VulnObservation::query()->where('customer_id', $this->customer->id)->where('kind', $kind)
+            ->orderBy('ip')->orderBy('port')->get();
     }
 
     /** VLAN-IDs der Gast-WLANs (dort sind fremde Geräte normal) */

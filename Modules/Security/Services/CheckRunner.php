@@ -69,7 +69,7 @@ class CheckRunner
 
             $subject = $hit['subject'] ?? null;
             $values = [
-                'source' => 'check',
+                'source' => $hit['source'] ?? 'check',
                 'rule_version' => $rule->version(),
                 'severity' => $hit['severity'] ?? $rule->severity(),
                 'title' => mb_substr($hit['title'], 0, 255),
@@ -80,6 +80,7 @@ class CheckRunner
                 'site_id' => $hit['site_id'] ?? null,
                 'host' => $hit['host'] ?? null,
                 'service' => $hit['service'] ?? null,
+                'cve' => $hit['cve'] ?? null,
                 'data' => $hit['data'] ?? null,
                 'last_seen_at' => $now,
             ];

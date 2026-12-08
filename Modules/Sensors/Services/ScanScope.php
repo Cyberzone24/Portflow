@@ -19,7 +19,7 @@ class ScanScope
      *
      * @throws ScanException
      */
-    public function validateTargets(Customer $customer, ?string $siteId, array $targets): array
+    public function validateTargets(Customer $customer, ?string $siteId, array $targets, ?int $maxAddresses = null): array
     {
         $ranges = IpRange::query()->where('customer_id', $customer->id)
             ->when($siteId, fn ($q) => $q->where(fn ($q) => $q->where('site_id', $siteId)->orWhereNull('site_id')))
@@ -41,7 +41,7 @@ class ScanScope
         if (! $normalized) {
             throw new ScanException('Keine Ziele angegeben.');
         }
-        $max = (int) config('sensors.discovery.max_addresses', 4096);
+        $max = $maxAddresses ?? (int) config('sensors.discovery.max_addresses', 4096);
         if ($total > $max) {
             throw new ScanException("Zu viele Adressen ({$total}); höchstens {$max} je Auftrag.");
         }

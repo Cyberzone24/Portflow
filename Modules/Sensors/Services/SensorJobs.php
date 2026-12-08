@@ -16,15 +16,19 @@ class SensorJobs
     public function __construct(private ScanScope $scope) {}
 
     /**
-     * Discovery-Auftrag (Ping- und Port-Scan) für Ziele des Kunden.
+     * Scan-Auftrag für Ziele des Kunden: „discovery“ (Hosts, offene Ports) oder „vulnerability“
+     * (volle Versionserkennung mit CPE, optional Nuclei auf Web-Diensten).
      *
      * @throws ScanException
      */
-    public function createDiscovery(Customer $customer, User $user, array $targets, ?Sensor $sensor = null, array $exclude = []): SensorJob
+    public function create(string $type, Customer $customer, User $user, array $targets, ?Sensor $sensor = null, array $exclude = []): SensorJob
     {
-        $feature = SensorJob::REQUIRED_FEATURE['discovery'];
+        if (! isset(SensorJob::TYPES[$type])) {
+            throw new ScanException("Unbekannter Scan-Typ „{$type}“.");
+        }
+        $feature = SensorJob::REQUIRED_FEATURE[$type];
         if (! $customer->hasFeature($feature)) {
-            throw new ScanException('Für diesen Kunden ist kein Vertrag mit Netzwerk-Scan hinterlegt (Merkmal „'.$feature.'“ in Cybertools).');
+            throw new ScanException('Für diesen Kunden ist kein passender Vertrag hinterlegt (Merkmal „'.$feature.'“ in Cybertools).');
         }
         $sensor ??= $this->pickSensor($customer);
         if (! $sensor) {
@@ -33,17 +37,31 @@ class SensorJobs
         if ($sensor->isRevoked() || ! $sensor->enrolled_at || ($sensor->customer_id && $sensor->customer_id !== $customer->id)) {
             throw new ScanException("Sensor „{$sensor->name}“ ist für diesen Kunden nicht nutzbar.");
         }
+        $capabilities = $sensor->capabilities ?? [];
+        if ($type !== 'discovery' && ! in_array($type, $capabilities, true)) {
+            throw new ScanException("Sensor „{$sensor->name}“ kann keine Scans vom Typ „".SensorJob::TYPES[$type].'“ (Sensor aktualisieren).');
+        }
 
-        $targets = $this->scope->validateTargets($customer, $sensor->site_id, $targets);
+        $vuln = $type === 'vulnerability';
+        $targets = $this->scope->validateTargets($customer, $sensor->site_id, $targets, $vuln ? (int) config('sensors.vulnerability.max_addresses', 1024) : null);
         $policy = $this->scope->policy($customer->id, $sensor->site_id);
         $exclusions = array_values(array_filter(array_unique(array_merge($policy['exclusions'], array_map(fn ($e) => ScanScope::normalize((string) $e), $exclude)))));
 
+        $params = [
+            'targets' => $targets, 'exclude' => $exclusions,
+            'top_ports' => $vuln ? max($policy['top_ports'], (int) config('sensors.vulnerability.top_ports', 1000)) : $policy['top_ports'],
+            'max_rate' => $policy['max_rate'], 'service_detection' => true,
+        ];
+        if ($vuln) {
+            // Volle Versionserkennung liefert die CPEs für den CVE-Abgleich; Nuclei nur, wenn der Sensor es mitbringt
+            $params += ['version_intensity' => 7, 'nuclei' => config('sensors.vulnerability.nuclei') && in_array('nuclei', $capabilities, true)];
+        }
+
         $job = SensorJob::create([
-            'customer_id' => $customer->id, 'site_id' => $sensor->site_id, 'sensor_id' => $sensor->id, 'type' => 'discovery', 'status' => 'queued',
-            'requested_by' => $user->id,
-            'params' => ['targets' => $targets, 'exclude' => $exclusions, 'top_ports' => $policy['top_ports'], 'max_rate' => $policy['max_rate'], 'service_detection' => true],
+            'customer_id' => $customer->id, 'site_id' => $sensor->site_id, 'sensor_id' => $sensor->id, 'type' => $type, 'status' => 'queued',
+            'requested_by' => $user->id, 'params' => $params,
         ]);
-        JournalEntry::record($job, $customer->id, 'ui', 'scan_requested', 'Discovery beauftragt: '.implode(', ', $targets)." über Sensor „{$sensor->name}“");
+        JournalEntry::record($job, $customer->id, 'ui', 'scan_requested', SensorJob::TYPES[$type].' beauftragt: '.implode(', ', $targets)." über Sensor „{$sensor->name}“");
 
         return $job;
     }
