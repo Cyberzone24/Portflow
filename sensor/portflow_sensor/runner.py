@@ -6,7 +6,7 @@ import logging
 import time
 from typing import Any, Callable
 
-from . import nmap, vuln
+from . import nmap, snmp, vuln
 from .client import MasterClient, MasterError, Unauthorized
 from .config import Settings
 
@@ -17,6 +17,7 @@ Handler = Callable[[dict[str, Any]], dict[str, Any]]
 HANDLERS: dict[str, Handler] = {
     "discovery": nmap.run_discovery,
     "vulnerability": vuln.run_vulnerability,
+    "snmp": snmp.run_snmp,
 }
 
 
@@ -56,7 +57,7 @@ class Sensor:
             self.client.send_result(job_id, "failed", error=str(exc))
             return
         self.client.send_result(job_id, "done", result=result)
-        log.info("Auftrag %s fertig: %d Hosts", job_id, len(result.get("hosts", [])))
+        log.info("Auftrag %s fertig", job_id)
 
     def once(self) -> bool:
         """Ein Durchlauf: Heartbeat (falls fällig), Auftrag holen und ausführen. True, wenn ein Auftrag lief."""

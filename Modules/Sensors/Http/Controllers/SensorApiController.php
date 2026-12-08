@@ -69,8 +69,8 @@ class SensorApiController extends Controller
         do {
             if ($job = $jobs->claim($sensor)) {
                 return response()->json(['data' => [
-                    'id' => $job->id, 'type' => $job->type, 'params' => $job->params, 'created_at' => $job->created_at->toIso8601String(),
-                    // Zugangsdaten würden hier je Job ergänzt (nur im Speicher des Sensors); Discovery braucht keine
+                    // Zugangsdaten ergänzt der Job-Typ erst hier (nur im Speicher des Sensors); Scans brauchen keine
+                    'id' => $job->id, 'type' => $job->type, 'params' => $jobs->paramsForSensor($job), 'created_at' => $job->created_at->toIso8601String(),
                 ]]);
             }
             if (microtime(true) >= $deadline) {
@@ -96,7 +96,11 @@ class SensorApiController extends Controller
         ]);
 
         // Vollständiges Ergebnis: validated() enthielte nur die Unterschlüssel mit eigener Regel (result.hosts)
-        $job = $results->finish($job, $data['status'], (array) $request->input('result', []), $data['error'] ?? null);
+        $result = (array) $request->input('result', []);
+        $handler = SensorJobs::handler($job->type);
+        $job = $handler
+            ? $handler->finish($job, $data['status'], $result, $data['error'] ?? null)
+            : $results->finish($job, $data['status'], $result, $data['error'] ?? null);
 
         return response()->json(['data' => ['id' => $job->id, 'status' => $job->status, 'result' => $job->result]]);
     }

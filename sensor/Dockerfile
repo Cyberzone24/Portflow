@@ -1,4 +1,4 @@
-# Portflow-Sensor: nmap + Nuclei + Python, nur ausgehende Verbindungen zum Master.
+# Portflow-Sensor: nmap + Nuclei + net-snmp + Python, nur ausgehende Verbindungen zum Master.
 # Läuft als root im Container, damit nmap SYN- und ARP-Scans nutzen kann (CAP_NET_RAW);
 # ohne root fällt der Sensor auf TCP-Connect-Scans zurück.
 
@@ -18,7 +18,7 @@ LABEL org.opencontainers.image.title="portflow-sensor" \
       org.opencontainers.image.version="${SENSOR_VERSION}"
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends nmap ca-certificates \
+ && apt-get install -y --no-install-recommends nmap snmp ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/portflow-sensor

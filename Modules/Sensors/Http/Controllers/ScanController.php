@@ -21,7 +21,7 @@ class ScanController extends Controller
     public function index(Request $request, Customer $customer): JsonResponse
     {
         $this->authorize('view', $customer);
-        $page = SensorJob::query()->where('customer_id', $customer->id)->with(['sensor:id,name', 'requester:id,name'])
+        $page = SensorJob::query()->where('customer_id', $customer->id)->whereIn('type', array_keys(SensorJob::TYPES))->with(['sensor:id,name', 'requester:id,name'])
             ->latest()->paginate(min((int) $request->query('per_page', 20), 100));
 
         return response()->json([

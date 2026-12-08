@@ -25,7 +25,7 @@ class DevicePort extends Model
     /** Ist-Felder, die nur Abgleich/Scan schreibt */
     public const OBSERVED_FIELDS = [
         'mac_address', 'speed', 'ip', 'hostname', 'dhcp', 'observed_name', 'oper_status', 'admin_status',
-        'poe_power_w', 'last_active_on', 'observed_at', 'external_id',
+        'poe_power_w', 'poe_status', 'last_active_on', 'observed_at', 'external_id',
     ];
 
     protected $fillable = [

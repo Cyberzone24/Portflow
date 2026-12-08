@@ -5,5 +5,6 @@
     "Unifi": true,
     "Network": true,
     "Security": true,
-    "Sensors": true
+    "Sensors": true,
+    "Snmp": true
 }

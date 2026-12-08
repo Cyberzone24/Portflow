@@ -1,0 +1,11 @@
+{
+    "name": "Snmp",
+    "alias": "snmp",
+    "description": "SNMP-Abgleich (v2c/v3) über den Sensor: Interfaces, VLANs, MAC-/ARP-Tabellen, LLDP, PoE, ENTITY-MIB",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Snmp\\Providers\\SnmpServiceProvider"
+    ],
+    "files": []
+}

@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Modules\Customers\Models\Customer;
 use Modules\Network\Models\JournalEntry;
+use Modules\Sensors\Contracts\SensorJobHandler;
 use Modules\Sensors\Models\ScanPolicy;
 use Modules\Sensors\Models\Sensor;
 use Modules\Sensors\Models\SensorJob;
@@ -13,7 +14,33 @@ use Modules\Sensors\Models\SensorJob;
 /** Aufträge anlegen, an Sensoren ausgeben, abschließen */
 class SensorJobs
 {
+    /** @var array<string, class-string<SensorJobHandler>> Job-Typen anderer Module */
+    private static array $handlers = [];
+
     public function __construct(private ScanScope $scope) {}
+
+    /** @param  class-string<SensorJobHandler>  $handler */
+    public static function register(string $type, string $handler): void
+    {
+        self::$handlers[$type] = $handler;
+    }
+
+    public static function handler(string $type): ?SensorJobHandler
+    {
+        return isset(self::$handlers[$type]) ? app(self::$handlers[$type]) : null;
+    }
+
+    /** Alle Job-Typen mit Anzeigenamen (Scans und registrierte Typen) */
+    public static function types(): array
+    {
+        return SensorJob::TYPES + array_map(fn ($class) => app($class)->label(), self::$handlers);
+    }
+
+    /** Parameter für den Sensor bei der Abholung */
+    public function paramsForSensor(SensorJob $job): array
+    {
+        return self::handler($job->type)?->paramsForSensor($job) ?? ($job->params ?? []);
+    }
 
     /**
      * Scan-Auftrag für Ziele des Kunden: „discovery“ (Hosts, offene Ports) oder „vulnerability“
@@ -111,7 +138,7 @@ class SensorJobs
         $n = SensorJob::query()->where('status', 'queued')->where('created_at', '<', now()->subHours((int) config('sensors.queued_ttl_hours', 24)))
             ->update(['status' => 'expired', 'finished_at' => now(), 'error' => 'Nicht rechtzeitig vom Sensor abgeholt.']);
 
-        foreach (array_keys(SensorJob::TYPES) as $type) {
+        foreach (array_keys(self::types()) as $type) {
             $minutes = (int) config("sensors.{$type}.running_timeout_minutes", config('sensors.running_timeout_minutes', 120));
             $n += SensorJob::query()->where('type', $type)->where('status', 'running')->where('claimed_at', '<', now()->subMinutes($minutes))
                 ->update(['status' => 'failed', 'finished_at' => now(), 'error' => 'Kein Ergebnis vom Sensor (Zeitüberschreitung).']);
