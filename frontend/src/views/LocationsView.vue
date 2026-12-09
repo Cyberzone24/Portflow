@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { Building, DoorOpen, Layers, Paperclip, Pencil, Plus, Rows3, Server, Trash2 } from '@lucide/vue'
+import { Box, Building, DoorOpen, Layers, Paperclip, Pencil, Plus, Rows3, Server, Trash2 } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import { useAuthStore } from '../stores/auth'
 import { useNetworkMeta } from '../utils/network'
@@ -47,11 +47,12 @@ async function load() {
 
 function create(parent = null) {
   const childType = { building: 'floor', floor: 'room', room: 'rack' }[parent?.type] || 'building'
-  form.value = { type: childType, name: '', site_id: parent?.site_id || sites.value[0]?.id || '', parent_id: parent?.id || null, rack_units: null, max_load_kg: null, floor_area_m2: null, description: '' }
+  form.value = { type: childType, name: '', site_id: parent?.site_id || sites.value[0]?.id || '', parent_id: parent?.id || null, rack_units: null, max_load_kg: null, floor_area_m2: null, width_cm: null, depth_cm: null, pos_x_cm: null, pos_y_cm: null, rotation: null, description: '' }
 }
 function edit(l) {
   form.value = { ...l }
 }
+const num = (v) => (v === '' || v === null || v === undefined ? null : Number(v))
 async function save() {
   const f = form.value
   const payload = {
@@ -59,6 +60,12 @@ async function save() {
     rack_units: f.type === 'rack' ? f.rack_units || null : null,
     max_load_kg: f.type === 'rack' ? f.max_load_kg || null : null,
     floor_area_m2: f.type === 'room' ? f.floor_area_m2 || null : null,
+    // 3D: Maße für Räume und Racks, Lage und Drehung nur für Racks
+    width_cm: ['room', 'rack'].includes(f.type) ? f.width_cm || null : null,
+    depth_cm: ['room', 'rack'].includes(f.type) ? f.depth_cm || null : null,
+    pos_x_cm: f.type === 'rack' ? num(f.pos_x_cm) : null,
+    pos_y_cm: f.type === 'rack' ? num(f.pos_y_cm) : null,
+    rotation: f.type === 'rack' ? num(f.rotation) : null,
   }
   try {
     if (f.id) await api.patch(`/api/v1/locations/${f.id}`, payload)
@@ -125,6 +132,15 @@ onMounted(load)
         <div v-if="form.type === 'room'">
           <label class="label">Fläche m²</label><input v-model.number="form.floor_area_m2" type="number" min="0" step="0.1" class="input" />
         </div>
+        <div v-if="['room', 'rack'].includes(form.type)" class="flex gap-2">
+          <div><label class="label">Breite cm</label><input v-model.number="form.width_cm" type="number" min="1" class="input" :placeholder="form.type === 'rack' ? '60' : ''" /></div>
+          <div><label class="label">Tiefe cm</label><input v-model.number="form.depth_cm" type="number" min="1" class="input" :placeholder="form.type === 'rack' ? '100' : ''" /></div>
+        </div>
+        <div v-if="form.type === 'rack'" class="flex gap-2" title="Lage der linken vorderen Ecke im Raum, Drehung im Uhrzeigersinn (0 = Front nach vorn)">
+          <div><label class="label">Lage x cm</label><input v-model.number="form.pos_x_cm" type="number" class="input" /></div>
+          <div><label class="label">Lage y cm</label><input v-model.number="form.pos_y_cm" type="number" class="input" /></div>
+          <div><label class="label">Drehung °</label><select v-model.number="form.rotation" class="input"><option :value="null">0</option><option v-for="r in [90, 180, 270]" :key="r" :value="r">{{ r }}</option></select></div>
+        </div>
         <textarea v-model="form.description" class="input md:col-span-3" rows="2" placeholder="Beschreibung" />
         <div class="flex justify-end gap-2 md:col-span-3">
           <button type="button" class="btn-secondary" @click="form = null">Abbrechen</button>
@@ -142,6 +158,7 @@ onMounted(load)
               <span v-if="l.devices_count" class="rounded bg-gray-800 px-1.5 text-xs text-gray-400">{{ l.devices_count }} Geräte</span>
             </div>
             <div class="flex shrink-0 gap-1">
+              <RouterLink v-if="['room', 'rack'].includes(l.type)" :to="{ name: 'location-3d', params: { id: l.id } }" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="3D-Ansicht"><Box class="h-4 w-4" /></RouterLink>
               <button
                 v-if="l.type === 'rack'"
                 class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white"

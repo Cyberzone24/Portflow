@@ -14,6 +14,7 @@ use Modules\Network\Models\Attachment;
 use Modules\Network\Models\Device;
 use Modules\Network\Models\Location;
 use Modules\Network\Services\NetworkGraph;
+use Modules\Network\Services\Scene3D;
 
 class LocationController extends Controller
 {
@@ -73,6 +74,15 @@ class LocationController extends Controller
         ]]);
     }
 
+    /** 3D-Ansicht eines Raums (alle Racks darin) oder eines Racks */
+    public function scene(Location $location): JsonResponse
+    {
+        $this->authorize('view', $location);
+        abort_unless(in_array($location->type, [Location::ROOM, Location::RACK], true), 422, 'Die 3D-Ansicht gibt es für Räume und Racks.');
+
+        return response()->json(['data' => (new Scene3D)->build($location) + ['can_edit' => request()->user()->can('update', $location)]]);
+    }
+
     public function store(Request $request, Customer $customer): JsonResponse
     {
         $this->authorize('editNetwork', $customer);
@@ -117,6 +127,11 @@ class LocationController extends Controller
             'rack_units' => ['nullable', 'integer', 'min:1', 'max:60'],
             'max_load_kg' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'floor_area_m2' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'width_cm' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'depth_cm' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'pos_x_cm' => ['nullable', 'integer', 'min:-100000', 'max:100000'],
+            'pos_y_cm' => ['nullable', 'integer', 'min:-100000', 'max:100000'],
+            'rotation' => ['nullable', 'integer', 'min:0', 'max:359'],
         ]);
 
         $type = $data['type'] ?? $current?->type;

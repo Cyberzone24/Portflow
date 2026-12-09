@@ -205,6 +205,8 @@ class DeviceController extends Controller
             'rack_position' => ['nullable', 'integer', 'min:1', 'max:60'],
             'rack_units' => ['nullable', 'integer', 'min:1', 'max:60'],
             'weight_kg' => ['nullable', 'numeric', 'min:0', 'max:10000'],
+            'power_w' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'phase' => ['nullable', Rule::in(Device::PHASES)],
             'stack_group' => ['nullable', 'string', 'max:100'],
             'stack_unit' => ['nullable', 'integer', 'min:1', 'max:16'],
             'description' => ['nullable', 'string', 'max:5000'],

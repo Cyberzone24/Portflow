@@ -8,6 +8,8 @@ const backend = process.env.PORTFLOW_BACKEND || 'http://localhost:8000'
 
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
+  // Three.js (3D-Ansicht, ~550 kB) wird nur auf dieser Seite nachgeladen
+  build: { chunkSizeWarningLimit: 600 },
   server: {
     proxy: Object.fromEntries(
       ['/api', '/sanctum', '/login-spa', '/logout-spa', '/up'].map((p) => [p, { target: backend, changeOrigin: false }]),

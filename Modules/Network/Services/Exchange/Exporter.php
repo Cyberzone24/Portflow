@@ -58,7 +58,7 @@ class Exporter
                 'site' => $this->sites[$d->site_id] ?? null,
                 'location' => $this->paths[$d->location_id] ?? null,
             ] + $d->only(['name', 'type', 'status', 'manufacturer', 'model', 'serial', 'asset_tag', 'mac_address', 'mgmt_ip', 'firmware',
-                'rack_position', 'rack_units', 'weight_kg', 'stack_group', 'stack_unit', 'description']))->all(),
+                'rack_position', 'rack_units', 'weight_kg', 'power_w', 'phase', 'stack_group', 'stack_unit', 'description']))->all(),
             'ports' => $this->ports(),
             'connections' => $this->connections(),
         };
@@ -85,7 +85,7 @@ class Exporter
         return Location::query()->where('customer_id', $this->customer->id)->get()
             ->map(fn (Location $l) => [
                 'id' => $l->id, 'site' => $this->sites[$l->site_id] ?? null, 'path' => $this->paths[$l->id],
-            ] + $l->only(['type', 'status', 'rack_units', 'max_load_kg', 'floor_area_m2', 'description']))
+            ] + $l->only(['type', 'status', 'rack_units', 'max_load_kg', 'floor_area_m2', 'width_cm', 'depth_cm', 'pos_x_cm', 'pos_y_cm', 'rotation', 'description']))
             // Eltern vor Kindern, damit die Datei direkt wieder importierbar ist
             ->sortBy(fn ($row) => [substr_count($row['path'], ' / '), $row['site'], $row['path']])->values()->all();
     }

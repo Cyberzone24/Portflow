@@ -29,6 +29,8 @@ class DeviceResource extends JsonResource
             'rack_position' => $this->rack_position,
             'rack_units' => $this->rack_units,
             'weight_kg' => $this->weight_kg,
+            'power_w' => $this->power_w,
+            'phase' => $this->phase,
             'stack_group' => $this->stack_group,
             'stack_unit' => $this->stack_unit,
             'description' => $this->description,

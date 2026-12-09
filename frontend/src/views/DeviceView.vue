@@ -75,7 +75,7 @@ function selectPort(port) {
 const editRack = computed(() => locations.value.find((l) => l.id === editForm.value?.location_id && l.type === 'rack') || null)
 
 // --- Gerät bearbeiten
-const EDIT_FIELDS = ['name', 'type', 'status', 'location_id', 'rack_position', 'rack_units', 'weight_kg', 'manufacturer', 'model', 'serial', 'asset_tag', 'mac_address', 'mgmt_ip', 'firmware', 'stack_group', 'stack_unit', 'description']
+const EDIT_FIELDS = ['name', 'type', 'status', 'location_id', 'rack_position', 'rack_units', 'weight_kg', 'power_w', 'phase', 'manufacturer', 'model', 'serial', 'asset_tag', 'mac_address', 'mgmt_ip', 'firmware', 'stack_group', 'stack_unit', 'description']
 function edit() {
   editForm.value = Object.fromEntries(EDIT_FIELDS.map((k) => [k, device.value[k]]))
 }
@@ -203,7 +203,7 @@ onMounted(load)
             {{ device.location?.path || 'ohne Ort (Eingangskorb)' }}<template v-if="device.rack_position"> · HE {{ device.rack_position }}<template v-if="device.rack_units > 1">–{{ device.rack_position + device.rack_units - 1 }}</template></template>
           </div>
           <dl class="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-sm md:grid-cols-4">
-            <template v-for="[k, v] in [['Hersteller', device.manufacturer], ['Modell', device.model], ['Seriennummer', device.serial], ['Inventar', device.asset_tag], ['MAC', device.mac_address], ['Management-IP', device.mgmt_ip], ['Firmware', device.firmware], ['Quelle', label(SOURCE_LABELS, device.source)], ['Zuletzt gesehen', formatDate(device.last_observed_at)], ['Stack', device.stack_group ? `${device.stack_group} / ${device.stack_unit || '?'}` : null]]" :key="k">
+            <template v-for="[k, v] in [['Hersteller', device.manufacturer], ['Modell', device.model], ['Seriennummer', device.serial], ['Inventar', device.asset_tag], ['MAC', device.mac_address], ['Management-IP', device.mgmt_ip], ['Firmware', device.firmware], ['Quelle', label(SOURCE_LABELS, device.source)], ['Zuletzt gesehen', formatDate(device.last_observed_at)], ['Stack', device.stack_group ? `${device.stack_group} / ${device.stack_unit || '?'}` : null], ['Leistung', device.power_w ? `${device.power_w} W${device.phase ? ` · ${device.phase}` : ''}` : device.phase], ['Gewicht', device.weight_kg ? `${device.weight_kg} kg` : null]]" :key="k">
               <div v-if="v"><dt class="text-xs text-gray-500">{{ k }}</dt><dd class="text-gray-200">{{ v }}</dd></div>
             </template>
           </dl>
@@ -228,6 +228,13 @@ onMounted(load)
         <div><label class="label">Unterste HE</label><input v-model.number="editForm.rack_position" type="number" min="1" max="60" class="input" /></div>
         <div><label class="label">Höhe (HE)</label><input v-model.number="editForm.rack_units" type="number" min="1" max="60" class="input" /></div>
         <div><label class="label">Gewicht kg</label><input v-model.number="editForm.weight_kg" type="number" min="0" step="0.1" class="input" /></div>
+        <div class="flex gap-2">
+          <div class="flex-1"><label class="label">Leistung W</label><input v-model.number="editForm.power_w" type="number" min="0" class="input" /></div>
+          <div class="w-24" title="Bei USV/PDU die Phase der Einspeisung; andere Geräte erben die Phase über ihr Stromkabel">
+            <label class="label">Phase</label>
+            <select v-model="editForm.phase" class="input"><option :value="null">–</option><option v-for="p in ['L1', 'L2', 'L3', '3P']" :key="p" :value="p">{{ p }}</option></select>
+          </div>
+        </div>
         <div><label class="label">Hersteller</label><input v-model="editForm.manufacturer" class="input" /></div>
         <div><label class="label">Modell</label><input v-model="editForm.model" class="input" /></div>
         <div><label class="label">Seriennummer</label><input v-model="editForm.serial" class="input" /></div>

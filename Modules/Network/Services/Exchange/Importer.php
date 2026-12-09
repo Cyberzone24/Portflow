@@ -166,6 +166,11 @@ class Importer
             'rack_units' => ['nullable', 'integer', 'min:1', 'max:60'],
             'max_load_kg' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'floor_area_m2' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'width_cm' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'depth_cm' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'pos_x_cm' => ['nullable', 'integer', 'min:-100000', 'max:100000'],
+            'pos_y_cm' => ['nullable', 'integer', 'min:-100000', 'max:100000'],
+            'rotation' => ['nullable', 'integer', 'min:0', 'max:359'],
             'description' => ['nullable', 'string', 'max:5000'],
         ]);
         $siteId = $this->siteFor($data, required: true);
@@ -187,7 +192,7 @@ class Importer
             throw new InvalidArgumentException('Ein Ort kann nicht unter sich selbst liegen.');
         }
         $location->fill(['site_id' => $siteId, 'parent_id' => $parent?->id, 'name' => $name, 'type' => $data['type']]);
-        $location->fill($this->present($data, ['status', 'rack_units', 'max_load_kg', 'floor_area_m2', 'description'], required: ['status']));
+        $location->fill($this->present($data, ['status', 'rack_units', 'max_load_kg', 'floor_area_m2', 'width_cm', 'depth_cm', 'pos_x_cm', 'pos_y_cm', 'rotation', 'description'], required: ['status']));
         $changes = $this->save($location);
         if ($location->wasRecentlyCreated || array_intersect($changes, ['name', 'parent_id', 'site_id'])) {
             $this->indexLocations();
@@ -299,6 +304,8 @@ class Importer
             'rack_position' => ['nullable', 'integer', 'min:1', 'max:60'],
             'rack_units' => ['nullable', 'integer', 'min:1', 'max:60'],
             'weight_kg' => ['nullable', 'numeric', 'min:0', 'max:10000'],
+            'power_w' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'phase' => ['nullable', Rule::in(Device::PHASES)],
             'stack_group' => ['nullable', 'string', 'max:100'],
             'stack_unit' => ['nullable', 'integer', 'min:1', 'max:16'],
             'description' => ['nullable', 'string', 'max:5000'],
@@ -320,7 +327,7 @@ class Importer
             $device->site_id = $this->siteFor($data);
         }
         $fields = $this->present($data, ['status', 'manufacturer', 'model', 'serial', 'asset_tag', 'mac_address', 'mgmt_ip', 'firmware',
-            'rack_position', 'rack_units', 'weight_kg', 'stack_group', 'stack_unit', 'description'], required: ['status']);
+            'rack_position', 'rack_units', 'weight_kg', 'power_w', 'phase', 'stack_group', 'stack_unit', 'description'], required: ['status']);
         if (array_key_exists('mac_address', $fields)) {
             $fields['mac_address'] = Mac::normalize($fields['mac_address']);
         }

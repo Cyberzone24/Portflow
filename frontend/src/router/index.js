@@ -18,6 +18,7 @@ const routes = [
   { path: '/customers/:id/exchange', name: 'customer-exchange', component: () => import('../views/ExchangeView.vue'), props: true },
   { path: '/customers/:id/record', name: 'customer-record', component: () => import('../views/RecordLinkView.vue'), props: true },
   { path: '/devices/:id', name: 'device', component: () => import('../views/DeviceView.vue'), props: true },
+  { path: '/locations/:id/3d', name: 'location-3d', component: () => import('../views/Scene3DView.vue'), props: true },
   { path: '/search', name: 'search', component: () => import('../views/SearchView.vue') },
   { path: '/settings/tokens', name: 'tokens', component: () => import('../views/TokensView.vue') },
   { path: '/settings/account', name: 'account', component: () => import('../views/AccountView.vue') },
