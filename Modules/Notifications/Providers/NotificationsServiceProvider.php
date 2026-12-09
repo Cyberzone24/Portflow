@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Support\ModuleServiceProvider;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Modules\Customers\Models\Customer;
@@ -51,10 +50,6 @@ class NotificationsServiceProvider extends ModuleServiceProvider
             if ($at = config('notifications.daily_at')) {
                 $schedule->call(fn () => Artisan::call('notifications:daily'))->dailyAt($at)->name('notifications-daily')->withoutOverlapping(60);
             }
-            $schedule->call(function () {
-                DatabaseNotification::query()->whereNotNull('read_at')
-                    ->where('created_at', '<', now()->subDays((int) config('notifications.retention_days', 90)))->delete();
-            })->daily()->name('notifications-cleanup');
         });
     }
 }

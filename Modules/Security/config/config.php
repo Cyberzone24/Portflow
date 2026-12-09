@@ -47,6 +47,4 @@ return [
         ],
     ],
 
-    // Prüfläufe aufbewahren (Tage)
-    'run_retention_days' => 180,
 ];

@@ -30,6 +30,4 @@ return [
         'running_timeout_minutes' => 480,
     ],
 
-    // Discovery-Ergebnisse aufbewahren (Tage ohne Sichtung)
-    'host_retention_days' => 180,
 ];

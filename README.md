@@ -95,6 +95,22 @@ docker compose exec web php artisan portflow:create-admin notfall-admin
   - Arbeitszweige und Pull Requests veröffentlichen nichts.
   - In der `.env` der Instanz wählt `PORTFLOW_TAG` die Version.
 
+### Aufbewahrung und Aufräumen
+
+`portflow:cleanup` läuft täglich um 03:50 (Scheduler-Container) und löscht Verlauf und Protokolle nach Ablauf der Frist. Die Dokumentation selbst (Geräte, Ports, Verbindungen, Befunde, Anhänge) wird nie gelöscht. Vorschau: `php artisan portflow:cleanup --dry-run`.
+
+| Bereich | Variable | Standard |
+|---|---|---|
+| Änderungsjournal | `RETENTION_JOURNAL_DAYS` | 730 |
+| Aktivitätsprotokoll (Benutzer, Rollen, Anmeldungen) | `RETENTION_ACTIVITY_DAYS` | 365 |
+| Gelesene Benachrichtigungen | `RETENTION_NOTIFICATIONS_DAYS` | 90 |
+| Abgeschlossene Sensor-Jobs mit Ergebnis | `RETENTION_SENSOR_JOBS_DAYS` | 90 |
+| Abgeschlossene Automation-Änderungen | `RETENTION_AUTOMATION_DAYS` | 365 |
+| Läufe der Konfigurationsprüfung | `RETENTION_CHECK_RUNS_DAYS` | 180 |
+| Nicht mehr gesehene Scan-Hosts und Schwachstellen | `RETENTION_SCAN_RESULTS_DAYS` | 180 |
+
+`0` heißt: nie löschen. Clients an Ports (UniFi/SNMP) fallen beim Abgleich nach 90 Tagen ohne Sichtung heraus, verwaiste Anhangsdateien nachts.
+
 ## FreeIPA
 
 ```dotenv

@@ -11,7 +11,6 @@ use Modules\Customers\Models\Customer;
 use Modules\Network\Events\NetworkObserved;
 use Modules\Security\Console\SecurityCheckCommand;
 use Modules\Security\Jobs\RunSecurityChecks;
-use Modules\Security\Models\CheckRun;
 use Modules\Security\Services\RuleRegistry;
 use Modules\UserManagement\Support\Permissions;
 
@@ -46,7 +45,6 @@ class SecurityServiceProvider extends ModuleServiceProvider
             if ($at = config('security.nightly_at')) {
                 $schedule->call(function () {
                     Customer::query()->whereNull('archived_at')->each(fn (Customer $c) => RunSecurityChecks::dispatch($c, 'schedule'));
-                    CheckRun::query()->where('started_at', '<', now()->subDays((int) config('security.run_retention_days', 180)))->delete();
                 })->dailyAt($at)->name('security-check')->withoutOverlapping(60);
             }
         });

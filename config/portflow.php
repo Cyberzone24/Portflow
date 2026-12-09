@@ -22,6 +22,20 @@ return [
     // Mindestlänge für Passwörter lokaler Konten
     'password_min' => 12,
 
+    /*
+     * Aufbewahrung in Tagen (#24), 0 = nie löschen. portflow:cleanup läuft täglich, Vorschau mit --dry-run.
+     * Dokumentation (Geräte, Ports, Verbindungen, Befunde) wird nie gelöscht, nur Verlauf und Protokolle.
+     */
+    'retention' => [
+        'journal' => (int) env('RETENTION_JOURNAL_DAYS', 730),              // Änderungsjournal je Kunde
+        'activity' => (int) env('RETENTION_ACTIVITY_DAYS', 365),            // Benutzer-, Rollen- und Anmeldeprotokoll
+        'notifications' => (int) env('RETENTION_NOTIFICATIONS_DAYS', env('NOTIFICATIONS_RETENTION_DAYS', 90)), // nur gelesene
+        'sensor_jobs' => (int) env('RETENTION_SENSOR_JOBS_DAYS', 90),       // abgeschlossene Sensor-Jobs inkl. Ergebnis
+        'automation' => (int) env('RETENTION_AUTOMATION_DAYS', 365),        // abgeschlossene Automation-Änderungen
+        'check_runs' => (int) env('RETENTION_CHECK_RUNS_DAYS', 180),        // Läufe der Konfigurationsprüfung
+        'scan_results' => (int) env('RETENTION_SCAN_RESULTS_DAYS', 180),    // nicht mehr gesehene Hosts und Schwachstellen
+    ],
+
     // Fähigkeiten (Abilities), die ein persönlicher API-Token haben kann (z. B. für das CLI)
     'token_abilities' => [
         'read' => 'Lesen',

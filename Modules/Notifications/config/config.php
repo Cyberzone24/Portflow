@@ -19,6 +19,4 @@ return [
     'daily_at' => env('NOTIFICATIONS_DAILY_AT', '07:30'),
     'daily_skip_empty' => (bool) env('NOTIFICATIONS_DAILY_SKIP_EMPTY', true),
 
-    // In der Oberfläche gelesene Benachrichtigungen nach X Tagen löschen
-    'retention_days' => (int) env('NOTIFICATIONS_RETENTION_DAYS', 90),
 ];
