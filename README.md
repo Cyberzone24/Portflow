@@ -25,8 +25,9 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Berichte | Ungenutzte Ports, Clients je Port, LLDP-Topologie gegen die Kabeldoku, unbekannte Interfaces, Lauf-Historie aller Sensor-Jobs |
 | Datenübernahme | `portflow:import-legacy` übernimmt Bestandsdaten aus der alten Portflow-Datenbank (DEV/main) |
 | Automation | Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil (Huawei mit/ohne Commit, Cisco IOS), Vorschau, Warteschlange, Fehlerstrategien mit Rückbau, Host-Key-Prüfung |
+| Benachrichtigungen | Mail, Telegram und Eingang in der Oberfläche; Stufe und Kundenauswahl je Benutzer; Befunde, Abweichungen, verwaiste Ports, Abgleich- und Sensorfehler, Fehlversuche am eigenen Konto, Tageszusammenfassung |
 
-Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Benachrichtigungen, Import/Export, Ansichten).
+Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Benutzerverwaltung in der Oberfläche, Import/Export, Ansichten).
 
 ## Module
 
@@ -41,6 +42,7 @@ Modules/
   Sensors          Sensoren, Enrollment, Jobs, Scan-Richtlinien, Discovery-Ergebnisse
   Snmp             SNMP-Zugänge, Abfrage über den Sensor, Abgleich in Ist-Daten
   Automation       SSH-Zugänge, Vorlagen, Änderungswarteschlange, Ausführung über den Sensor
+  Notifications    Benachrichtigungen (Mail, Telegram, Oberfläche), Überwachung, Tageszusammenfassung
 sensor/            Python-Sensor (Docker-Abbild mit nmap)
 cli/               LLDP-Erfassung vor Ort (pfcli)
 ```
@@ -225,6 +227,24 @@ Konfigurationsänderungen auf Switches (DEV `automation.php`). Wie Scans und SNM
 - **Profile und Vorlagen** stehen in `Modules/Automation/config/config.php` (Familie `huawei` bzw. `cisco`, Prompts, Rückfragen, Fehlermuster). Die Huawei-Profile entsprechen DEV; *mit Commit* verwirft nicht übernommene Änderungen über `return` mit Antwort N. Vor dem ersten produktiven Einsatz je Gerätefamilie an einem Testgerät prüfen.
 - **UniFi**: Schreibende Änderungen über den UniFi-Controller sind noch nicht umgesetzt (UniFi-Switches haben keine CLI-Konfiguration).
 - API: `GET|PUT|DELETE /api/v1/devices/{id}/automation`, `POST …/automation/preview`, `POST …/automation/changes` (`execute: true` = sofort), `POST …/automation/execute`, `DELETE /api/v1/automation-changes/{id}`, `GET /api/v1/customers/{id}/automation/changes?status=open`.
+
+## Benachrichtigungen
+
+Jeder Benutzer stellt unter *Konto* ein, was er bekommt (DEV: Stufen in den Benutzereinstellungen). In der Oberfläche (*Benachrichtigungen*, Zähler in der Navigation) erscheint jede Benachrichtigung seiner Stufe; Mail und Telegram kommen nach Wahl dazu.
+
+| Stufe | Ereignisse |
+|---|---|
+| Minimal | Abgleich fehlgeschlagen (UniFi, SNMP, Cybertools), Sensor offline, Scan oder Änderung fehlgeschlagen, neue Befunde ab Schweregrad hoch (`NOTIFICATIONS_FINDING_SEVERITY`), fehlgeschlagene Anmeldung am eigenen Konto |
+| Fortschritt | zusätzlich neue Abweichungen Soll/Ist und verwaiste Ports (nach jedem Abgleich), Tageszusammenfassung |
+| Alles | zusätzlich abgeschlossene Scans und Änderungen, Entwarnungen (Abgleich wieder ok, Sensor wieder online) |
+
+- **Empfänger**: aktive Benutzer mit Zugriff auf den Kunden; optional auf ausgewählte Kunden eingeschränkt. Kundenübergreifende Ereignisse (Cybertools, lokaler Sensor) gehen an Benutzer mit `integrations.manage`. Fehlversuche bei der Anmeldung nur an den Kontoinhaber.
+- **Überwachung**: `notifications:watch` alle 5 Minuten (Befunde, Sensor-Aufträge, Statuswechsel), Abweichungen nach jedem Abgleich. Gemeldet werden Wechsel, nicht Zustände: ein dauerhaft fehlschlagender Abgleich meldet sich einmal, die Entwarnung ebenfalls einmal. Gleiche Ereignisse werden `NOTIFICATIONS_DEBOUNCE_MINUTES` (60) entprellt. Der erste Lauf merkt sich nur den Stand, eine neue Installation meldet keine Altlasten (bestehende Fehler schon).
+- **Tageszusammenfassung** um `NOTIFICATIONS_DAILY_AT` (07:30, leer = aus) je Benutzer über seine Kunden: offene kritische/hohe Befunde, neue Befunde, Abweichungen, verwaiste Ports, fehlgeschlagene Aufträge und Änderungen, vorgemerkte Änderungen, Fehlversuche am eigenen Konto. Ohne Auffälligkeiten wird nichts versendet. Von Hand: `php artisan notifications:daily --user=<name>`.
+- **Mail** über die Laravel-Mail-Konfiguration (`MAIL_*`), an die Adresse des Kontos (FreeIPA).
+- **Telegram**: Bot bei @BotFather anlegen, Token als `TELEGRAM_BOT_TOKEN`. Jeder Benutzer schreibt dem Bot einmal und trägt seine Chat-ID ein (z. B. über @userinfobot), *Test* prüft den Versand.
+- Versand über die Queue (Container `queue`), drei Versuche. Gelesene Einträge in der Oberfläche werden nach 90 Tagen gelöscht.
+- API: `GET|PUT /api/v1/me/notification-settings`, `POST …/test`, `GET /api/v1/me/notifications`, `POST /api/v1/me/notifications/read`, `POST /api/v1/me/notifications/{id}/read`.
 
 ## Berichte
 

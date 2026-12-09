@@ -1,0 +1,11 @@
+{
+    "name": "Notifications",
+    "alias": "notifications",
+    "description": "Benachrichtigungen per Mail, Telegram und in der Oberfläche: Befunde, Abweichungen, Abgleiche, Sensoren, Tageszusammenfassung",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Notifications\\Providers\\NotificationsServiceProvider"
+    ],
+    "files": []
+}

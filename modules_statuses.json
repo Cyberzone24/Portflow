@@ -7,5 +7,6 @@
     "Security": true,
     "Sensors": true,
     "Snmp": true,
-    "Automation": true
+    "Automation": true,
+    "Notifications": true
 }

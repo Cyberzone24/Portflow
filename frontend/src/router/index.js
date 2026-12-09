@@ -19,6 +19,8 @@ const routes = [
   { path: '/devices/:id', name: 'device', component: () => import('../views/DeviceView.vue'), props: true },
   { path: '/search', name: 'search', component: () => import('../views/SearchView.vue') },
   { path: '/settings/tokens', name: 'tokens', component: () => import('../views/TokensView.vue') },
+  { path: '/settings/account', name: 'account', component: () => import('../views/AccountView.vue') },
+  { path: '/notifications', name: 'notifications', component: () => import('../views/NotificationsView.vue') },
   {
     path: '/settings/integrations',
     name: 'integrations',

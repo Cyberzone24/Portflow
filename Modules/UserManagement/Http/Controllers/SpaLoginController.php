@@ -4,6 +4,7 @@ namespace Modules\UserManagement\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -45,6 +46,8 @@ class SpaLoginController extends Controller
         if (! $user) {
             RateLimiter::hit($throttleKey, (int) config('usermanagement.login.decay_seconds', 60));
             activity('auth')->event('login_failed')->withProperties(['login' => $login, 'ip' => $request->ip()])->log('Fehlgeschlagene Anmeldung');
+            // Ereignis für Benachrichtigungen an den Kontoinhaber (falls das Konto existiert)
+            event(new Failed('web', User::query()->where('username', $login)->orWhere('email', $login)->first(), ['login' => $login, 'ip' => $request->ip()]));
             // eine Zeile je Fehlversuch mit IP (für fail2ban)
             Log::warning('Portflow login failed for '.preg_replace('/[^\w@.\-]/', '_', mb_substr($login, 0, 60)).' from '.$request->ip());
 
