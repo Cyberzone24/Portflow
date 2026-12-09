@@ -23,12 +23,13 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Sensoren und Scans | Sensor beim Kunden oder lokal (nur ausgehendes HTTPS, Enrollment-Token, sperrbar), Job-Warteschlange mit Long-Polling, Discovery-Scan (nmap) mit Vertragsmerkmal `network_scan`, Schwachstellen-Scan (Versionen → CVEs aus der NVD, Nuclei auf Web-Diensten) mit `vulnerability_scan`, Scan-Richtlinie je Standort (Ausschlüsse, Zeitfenster, Rate) |
 | SNMP | Switches ohne UniFi (z. B. Huawei) per SNMP v2c/v3 über den Sensor: Interfaces, VLANs, MAC-/ARP-Tabellen, LLDP, PoE, Modell/Seriennummer, Stacks |
 | Berichte | Ungenutzte Ports, Clients je Port, LLDP-Topologie gegen die Kabeldoku, unbekannte Interfaces, Lauf-Historie aller Sensor-Jobs |
+| Gerätevorlagen | Vorlagen für alle Kunden (aus einem Gerät oder neu), Standardports je Gerätetyp (z. B. Dose 2× RJ45, PDU mit C20-Eingang und C13-Abgängen), Verbindungsvorschläge mit freien Ports in Rack/Raum/Etage |
 | Import/Export | Orte, VLANs, IP-Bereiche, WLANs, Geräte, Ports und Verbindungen je Kunde als CSV (je Bereich) oder JSON (gesamt); Import mit Vorschau, Fehlern je Zeile und alles-oder-nichts |
 | Datenübernahme | `portflow:import-legacy` übernimmt Bestandsdaten aus der alten Portflow-Datenbank (DEV/main) |
 | Automation | Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil (Huawei mit/ohne Commit, Cisco IOS), Vorschau, Warteschlange, Fehlerstrategien mit Rückbau, Host-Key-Prüfung |
 | Benachrichtigungen | Mail, Telegram und Eingang in der Oberfläche; Stufe und Kundenauswahl je Benutzer; Befunde, Abweichungen, verwaiste Ports, Abgleich- und Sensorfehler, Fehlversuche am eigenen Konto, Tageszusammenfassung |
 
-Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Gerätevorlagen, Anhänge, Ansichten).
+Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Anhänge, Ansichten).
 
 ## Module
 

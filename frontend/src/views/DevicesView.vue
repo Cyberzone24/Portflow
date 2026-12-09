@@ -62,16 +62,21 @@ let timer
 watch(() => [filter.type, filter.location_id, filter.unplaced], () => { filter.page = 1; load() })
 watch(() => filter.search, () => { clearTimeout(timer); timer = setTimeout(() => { filter.page = 1; load() }, 250) })
 
+const templates = ref([])
 function create() {
-  form.value = { name: '', type: 'switch', location_id: filter.location_id || null, rack_position: null, rack_units: 1, model: '', mac_address: '', groups: [{ count: 24, prefix: 'Port ', start: 1, pad: 0, type: 'rj45' }] }
+  form.value = { name: '', type: 'switch', template_id: '', location_id: filter.location_id || null, rack_position: null, rack_units: 1, model: '', mac_address: '', groups: presetFor('switch') }
+  api.get('/api/v1/device-templates').then(({ data }) => (templates.value = data.data)).catch(() => {})
 }
+// Standardports je Typ kommen vom Server (network.default_ports)
 function presetFor(type) {
-  if (type === 'patchpanel') return [{ count: 24, prefix: '', start: 1, pad: 2, type: 'rj45' }]
-  if (type === 'net_outlet') return [{ count: 2, prefix: '', start: 1, pad: 0, type: 'rj45' }]
-  if (['switch', 'router', 'firewall', 'gateway'].includes(type)) return [{ count: 24, prefix: 'Port ', start: 1, pad: 0, type: 'rj45' }]
-  return [{ count: 1, prefix: 'eth', start: 0, pad: 0, type: 'rj45' }]
+  return (meta.value?.default_ports?.[type] || []).map((g) => ({ count: g.count, prefix: g.prefix ?? '', start: g.start ?? 1, pad: g.pad ?? 0, type: g.type || 'rj45' }))
 }
-watch(() => form.value?.type, (t, old) => { if (form.value && old && t !== old) form.value.groups = presetFor(t) })
+const template = computed(() => templates.value.find((t) => t.id === form.value?.template_id))
+watch(() => form.value?.type, (t, old) => { if (form.value && old && t !== old && !template.value) form.value.groups = presetFor(t) })
+watch(template, (t) => {
+  if (!t || !form.value) return
+  Object.assign(form.value, { type: t.type, model: t.model || '', rack_units: t.rack_units || form.value.rack_units })
+})
 
 async function save() {
   const f = form.value
@@ -79,7 +84,9 @@ async function save() {
     const { data } = await api.post(`/api/v1/customers/${props.id}/devices`, {
       name: f.name, type: f.type, location_id: f.location_id || null, model: f.model || null, mac_address: f.mac_address || null,
       rack_position: f.rack_position || null, rack_units: f.rack_position ? f.rack_units || 1 : null,
-      port_groups: f.groups.filter((g) => g.count > 0),
+      template_id: f.template_id || null,
+      // Mit Vorlage kommen die Ports aus der Vorlage
+      port_groups: f.template_id ? undefined : f.groups.filter((g) => g.count > 0),
     })
     form.value = null
     router.push({ name: 'device', params: { id: data.data.id } })
@@ -124,6 +131,13 @@ onMounted(async () => {
       </div>
 
       <form v-if="form" class="card space-y-3" @submit.prevent="save">
+        <div v-if="templates.length" class="md:w-1/2">
+          <label class="label">Vorlage</label>
+          <select v-model="form.template_id" class="input">
+            <option value="">– ohne Vorlage –</option>
+            <option v-for="t in templates" :key="t.id" :value="t.id">{{ t.name }} ({{ meta?.device_types?.[t.type] || t.type }}, {{ t.ports_count }} Ports)</option>
+          </select>
+        </div>
         <div class="grid gap-3 md:grid-cols-4">
           <div><label class="label">Name</label><input v-model="form.name" class="input" required placeholder="z. B. SW-EG-01" /></div>
           <div>
@@ -142,7 +156,8 @@ onMounted(async () => {
           <div><label class="label">Rack: unterste HE</label><input v-model.number="form.rack_position" type="number" min="1" max="60" class="input" /></div>
           <div><label class="label">Höhe (HE)</label><input v-model.number="form.rack_units" type="number" min="1" max="60" class="input" /></div>
         </div>
-        <div>
+        <p v-if="template" class="text-sm text-gray-400">Ports aus der Vorlage: {{ template.ports.map((p) => p.name).slice(0, 6).join(', ') }}{{ template.ports_count > 6 ? ` … (${template.ports_count})` : '' }}</p>
+        <div v-else>
           <label class="label">Ports</label>
           <div v-for="(g, i) in form.groups" :key="i" class="mb-2 flex flex-wrap items-center gap-2 text-sm">
             <input v-model.number="g.count" type="number" min="0" max="512" class="input w-20" title="Anzahl" />

@@ -145,6 +145,7 @@ class WorkflowController extends Controller
             'infrastructure_types' => config('network.infrastructure_types'),
             'drift_classes' => DriftDetector::CLASSES,
             'default_cable_type' => config('network.default_cable_type'),
+            'default_ports' => config('network.default_ports'),
             'wlan_security' => Wlan::SECURITY,
             'wlan_protocols' => Wlan::PROTOCOLS,
         ]]);

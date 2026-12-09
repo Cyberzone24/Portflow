@@ -15,6 +15,7 @@ use Modules\Network\Http\Resources\DevicePortResource;
 use Modules\Network\Http\Resources\DeviceResource;
 use Modules\Network\Models\Connection;
 use Modules\Network\Models\Device;
+use Modules\Network\Models\DeviceTemplate;
 use Modules\Network\Models\Location;
 use Modules\Network\Services\NetworkGraph;
 use Modules\Network\Support\PortNames;
@@ -111,6 +112,8 @@ class DeviceController extends Controller
         $this->authorize('editNetwork', $customer);
         $data = $this->validated($request, $customer);
         $request->validate([
+            'template_id' => ['nullable', 'uuid', Rule::exists('device_templates', 'id')],
+            'default_ports' => ['sometimes', 'boolean'],
             'ports' => ['nullable', 'array', 'max:1024'],
             'ports.*' => ['string', 'max:100'],
             'port_groups' => ['nullable', 'array', 'max:20'],
@@ -121,16 +124,29 @@ class DeviceController extends Controller
             'port_groups.*.pad' => ['nullable', 'integer', 'min:0', 'max:4'],
             'port_groups.*.type' => ['nullable', Rule::in(array_keys(config('network.port_types')))],
         ]);
-        $ports = $request->filled('port_groups')
-            ? PortNames::generate($request->input('port_groups'))
-            : array_map(fn ($name) => ['name' => $name, 'type' => 'rj45'], $request->input('ports', []));
+        // Ports: ausdrücklich angegeben, sonst aus der Vorlage, sonst (auf Wunsch) Standard des Typs
+        $template = $request->filled('template_id') ? DeviceTemplate::find($request->input('template_id')) : null;
+        $ports = match (true) {
+            $request->filled('port_groups') => PortNames::generate($request->input('port_groups')),
+            $request->filled('ports') => array_map(fn ($name) => ['name' => $name, 'type' => 'rj45'], $request->input('ports')),
+            $template !== null => $template->portRows(),
+            $request->boolean('default_ports') => PortNames::generate(config("network.default_ports.{$data['type']}", [])),
+            default => [],
+        };
+        if ($template?->rack_units && empty($data['rack_units'])) {
+            // HE-Belegung mit der Höhe aus der Vorlage prüfen
+            $data['rack_units'] = $template->rack_units;
+            $this->checkRackPlacement($data, null);
+        }
         $names = array_map(fn ($p) => PortNames::matchKey($p['name']), $ports);
         if (count($names) !== count(array_unique($names))) {
             throw ValidationException::withMessages(['ports' => 'Portnamen sind nicht eindeutig.']);
         }
 
-        $device = DB::transaction(function () use ($customer, $data, $ports) {
-            $device = Device::create($data + ['customer_id' => $customer->id, 'source' => 'manual']);
+        $device = DB::transaction(function () use ($customer, $data, $ports, $template) {
+            // Stammdaten aus der Vorlage, soweit nicht angegeben
+            $defaults = $template ? array_filter($template->only(['manufacturer', 'model', 'rack_units', 'weight_kg']), fn ($v) => $v !== null) : [];
+            $device = Device::create(array_merge($defaults, array_filter($data, fn ($v) => $v !== null)) + ['customer_id' => $customer->id, 'source' => 'manual']);
             foreach ($ports as $i => $port) {
                 $device->ports()->create($port + ['sort' => $i + 1]);
             }

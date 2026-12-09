@@ -13,6 +13,7 @@ use Modules\Network\Http\Resources\DevicePortResource;
 use Modules\Network\Models\Device;
 use Modules\Network\Models\DevicePort;
 use Modules\Network\Services\CableTrace;
+use Modules\Network\Services\ConnectionSuggestions;
 use Modules\Network\Services\NetworkGraph;
 use Modules\Network\Support\PortNames;
 
@@ -121,5 +122,13 @@ class PortController extends Controller
         $trace = new CableTrace($graph, $data['prefer_expected'] ?? true, $data['max_hops'] ?? null);
 
         return response()->json(['data' => $trace->fromPort($port->id, $data['direction'] ?? 'both')]);
+    }
+
+    /** Vorschläge für das andere Ende einer neuen Verbindung */
+    public function suggestions(DevicePort $port, ConnectionSuggestions $suggestions): JsonResponse
+    {
+        $this->authorize('view', $port);
+
+        return response()->json(['data' => $suggestions->for($port->load('device'))]);
     }
 }

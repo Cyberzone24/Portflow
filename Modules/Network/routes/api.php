@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Network\Http\Controllers\AddressingController;
 use Modules\Network\Http\Controllers\ConnectionController;
 use Modules\Network\Http\Controllers\DeviceController;
+use Modules\Network\Http\Controllers\DeviceTemplateController;
 use Modules\Network\Http\Controllers\ExchangeController;
 use Modules\Network\Http\Controllers\LifecycleController;
 use Modules\Network\Http\Controllers\LocationController;
@@ -15,6 +16,13 @@ use Modules\Network\Http\Controllers\WorkflowController;
 Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->group(function () {
     Route::get('network/meta', [WorkflowController::class, 'meta']);
     Route::get('search', SearchController::class);
+
+    // Gerätevorlagen (für alle Kunden)
+    Route::get('device-templates', [DeviceTemplateController::class, 'index']);
+    Route::post('device-templates', [DeviceTemplateController::class, 'store']);
+    Route::patch('device-templates/{template}', [DeviceTemplateController::class, 'update']);
+    Route::delete('device-templates/{template}', [DeviceTemplateController::class, 'destroy']);
+    Route::post('devices/{device}/template', [DeviceTemplateController::class, 'fromDevice']);
 
     // Import und Export
     Route::get('network/exchange-schema', [ExchangeController::class, 'schema']);
@@ -41,6 +49,7 @@ Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->gr
     Route::patch('ports/{port}', [PortController::class, 'update']);
     Route::delete('ports/{port}', [PortController::class, 'destroy']);
     Route::get('ports/{port}/trace', [PortController::class, 'trace']);
+    Route::get('ports/{port}/suggestions', [PortController::class, 'suggestions']);
     Route::post('ports/{port}/drift/accept', [WorkflowController::class, 'acceptDrift']);
 
     // Verbindungen

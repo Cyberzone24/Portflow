@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
             'token.ability' => EnsureTokenAbility::class,
         ]);
+        // Präfix und Suffix von Portgruppen enthalten bewusst Leerzeichen („Port “ → „Port 1“)
+        $middleware->trimStrings(except: ['port_groups.*.prefix', 'port_groups.*.suffix']);
         // Hinter Reverse-Proxy (Caddy/Traefik) die echte Client-IP verwenden
         $middleware->trustProxies(at: env('TRUSTED_PROXIES', '*') === '*' ? '*' : explode(',', (string) env('TRUSTED_PROXIES')));
     })

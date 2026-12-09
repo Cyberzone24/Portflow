@@ -47,6 +47,39 @@ return [
         'other' => 'Sonstiges',
     ],
 
+    /*
+     * Standardports je Gerätetyp beim Anlegen (Gruppen wie in PortNames::generate). Die Oberfläche schlägt sie
+     * vor; per API gelten sie mit „default_ports: true“, falls weder Ports noch Vorlage angegeben sind.
+     */
+    'default_ports' => [
+        'switch' => [['count' => 24, 'prefix' => 'Port ', 'start' => 1], ['count' => 4, 'prefix' => 'SFP ', 'start' => 1, 'type' => 'sfp']],
+        'router' => [['count' => 8, 'prefix' => 'Port ', 'start' => 1]],
+        'firewall' => [['count' => 8, 'prefix' => 'Port ', 'start' => 1]],
+        'gateway' => [['count' => 8, 'prefix' => 'Port ', 'start' => 1]],
+        'access_point' => [['count' => 1, 'prefix' => 'eth', 'start' => 0]],
+        'patchpanel' => [['count' => 24, 'prefix' => '', 'start' => 1, 'pad' => 2]],
+        'net_outlet' => [['count' => 2, 'prefix' => '', 'start' => 1]],
+        'coupler' => [['count' => 2, 'prefix' => '', 'start' => 1]],
+        'server' => [['count' => 2, 'prefix' => 'eth', 'start' => 0], ['count' => 1, 'prefix' => 'mgmt', 'start' => 0, 'type' => 'mgmt'], ['count' => 2, 'prefix' => 'PSU ', 'start' => 1, 'type' => 'c14']],
+        'storage' => [['count' => 2, 'prefix' => 'eth', 'start' => 0], ['count' => 2, 'prefix' => 'PSU ', 'start' => 1, 'type' => 'c14']],
+        'desktop' => [['count' => 1, 'prefix' => 'eth', 'start' => 0]],
+        'notebook' => [['count' => 1, 'prefix' => 'eth', 'start' => 0]],
+        'thinclient' => [['count' => 1, 'prefix' => 'eth', 'start' => 0]],
+        'phone' => [['count' => 1, 'prefix' => 'LAN', 'start' => 1], ['count' => 1, 'prefix' => 'PC', 'start' => 1]],
+        'printer' => [['count' => 1, 'prefix' => 'eth', 'start' => 0]],
+        'camera' => [['count' => 1, 'prefix' => 'eth', 'start' => 0]],
+        'iot' => [['count' => 1, 'prefix' => 'eth', 'start' => 0]],
+        'pdu' => [['count' => 1, 'prefix' => 'IN ', 'start' => 1, 'type' => 'c20'], ['count' => 8, 'prefix' => 'OUT ', 'start' => 1, 'type' => 'c13']],
+        'ups' => [['count' => 1, 'prefix' => 'IN ', 'start' => 1, 'type' => 'c20'], ['count' => 6, 'prefix' => 'OUT ', 'start' => 1, 'type' => 'c13'], ['count' => 1, 'prefix' => 'mgmt', 'start' => 0, 'type' => 'mgmt']],
+    ],
+
+    // Medien, die sich verbinden lassen (Verbindungsvorschläge)
+    'port_media' => [
+        'copper' => ['rj45', 'mgmt'],
+        'fiber' => ['sfp', 'qsfp', 'mpo', 'lc', 'sc'],
+        'power' => ['c13', 'c14', 'c19', 'c20', 'schuko', 'cee'],
+    ],
+
     'statuses' => ['active' => 'Aktiv', 'deactivated' => 'Deaktiviert', 'offline' => 'Offline', 'unused' => 'Ungenutzt'],
 
     // Kabeltyp für neu erfasste Verbindungen, falls der Standort keinen eigenen hat (DEV: fest „Cat 6a“, B-19)

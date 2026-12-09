@@ -1,12 +1,14 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ChevronDown, ChevronRight, Pencil, Plus, Terminal, Trash2, TriangleAlert } from '@lucide/vue'
+import { ArrowLeft, Cable, ChevronDown, ChevronRight, Copy, Pencil, Plus, Terminal, Trash2, TriangleAlert, Unplug } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import { SOURCE_LABELS, formatDate, formatSpeed, formatVlans, label, useNetworkMeta } from '../utils/network'
 import ErrorBox from '../components/ErrorBox.vue'
 import TracePanel from '../components/TracePanel.vue'
 import DeviceAutomation from '../components/DeviceAutomation.vue'
+import ConnectPanel from '../components/ConnectPanel.vue'
+import { useAuthStore } from '../stores/auth'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
@@ -22,6 +24,10 @@ const open = ref(route.query.port || null)
 const portForm = ref(null)
 const newPort = ref(null)
 const automation = ref(null)
+const connecting = ref(null)
+const reloads = ref(0)
+const notice = ref('')
+const auth = useAuthStore()
 
 const canEdit = computed(() => device.value?.can?.update)
 const isPassthrough = computed(() => meta.value?.passthrough_types?.includes(device.value?.type))
@@ -136,6 +142,36 @@ async function addPort() {
   }
 }
 
+// --- Kabel
+async function removeLink(link) {
+  if (!confirm(`Verbindung zu ${link.peer ? `${link.peer.device_name} · ${link.peer.port_name}` : 'offenem Kabelende'} entfernen?`)) return
+  try {
+    await api.delete(`/api/v1/connections/${link.connection_id}`)
+    reloads.value++
+    load()
+  } catch (e) {
+    error.value = errorMessage(e)
+  }
+}
+function connected() {
+  connecting.value = null
+  reloads.value++
+  load()
+}
+
+// --- Vorlage
+async function saveAsTemplate() {
+  const d = device.value
+  const name = prompt('Name der Vorlage', [d.manufacturer, d.model].filter(Boolean).join(' ') || d.name)
+  if (!name) return
+  try {
+    await api.post(`/api/v1/devices/${props.id}/template`, { name })
+    notice.value = `Vorlage „${name}“ gespeichert (${d.ports.length} Ports).`
+  } catch (e) {
+    error.value = errorMessage(e)
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -145,6 +181,7 @@ onMounted(load)
       <ArrowLeft class="h-4 w-4" /> Geräte
     </RouterLink>
     <ErrorBox :message="error" />
+    <p v-if="notice" class="mb-3 text-sm text-green-400">{{ notice }}</p>
     <p v-for="w in warnings" :key="w" class="flex items-center gap-2 text-sm text-amber-400"><TriangleAlert class="h-4 w-4" /> {{ w }}</p>
 
     <template v-if="device">
@@ -164,6 +201,7 @@ onMounted(load)
         </div>
         <div class="flex gap-2">
           <RouterLink :to="{ name: 'customer-drift', params: { id: device.customer_id }, query: { device_id: device.id } }" class="btn-secondary">Abweichungen</RouterLink>
+          <button v-if="auth.can('network.write')" class="btn-secondary" title="Typ, Modell und Ports als Vorlage für neue Geräte speichern" @click="saveAsTemplate"><Copy class="h-4 w-4" /> Als Vorlage</button>
           <button v-if="canEdit" class="btn-secondary" @click="edit"><Pencil class="h-4 w-4" /> Bearbeiten</button>
           <button v-if="canEdit" class="btn-danger" @click="removeDevice"><Trash2 class="h-4 w-4" /></button>
         </div>
@@ -253,7 +291,7 @@ onMounted(load)
                   <td colspan="6" class="space-y-4 px-3 pb-4 pt-1">
                     <div>
                       <div class="label">Kabelweg</div>
-                      <TracePanel :port-id="port.id" />
+                      <TracePanel :key="`${port.id}-${reloads}`" :port-id="port.id" />
                     </div>
                     <div v-if="port.neighbors.length">
                       <div class="label">LLDP-Nachbarn</div>
@@ -268,7 +306,16 @@ onMounted(load)
                         <span class="text-gray-500">({{ formatDate(n.last_seen_at) }})</span>
                       </div>
                     </div>
-                    <div v-if="(canEdit || automation?.available) && !portForm" class="flex flex-wrap gap-2">
+                    <div v-if="canEdit && port.links.length">
+                      <div class="label">Kabel</div>
+                      <div v-for="l in port.links" :key="'rm' + l.connection_id" class="flex items-center gap-2 text-sm text-gray-300">
+                        {{ l.peer ? `${l.peer.device_name} · ${l.peer.port_name}` : 'offenes Kabelende' }}
+                        <button class="text-gray-500 hover:text-red-400" title="Verbindung entfernen" @click="removeLink(l)"><Unplug class="h-4 w-4" /></button>
+                      </div>
+                    </div>
+                    <ConnectPanel v-if="connecting === port.id" :port="port" :customer-id="device.customer_id" @done="connected" @cancel="connecting = null" />
+                    <div v-if="(canEdit || automation?.available) && !portForm && connecting !== port.id" class="flex flex-wrap gap-2">
+                      <button v-if="canEdit" class="btn-secondary" @click="connecting = port.id"><Cable class="h-4 w-4" /> Verbinden</button>
                       <button v-if="canEdit" class="btn-secondary" @click="editPort(port)"><Pencil class="h-4 w-4" /> Port / Soll bearbeiten</button>
                       <button v-if="automation?.available" class="btn-secondary" @click="automation.planFor(port)"><Terminal class="h-4 w-4" /> Auf dem Gerät ändern</button>
                       <button v-if="canEdit" class="btn-secondary" @click="removePort(port)"><Trash2 class="h-4 w-4" /></button>
