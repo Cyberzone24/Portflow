@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Geplante Aufgaben (z. B. Tageszusammenfassung um 07:30) laufen in der Ortszeit
+    'schedule_timezone' => env('PORTFLOW_TIMEZONE', 'Europe/Berlin'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

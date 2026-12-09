@@ -1,4 +1,5 @@
 <script setup>
+import { formatDate } from '../utils/network'
 import { onMounted, ref } from 'vue'
 import { Copy, KeyRound, Plus, Trash2 } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
@@ -29,7 +30,7 @@ async function revoke(t) {
   load()
 }
 const copy = () => navigator.clipboard?.writeText(created.value)
-const fmt = (v) => (v ? new Date(v).toLocaleString('de-DE') : '–')
+const fmt = (v) => formatDate(v)
 
 onMounted(load)
 </script>

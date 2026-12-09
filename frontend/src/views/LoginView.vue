@@ -42,6 +42,7 @@ async function submit() {
       <div>
         <label class="label" for="password">Passwort</label>
         <input id="password" v-model="password" type="password" class="input" autocomplete="current-password" required />
+        <p class="mt-1 text-xs text-gray-500">Mit Einmalcode (OTP): Passwort und Code direkt hintereinander.</p>
       </div>
       <label class="flex items-center gap-2 text-sm text-gray-400">
         <input v-model="remember" type="checkbox" class="rounded border-gray-700 bg-gray-900" /> Angemeldet bleiben

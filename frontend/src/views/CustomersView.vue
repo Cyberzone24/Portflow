@@ -4,8 +4,19 @@ import { Building2, Plus, Search } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import FeatureBadges from '../components/FeatureBadges.vue'
 import { useAuthStore } from '../stores/auth'
+import ColumnPicker from '../components/ColumnPicker.vue'
+import { useColumns } from '../utils/columns'
 
 const auth = useAuthStore()
+const columns = useColumns('customers', [
+  { key: 'number', label: 'Nr.' },
+  { key: 'name', label: 'Name', fixed: true },
+  { key: 'city', label: 'Ort' },
+  { key: 'street', label: 'Straße', default: false },
+  { key: 'sites', label: 'Standorte' },
+  { key: 'features', label: 'Leistungen' },
+  { key: 'source', label: 'Quelle' },
+])
 
 const customers = ref([])
 const meta = ref(null)
@@ -76,6 +87,7 @@ onMounted(load)
         <input v-model="search" class="input pl-9" placeholder="Name, Kundennummer oder Ort" />
       </div>
       <label class="flex items-center gap-2 text-sm text-gray-400"><input v-model="includeArchived" type="checkbox" /> Archivierte</label>
+      <ColumnPicker :columns="columns" />
     </div>
 
     <p v-if="error" class="text-sm text-red-400">{{ error }}</p>
@@ -83,22 +95,23 @@ onMounted(load)
     <div class="card overflow-x-auto p-0">
       <table class="w-full text-sm">
         <thead class="table-head">
-          <tr><th class="px-4 py-3">Nr.</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Ort</th><th class="px-4 py-3">Standorte</th><th class="px-4 py-3">Leistungen</th><th class="px-4 py-3">Quelle</th></tr>
+          <tr><th v-for="c in columns.defs.filter((c) => columns.show(c.key))" :key="c.key" class="px-4 py-3">{{ c.label }}</th></tr>
         </thead>
         <tbody>
           <tr v-for="c in customers" :key="c.id" class="border-b border-gray-900 hover:bg-gray-900/60">
-            <td class="px-4 py-3 text-gray-400">{{ c.customer_number || '–' }}</td>
+            <td v-if="columns.show('number')" class="px-4 py-3 text-gray-400">{{ c.customer_number || '–' }}</td>
             <td class="px-4 py-3">
               <RouterLink :to="`/customers/${c.id}`" class="font-medium text-white hover:text-blue-400">{{ c.name }}</RouterLink>
               <span v-if="c.archived_at" class="ml-2 rounded bg-gray-800 px-1.5 py-0.5 text-xs text-gray-400">archiviert</span>
               <span v-else-if="!c.is_active" class="ml-2 rounded bg-amber-900/40 px-1.5 py-0.5 text-xs text-amber-400">inaktiv</span>
             </td>
-            <td class="px-4 py-3 text-gray-400">{{ c.address.city || '–' }}</td>
-            <td class="px-4 py-3 text-gray-400">{{ c.sites_count }}</td>
-            <td class="px-4 py-3"><FeatureBadges :features="c.features" /></td>
-            <td class="px-4 py-3 text-gray-500">{{ c.source === 'cybertools' ? 'Cybertools' : 'lokal' }}</td>
+            <td v-if="columns.show('city')" class="px-4 py-3 text-gray-400">{{ c.address.city || '–' }}</td>
+            <td v-if="columns.show('street')" class="px-4 py-3 text-gray-400">{{ c.address.street || '–' }}</td>
+            <td v-if="columns.show('sites')" class="px-4 py-3 text-gray-400">{{ c.sites_count }}</td>
+            <td v-if="columns.show('features')" class="px-4 py-3"><FeatureBadges :features="c.features" /></td>
+            <td v-if="columns.show('source')" class="px-4 py-3 text-gray-500">{{ c.source === 'cybertools' ? 'Cybertools' : 'lokal' }}</td>
           </tr>
-          <tr v-if="!loading && customers.length === 0"><td colspan="6" class="px-4 py-8 text-center text-gray-500">Keine Kunden gefunden.</td></tr>
+          <tr v-if="!loading && customers.length === 0"><td :colspan="columns.count.value" class="px-4 py-8 text-center text-gray-500">Keine Kunden gefunden.</td></tr>
         </tbody>
       </table>
     </div>

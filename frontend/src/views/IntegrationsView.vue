@@ -1,4 +1,5 @@
 <script setup>
+import { formatDate } from '../utils/network'
 import { onMounted, ref } from 'vue'
 import { PlugZap, RefreshCw } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
@@ -8,7 +9,7 @@ const message = ref('')
 const error = ref('')
 
 const labels = { customers: 'Kunden', contracts: 'Verträge', devices: 'Inventar' }
-const fmt = (v) => (v ? new Date(v).toLocaleString('de-DE') : '–')
+const fmt = (v) => formatDate(v)
 
 async function load() {
   try {

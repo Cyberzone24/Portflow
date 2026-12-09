@@ -111,7 +111,7 @@ class Watcher
         foreach (Sensor::query()->whereNull('revoked_at')->whereNotNull('enrolled_at')->with('customer:id,name')->get() as $s) {
             $state = $s->state();
             $sent += $this->transition("sensor:{$s->id}", $state === 'offline', "Sensor „{$s->name}“", $state === 'offline'
-                ? 'Zuletzt gesehen '.($s->last_seen_at?->timezone(config('app.timezone'))->format('d.m.Y H:i') ?? 'nie') : null,
+                ? 'Zuletzt gesehen '.($s->last_seen_at?->timezone(config('portflow.timezone'))->format('d.m.Y H:i') ?? 'nie') : null,
                 $s->customer, $s->customer_id ? "/customers/{$s->customer_id}/scans" : '/customers', $s->customer_id ? null : Permissions::INTEGRATIONS_MANAGE,
                 failedWord: 'offline', okWord: 'wieder online');
         }

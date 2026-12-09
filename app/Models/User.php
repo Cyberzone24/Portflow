@@ -45,6 +45,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'is_local_login_allowed' => 'boolean',
+            'preferences' => 'array',
         ];
     }
 
@@ -71,6 +72,12 @@ class User extends Authenticatable
     public function seesAllCustomers(): bool
     {
         return $this->can('customers.view-all');
+    }
+
+    /** Einstellungen der Oberfläche mit Standardwerten */
+    public function preferences(): array
+    {
+        return array_replace(['theme' => 'dark', 'timezone' => null, 'columns' => []], $this->preferences ?? []);
     }
 
     public function scopeActive(Builder $query): Builder

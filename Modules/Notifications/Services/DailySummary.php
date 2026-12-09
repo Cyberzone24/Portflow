@@ -45,7 +45,7 @@ class DailySummary
             if (! $lines && config('notifications.daily_skip_empty') && ! $only) {
                 continue;
             }
-            $alert = new Alert('daily_summary', 'progress', 'Tageszusammenfassung '.now()->timezone(config('app.timezone'))->format('d.m.Y'),
+            $alert = new Alert('daily_summary', 'progress', 'Tageszusammenfassung '.now()->timezone(config('portflow.timezone'))->format('d.m.Y'),
                 $lines ?: ['Keine Auffälligkeiten.'], url: '/customers');
             Notification::send($user, PortflowAlert::from($alert));
             $sent++;

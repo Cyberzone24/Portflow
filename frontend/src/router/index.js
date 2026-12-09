@@ -21,6 +21,7 @@ const routes = [
   { path: '/settings/tokens', name: 'tokens', component: () => import('../views/TokensView.vue') },
   { path: '/settings/account', name: 'account', component: () => import('../views/AccountView.vue') },
   { path: '/notifications', name: 'notifications', component: () => import('../views/NotificationsView.vue') },
+  { path: '/settings/users', name: 'users', component: () => import('../views/UsersView.vue'), meta: { permission: 'users.manage' } },
   {
     path: '/settings/integrations',
     name: 'integrations',

@@ -40,10 +40,19 @@ export function label(dict, key) {
   return (dict && dict[key]) || key || '–'
 }
 
+// Zeitzone aus dem Konto; null = Browser
+let displayTimeZone
+export function setDisplayTimeZone(tz) {
+  displayTimeZone = tz || undefined
+}
+
 export function formatDate(value, withTime = true) {
   if (!value) return '–'
   const d = new Date(value)
-  return withTime ? d.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : d.toLocaleDateString('de-DE')
+  if (Number.isNaN(d.getTime())) return String(value)
+  return withTime
+    ? d.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short', timeZone: displayTimeZone })
+    : d.toLocaleDateString('de-DE', { timeZone: displayTimeZone })
 }
 
 export function formatSpeed(mbit) {

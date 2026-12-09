@@ -12,7 +12,8 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 |---|---|
 | Grundgerüst | Laravel 12, PHP 8.4, nwidart-Module, PostgreSQL, Vue 3 + Vite + Tailwind 4 + Pinia, Docker (FrankenPHP: web, queue, scheduler, db), CI |
 | Anmeldung | FreeIPA per LdapRecord (gleiche Konten wie Cybertools), FreeIPA-Gruppen → Rollen, lokales Notfall-Admin-Konto, API-Tokens (`read`/`write`) |
-| Rechte | Rollen Administrator, Techniker, Leser. Kundenzugriff je Benutzer einschränkbar. Alle Änderungen landen im Aktivitätsprotokoll. |
+| Rechte | Rollen Administrator, Techniker, Leser sowie eigene Rollen. Kundenzugriff je Benutzer einschränkbar. Verwaltung in der Oberfläche. Alle Änderungen landen im Aktivitätsprotokoll. |
+| Konto | Design hell/dunkel/System, Zeitzone, Spaltenauswahl je Tabelle, Passwort lokaler Konten, Benachrichtigungen |
 | Kunden und Standorte | Kunden kommen aus Cybertools, sonst lokal. Mehrere Standorte je Kunde, der Hauptstandort wird aus der Kundenanschrift angelegt. |
 | Cybertools | Abgleich alle 15 min: Kunden, Verträge (→ Leistungsmerkmale), Inventar mit MACs. Doku-Link je Kunde wird in Cybertools gesetzt. |
 | Netzwerk | Gebäude/Etagen/Räume/Racks, Geräte mit Ports (Patchpanel/Switch in einem Schritt), Verbindungen, Dose erfassen (`record_link`), Kabelverfolgung, Portview, Soll/Ist-Abweichungen (Drift), Journal, Suche (auch Client-MAC) |
@@ -20,14 +21,13 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Netze | VLANs, IP-Bereiche und WLANs (SSID, Absicherung, Gast/Isolation) je Kunde, aus UniFi oder von Hand |
 | Sicherheit | Konfigurationsprüfung: versioniertes Regelwerk über die Doku und Scan-Ergebnisse, Befunde mit Schweregrad, Akzeptieren mit Begründung und Ablaufdatum, Regeln je Kunde abschaltbar |
 | Sensoren und Scans | Sensor beim Kunden oder lokal (nur ausgehendes HTTPS, Enrollment-Token, sperrbar), Job-Warteschlange mit Long-Polling, Discovery-Scan (nmap) mit Vertragsmerkmal `network_scan`, Schwachstellen-Scan (Versionen → CVEs aus der NVD, Nuclei auf Web-Diensten) mit `vulnerability_scan`, Scan-Richtlinie je Standort (Ausschlüsse, Zeitfenster, Rate) |
-
 | SNMP | Switches ohne UniFi (z. B. Huawei) per SNMP v2c/v3 über den Sensor: Interfaces, VLANs, MAC-/ARP-Tabellen, LLDP, PoE, Modell/Seriennummer, Stacks |
 | Berichte | Ungenutzte Ports, Clients je Port, LLDP-Topologie gegen die Kabeldoku, unbekannte Interfaces, Lauf-Historie aller Sensor-Jobs |
 | Datenübernahme | `portflow:import-legacy` übernimmt Bestandsdaten aus der alten Portflow-Datenbank (DEV/main) |
 | Automation | Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil (Huawei mit/ohne Commit, Cisco IOS), Vorschau, Warteschlange, Fehlerstrategien mit Rückbau, Host-Key-Prüfung |
 | Benachrichtigungen | Mail, Telegram und Eingang in der Oberfläche; Stufe und Kundenauswahl je Benutzer; Befunde, Abweichungen, verwaiste Ports, Abgleich- und Sensorfehler, Fehlversuche am eigenen Konto, Tageszusammenfassung |
 
-Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Benutzerverwaltung in der Oberfläche, Import/Export, Ansichten).
+Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Import/Export, Gerätevorlagen, Anhänge, Ansichten).
 
 ## Module
 
@@ -104,6 +104,19 @@ PORTFLOW_LDAP_DEFAULT_ROLES=Leser
 - Rollen aus zugeordneten Gruppen werden bei jedem Login neu gesetzt. Rollen, die keiner Gruppe zugeordnet sind, pflegt man in Portflow.
 - Gesperrte FreeIPA-Konten (`nsaccountlock`) und Konten aus `LDAP_EXCLUDE_USERS` werden deaktiviert.
 - `php artisan portflow:ldap-sync` gleicht alle Konten ab.
+
+## Benutzer, Rollen und Zwei-Faktor
+
+Verwaltung unter *Benutzer* (Recht `users.manage`):
+
+- Rollen zuordnen, Konten sperren (API-Tokens werden dabei widerrufen), Kunden zuordnen. Kunden zuordnen ist nur für Rollen ohne `customers.view-all` nötig.
+- Die Standardrollen Administrator, Techniker und Leser sind fest; jede Migration setzt ihre Rechte neu. Eigene Rollen stellt man aus den Rechten frei zusammen.
+- Name, Mail und Passwort von FreeIPA-Konten pflegt FreeIPA. Für einen FreeIPA-Benutzer lässt sich ein Notfall-Login mit lokalem Passwort freischalten, falls FreeIPA ausfällt.
+- Lokale Konten (ohne FreeIPA) legt man in der Oberfläche oder mit `portflow:create-admin` an.
+
+**Zwei-Faktor (#6)**: Portflow hat keinen eigenen zweiten Faktor. OTP richtet man in FreeIPA ein (`ipa user-mod <uid> --user-auth-type=otp`); bei der Anmeldung werden Passwort und Einmalcode direkt hintereinander eingegeben, FreeIPA prüft beides beim LDAP-Bind. Lokale Konten haben keinen zweiten Faktor und sind deshalb nur für den Notfall gedacht: wenige Konten, lange Passwörter (mindestens 12 Zeichen), Fehlversuche werden gedrosselt, protokolliert (fail2ban-taugliche Logzeile) und dem Kontoinhaber gemeldet.
+
+**Zeitzone (#4)**: Die Datenbank speichert in UTC. `PORTFLOW_TIMEZONE` (Standard `Europe/Berlin`) gilt für Mails, Telegram und geplante Aufgaben, z. B. die Tageszusammenfassung. Die Oberfläche zeigt Zeiten in der Zeitzone des Browsers oder der im Konto gewählten.
 
 ## Cybertools
 

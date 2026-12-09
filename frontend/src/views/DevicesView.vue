@@ -8,6 +8,8 @@ import { SOURCE_LABELS, formatDate, label, pageInfo, useNetworkMeta } from '../u
 import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
 import Pager from '../components/Pager.vue'
+import ColumnPicker from '../components/ColumnPicker.vue'
+import { useColumns } from '../utils/columns'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
@@ -21,6 +23,19 @@ const info = ref(null)
 const error = ref('')
 const form = ref(null)
 const canEdit = computed(() => auth.can('network.write'))
+const columns = useColumns('devices', [
+  { key: 'name', label: 'Name', fixed: true },
+  { key: 'type', label: 'Typ' },
+  { key: 'location', label: 'Ort' },
+  { key: 'manufacturer', label: 'Hersteller', default: false },
+  { key: 'serial', label: 'Seriennummer', default: false },
+  { key: 'mgmt_ip', label: 'Management-IP', default: false },
+  { key: 'mac', label: 'MAC', default: false },
+  { key: 'firmware', label: 'Firmware', default: false },
+  { key: 'ports', label: 'Ports' },
+  { key: 'source', label: 'Quelle' },
+  { key: 'last_observed', label: 'Zuletzt gesehen' },
+])
 
 const filter = reactive({
   search: route.query.search || '',
@@ -104,6 +119,7 @@ onMounted(async () => {
         <button class="btn-secondary" :class="filter.unplaced && 'border-blue-500 text-white'" title="Geräte ohne Ort, z. B. neu aus UniFi" @click="filter.unplaced = !filter.unplaced">
           <Inbox class="h-4 w-4" /> Eingangskorb
         </button>
+        <ColumnPicker :columns="columns" />
         <button v-if="canEdit" class="btn-primary" @click="create"><Plus class="h-4 w-4" /> Gerät</button>
       </div>
 
@@ -148,18 +164,23 @@ onMounted(async () => {
       <div class="card overflow-x-auto p-0">
         <table class="w-full text-sm">
           <thead class="table-head">
-            <tr><th class="px-4 py-2">Name</th><th class="px-4 py-2">Typ</th><th class="px-4 py-2">Ort</th><th class="px-4 py-2">Ports</th><th class="px-4 py-2">Quelle</th><th class="px-4 py-2">Zuletzt gesehen</th></tr>
+            <tr><th v-for="c in columns.defs.filter((c) => columns.show(c.key))" :key="c.key" class="px-4 py-2">{{ c.label }}</th></tr>
           </thead>
           <tbody class="divide-y divide-gray-800">
             <tr v-for="d in devices" :key="d.id" class="cursor-pointer hover:bg-gray-900/50" @click="router.push({ name: 'device', params: { id: d.id } })">
               <td class="px-4 py-2 font-medium">{{ d.name }}<div v-if="d.model" class="text-xs font-normal text-gray-500">{{ d.model }}</div></td>
-              <td class="px-4 py-2 text-gray-400">{{ label(meta?.device_types, d.type) }}</td>
-              <td class="px-4 py-2 text-gray-400">{{ d.location?.path || '– ohne Ort –' }}<span v-if="d.rack_position" class="text-xs"> · HE {{ d.rack_position }}</span></td>
-              <td class="px-4 py-2 text-gray-400">{{ d.ports_count }}</td>
-              <td class="px-4 py-2 text-gray-400">{{ label(SOURCE_LABELS, d.source) }}</td>
-              <td class="px-4 py-2 text-gray-400">{{ formatDate(d.last_observed_at) }}</td>
+              <td v-if="columns.show('type')" class="px-4 py-2 text-gray-400">{{ label(meta?.device_types, d.type) }}</td>
+              <td v-if="columns.show('location')" class="px-4 py-2 text-gray-400">{{ d.location?.path || '– ohne Ort –' }}<span v-if="d.rack_position" class="text-xs"> · HE {{ d.rack_position }}</span></td>
+              <td v-if="columns.show('manufacturer')" class="px-4 py-2 text-gray-400">{{ d.manufacturer || '–' }}</td>
+              <td v-if="columns.show('serial')" class="px-4 py-2 font-mono text-xs text-gray-400">{{ d.serial || '–' }}</td>
+              <td v-if="columns.show('mgmt_ip')" class="px-4 py-2 font-mono text-xs text-gray-400">{{ d.mgmt_ip || '–' }}</td>
+              <td v-if="columns.show('mac')" class="px-4 py-2 font-mono text-xs text-gray-400">{{ d.mac_address || '–' }}</td>
+              <td v-if="columns.show('firmware')" class="px-4 py-2 text-gray-400">{{ d.firmware || '–' }}</td>
+              <td v-if="columns.show('ports')" class="px-4 py-2 text-gray-400">{{ d.ports_count }}</td>
+              <td v-if="columns.show('source')" class="px-4 py-2 text-gray-400">{{ label(SOURCE_LABELS, d.source) }}</td>
+              <td v-if="columns.show('last_observed')" class="px-4 py-2 text-gray-400">{{ formatDate(d.last_observed_at) }}</td>
             </tr>
-            <tr v-if="!devices.length"><td colspan="6" class="px-4 py-3 text-gray-500">Keine Geräte.</td></tr>
+            <tr v-if="!devices.length"><td :colspan="columns.count.value" class="px-4 py-3 text-gray-500">Keine Geräte.</td></tr>
           </tbody>
         </table>
       </div>

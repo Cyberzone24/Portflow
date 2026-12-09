@@ -17,6 +17,7 @@ class CurrentUserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'is_ldap' => $this->isLdapUser(),
+            'preferences' => $this->resource->preferences(),
             'roles' => $this->getRoleNames()->values(),
             'permissions' => $this->getAllPermissions()->pluck('name')->sort()->values(),
             // Für die Oberfläche: darf lokale Kunden anlegen (nur ohne Cybertools-Anbindung)

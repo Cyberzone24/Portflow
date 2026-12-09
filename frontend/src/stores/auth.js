@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import api from '../utils/api'
+import { applyPreferences } from '../utils/preferences'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({ user: null, checked: false }),
@@ -12,6 +13,7 @@ export const useAuthStore = defineStore('auth', {
       try {
         const { data } = await api.get('/api/user')
         this.user = data.data
+        applyPreferences(this.user?.preferences)
       } catch {
         this.user = null
       } finally {
@@ -23,6 +25,26 @@ export const useAuthStore = defineStore('auth', {
       await api.get('/sanctum/csrf-cookie')
       await api.post('/login-spa', { login, password, remember })
       return this.fetchUser()
+    },
+    /** Einstellungen sofort anwenden, dann speichern (Spaltenauswahl, Design, Zeitzone) */
+    async savePreferences(patch) {
+      if (!this.user) return
+      const prev = this.user.preferences
+      const next = { ...prev, ...patch, columns: { ...(prev?.columns || {}) } }
+      for (const [table, cols] of Object.entries(patch.columns || {})) {
+        if (cols === null) delete next.columns[table]
+        else next.columns[table] = cols
+      }
+      this.user.preferences = next
+      applyPreferences(next)
+      try {
+        const { data } = await api.patch('/api/v1/me/preferences', patch)
+        this.user.preferences = data.data
+      } catch (e) {
+        this.user.preferences = prev
+        applyPreferences(prev)
+        throw e
+      }
     },
     async logout() {
       try {
