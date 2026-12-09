@@ -32,7 +32,9 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Automation | Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil (Huawei mit/ohne Commit, Cisco IOS), Vorschau, Warteschlange, Fehlerstrategien mit Rückbau, Host-Key-Prüfung |
 | Benachrichtigungen | Mail, Telegram und Eingang in der Oberfläche; Stufe und Kundenauswahl je Benutzer; Befunde, Abweichungen, verwaiste Ports, Abgleich- und Sensorfehler, Fehlversuche am eigenen Konto, Tageszusammenfassung |
 
-Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. OpenAPI-Beschreibung).
+| API | REST unter `/api/v1` (Sitzung oder Token), Sensor-API unter `/api/sensor/v1`, OpenAPI-3.1-Beschreibung aus dem Code (Scramble) mit Referenz in der Oberfläche |
+
+Noch offen: siehe Issues mit dem Label `rewrite`.
 
 ## Module
 
@@ -342,6 +344,18 @@ php artisan portflow:import-legacy --map="Kunde Muster GmbH=10042" --commit  # �
 - **Kunden**: Jede Region der alten Datenbank wird einem Kunden zugeordnet: `--map="Regionsname=Kundennummer"` (mehrfach möglich), sonst über Kundennummer oder Namen, sonst `--customer=Kundennummer` für alle übrigen. Regionen ohne Zuordnung werden mit Warnung übersprungen.
 - **Struktur**: Gebäudekomplex → Standort (sonst der Hauptstandort des Kunden), Gebäude/Raum/Rack → Location. Status, Beschreibung und Typen werden übersetzt; unbekannte Gerätetypen werden zu „Sonstiges“ (Warnung).
 - **Wiederholbar**: Die Zuordnung alt → neu liegt in `legacy_import_map`. Ein zweiter Lauf aktualisiert statt doppelt anzulegen. Gerätevorlagen werden nur mit `--include-templates` übernommen. Positionen aus der alten 3D-Ansicht bleiben in der Zuordnungstabelle erhalten.
+
+## API und OpenAPI
+
+Die Beschreibung entsteht aus Routen, Validierungsregeln und Resources ([Scramble](https://scramble.dedoc.co)) und ist damit immer auf dem Stand des Codes.
+
+- **Oberfläche**: *API-Doku* in der Navigation: Endpunkte nach Bereich, filterbar, mit Parametern, Body-Feldern (Pflichtfelder mit `*`) und Antwortcodes; Download als `openapi.json`.
+- **Datei**: `GET /api/openapi.json` mit Anmeldung (Sitzung oder Token), z. B. für Postman, Bruno, Swagger Editor oder Client-Generatoren:
+  ```bash
+  curl -H "Authorization: Bearer $TOKEN" https://portflow.example.de/api/openapi.json -o portflow-openapi.json
+  ```
+- **Offline**: `php artisan scramble:export --path=portflow-openapi.json`; Prüfung auf Lücken mit `php artisan scramble:analyze`.
+- Der Web-Container erzeugt die Beschreibung beim Start einmal (`scramble:cache`), danach wird sie aus dem Cache ausgeliefert.
 
 ## CLI
 

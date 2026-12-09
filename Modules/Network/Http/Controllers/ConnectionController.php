@@ -52,7 +52,7 @@ class ConnectionController extends Controller
     public function store(Request $request, Customer $customer): JsonResponse
     {
         $this->authorize('editNetwork', $customer);
-        $data = $this->validated($request, $customer);
+        $data = $this->checked($request->validate($this->rules($customer)));
         $replace = $request->boolean('replace');
 
         $connection = DB::transaction(function () use ($customer, $data, $replace) {
@@ -71,7 +71,7 @@ class ConnectionController extends Controller
     public function update(Request $request, Connection $connection): ConnectionResource
     {
         $this->authorize('update', $connection);
-        $data = $this->validated($request, $connection->customer, $connection);
+        $data = $this->checked($request->validate($this->rules($connection->customer)), $connection);
         DB::transaction(function () use ($connection, $data, $request) {
             $this->makeRoom($data + $connection->only(['port_a_id', 'port_b_id']), $request->boolean('replace'), $connection);
             $connection->update($data);
@@ -88,14 +88,15 @@ class ConnectionController extends Controller
         return response()->json(null, 204);
     }
 
-    private function validated(Request $request, Customer $customer, ?Connection $current = null): array
+    private function rules(Customer $customer): array
     {
         $port = ['nullable', 'uuid', function ($attr, $value, $fail) use ($customer) {
             if ($value && ! DevicePort::query()->whereKey($value)->whereHas('device', fn ($q) => $q->where('customer_id', $customer->id))->exists()) {
                 $fail('Port gehört nicht zu diesem Kunden.');
             }
         }];
-        $data = $request->validate([
+
+        return [
             'port_a_id' => $port, 'port_b_id' => $port, 'expected_port_a_id' => $port, 'expected_port_b_id' => $port,
             'cable_name' => ['nullable', 'string', 'max:255'],
             'cable_type' => ['nullable', 'string', 'max:50'],
@@ -106,7 +107,12 @@ class ConnectionController extends Controller
             'status' => ['sometimes', Rule::in(array_keys(config('network.statuses')))],
             'description' => ['nullable', 'string', 'max:5000'],
             'replace' => ['sometimes', 'boolean'],
-        ]);
+        ];
+    }
+
+    /** Zwei Enden je Seite, kein Port mit sich selbst */
+    private function checked(array $data, ?Connection $current = null): array
+    {
         unset($data['replace']);
 
         $merged = $data + ($current?->only(['port_a_id', 'port_b_id', 'expected_port_a_id', 'expected_port_b_id']) ?? []);

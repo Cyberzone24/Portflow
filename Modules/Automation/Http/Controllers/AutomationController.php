@@ -117,7 +117,7 @@ class AutomationController extends Controller
     {
         $this->authorize('view', $device->customer);
         $this->authorize(Permissions::AUTOMATION_EXECUTE);
-        [$target, $template, $variables, $port] = $this->input($request, $device, true);
+        [$target, $template, $variables, $port] = $this->input($request, $device, $request->validate($this->inputRules($request, true)));
         $profile = $target?->profile ?? $request->input('profile');
         if (! $profile) {
             return response()->json(['message' => 'Kein SSH-Zugang und kein Profil angegeben.'], 422);
@@ -136,7 +136,7 @@ class AutomationController extends Controller
     {
         $this->authorize('view', $device->customer);
         $this->authorize(Permissions::AUTOMATION_EXECUTE);
-        [$target, $template, $variables, $port] = $this->input($request, $device);
+        [$target, $template, $variables, $port] = $this->input($request, $device, $request->validate($this->inputRules($request)));
         if (! $target) {
             return response()->json(['message' => 'Für dieses Gerät ist kein SSH-Zugang hinterlegt.'], 422);
         }
@@ -216,16 +216,20 @@ class AutomationController extends Controller
     }
 
     /** @return array{0: ?AutomationTarget, 1: string, 2: array, 3: ?DevicePort} */
-    private function input(Request $request, Device $device, bool $preview = false): array
+    private function inputRules(Request $request, bool $preview = false): array
     {
-        $data = $request->validate([
+        return [
             'template' => ['required_without:from_expected', 'nullable', 'string', 'max:50'],
             'from_expected' => ['sometimes', 'boolean'],
             'variables' => ['sometimes', 'array'],
             'variables.*' => ['nullable', fn ($attribute, $value, $fail) => is_scalar($value) && mb_strlen((string) $value) <= 500 ? null : $fail('Ungültiger Wert.')],
             'port_id' => [Rule::requiredIf($request->boolean('from_expected')), 'nullable', 'uuid'],
             'profile' => [$preview ? 'nullable' : 'prohibited', Rule::in(array_keys($this->templates->profiles()))],
-        ]);
+        ];
+    }
+
+    private function input(Request $request, Device $device, array $data): array
+    {
         $target = AutomationJobs::targetFor($device);
         $port = null;
         if (! empty($data['port_id'])) {

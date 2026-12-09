@@ -86,7 +86,7 @@ class LocationController extends Controller
     public function store(Request $request, Customer $customer): JsonResponse
     {
         $this->authorize('editNetwork', $customer);
-        $data = $this->validated($request, $customer);
+        $data = $this->checked($request->validate($this->rules($customer)), $customer);
         $location = Location::create($data + ['customer_id' => $customer->id]);
         $location->path_label = $location->path();
 
@@ -96,7 +96,7 @@ class LocationController extends Controller
     public function update(Request $request, Location $location): LocationResource
     {
         $this->authorize('update', $location);
-        $data = $this->validated($request, $location->customer, $location);
+        $data = $this->checked($request->validate($this->rules($location->customer, $location)), $location->customer, $location);
         $location->update($data);
         $location->path_label = $location->path();
 
@@ -114,10 +114,11 @@ class LocationController extends Controller
         return response()->json(null, 204);
     }
 
-    private function validated(Request $request, Customer $customer, ?Location $current = null): array
+    private function rules(Customer $customer, ?Location $current = null): array
     {
         $partial = $current !== null;
-        $data = $request->validate([
+
+        return [
             'site_id' => [$partial ? 'sometimes' : 'required', 'uuid', Rule::exists('sites', 'id')->where('customer_id', $customer->id)],
             'parent_id' => ['nullable', 'uuid', Rule::exists('locations', 'id')->where('customer_id', $customer->id)],
             'type' => [$partial ? 'sometimes' : 'required', Rule::in(array_keys(Location::TYPES))],
@@ -132,8 +133,13 @@ class LocationController extends Controller
             'pos_x_cm' => ['nullable', 'integer', 'min:-100000', 'max:100000'],
             'pos_y_cm' => ['nullable', 'integer', 'min:-100000', 'max:100000'],
             'rotation' => ['nullable', 'integer', 'min:0', 'max:359'],
-        ]);
+        ];
+    }
 
+    /** Fachliche Prüfungen nach der Feldvalidierung (Hierarchie, Duplikate) */
+    private function checked(array $data, Customer $customer, ?Location $current = null): array
+    {
+        $partial = $current !== null;
         $type = $data['type'] ?? $current?->type;
         $siteId = $data['site_id'] ?? $current?->site_id;
         $parentId = array_key_exists('parent_id', $data) ? $data['parent_id'] : $current?->parent_id;

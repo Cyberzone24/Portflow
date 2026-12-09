@@ -37,7 +37,7 @@ class SnmpTargetController extends Controller
     {
         $this->authorize('view', $customer);
         $this->authorize(Permissions::INTEGRATIONS_MANAGE);
-        $target = SnmpTarget::create($this->validated($request, $customer) + ['customer_id' => $customer->id]);
+        $target = SnmpTarget::create($this->checked($request, $request->validate($this->rules($request, $customer))) + ['customer_id' => $customer->id]);
 
         return response()->json(['data' => $this->json($target->load('device', 'sensor'))], 201);
     }
@@ -47,7 +47,7 @@ class SnmpTargetController extends Controller
     {
         $this->authorize('view', $target->customer);
         $this->authorize(Permissions::INTEGRATIONS_MANAGE);
-        $data = $this->validated($request, $target->customer, $target);
+        $data = $this->checked($request, $request->validate($this->rules($request, $target->customer, $target)), $target);
         foreach (SnmpTarget::SECRETS as $secret) {
             if (array_key_exists($secret, $data) && ($data[$secret] === null || $data[$secret] === '')) {
                 unset($data[$secret]);
@@ -100,12 +100,12 @@ class SnmpTargetController extends Controller
         return response()->json(['data' => $rows, 'counts' => collect($rows)->countBy('class')]);
     }
 
-    private function validated(Request $request, Customer $customer, ?SnmpTarget $current = null): array
+    private function rules(Request $request, Customer $customer, ?SnmpTarget $current = null): array
     {
         $req = $current ? 'sometimes' : 'required';
         $version = $request->input('version', $current?->version ?? '2c');
 
-        $data = $request->validate([
+        return [
             'device_id' => [$req, 'uuid', Rule::exists('devices', 'id')->where('customer_id', $customer->id),
                 Rule::unique('snmp_targets', 'device_id')->ignore($current?->id)],
             'sensor_id' => ['nullable', 'uuid', Rule::exists('sensors', 'id')->where(fn ($q) => $q->where('customer_id', $customer->id)->orWhereNull('customer_id'))],
@@ -122,7 +122,13 @@ class SnmpTargetController extends Controller
             'modules.*' => [Rule::in(array_keys(SnmpOids::MODULES))],
             'interval_minutes' => ['nullable', 'integer', 'between:5,10080'],
             'enabled' => ['sometimes', 'boolean'],
-        ]);
+        ];
+    }
+
+    /** Querprüfungen: authPriv braucht Auth, ohne Host braucht das Gerät eine Management-IP */
+    private function checked(Request $request, array $data, ?SnmpTarget $current = null): array
+    {
+        $version = $request->input('version', $current?->version ?? '2c');
         if ($version === '3' && ! empty($data['priv_password']) && empty($data['auth_password']) && ! $current?->auth_password) {
             abort(response()->json(['message' => 'Verschlüsselung (Priv) setzt Authentifizierung voraus.', 'errors' => ['auth_password' => ['Für authPriv ist ein Auth-Passwort nötig.']]], 422));
         }

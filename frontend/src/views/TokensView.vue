@@ -38,7 +38,7 @@ onMounted(load)
 <template>
   <div class="space-y-6">
     <h1 class="flex items-center gap-2 text-2xl font-semibold"><KeyRound class="h-6 w-6 text-blue-500" /> API-Tokens</h1>
-    <p class="text-sm text-gray-400">Für das Portflow-CLI und andere Programme. Ein Token hat höchstens die Rechte deines Kontos.</p>
+    <p class="text-sm text-gray-400">Für das Portflow-CLI und andere Programme. Ein Token hat höchstens die Rechte deines Kontos. Alle Endpunkte stehen in der <RouterLink to="/settings/api" class="text-blue-400 hover:underline">API-Dokumentation</RouterLink>.</p>
 
     <form class="card grid gap-3 md:grid-cols-4" @submit.prevent="create">
       <input v-model="form.name" class="input md:col-span-2" placeholder="Name, z. B. CLI Laptop" required />

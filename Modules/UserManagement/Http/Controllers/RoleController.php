@@ -30,7 +30,7 @@ class RoleController extends Controller
     public function store(Request $request): JsonResponse
     {
         $this->authorize(Permissions::USERS_MANAGE);
-        $data = $this->validated($request);
+        $data = $request->validate($this->rules());
 
         $role = Role::create(['name' => $data['name'], 'guard_name' => 'web']);
         $role->syncPermissions($data['permissions'] ?? []);
@@ -43,7 +43,7 @@ class RoleController extends Controller
     {
         $this->authorize(Permissions::USERS_MANAGE);
         $role = $this->custom($name);
-        $data = $this->validated($request, $role);
+        $data = $request->validate($this->rules($role));
 
         $role->fill(['name' => $data['name']])->save();
         $role->syncPermissions($data['permissions'] ?? []);
@@ -66,14 +66,14 @@ class RoleController extends Controller
         return response()->json(null, 204);
     }
 
-    protected function validated(Request $request, ?Role $role = null): array
+    protected function rules(?Role $role = null): array
     {
-        return $request->validate([
+        return [
             'name' => ['required', 'string', 'min:2', 'max:40', 'regex:/^[\pL\pN ._-]+$/u',
                 Rule::unique('roles', 'name')->where('guard_name', 'web')->ignore($role?->id)],
             'permissions' => ['sometimes', 'array'],
             'permissions.*' => ['string', Rule::in(array_keys(Permissions::ALL))],
-        ]);
+        ];
     }
 
     protected function custom(string $name): Role

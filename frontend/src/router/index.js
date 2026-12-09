@@ -21,6 +21,7 @@ const routes = [
   { path: '/locations/:id/3d', name: 'location-3d', component: () => import('../views/Scene3DView.vue'), props: true },
   { path: '/search', name: 'search', component: () => import('../views/SearchView.vue') },
   { path: '/settings/tokens', name: 'tokens', component: () => import('../views/TokensView.vue') },
+  { path: '/settings/api', name: 'api-docs', component: () => import('../views/ApiDocsView.vue') },
   { path: '/settings/account', name: 'account', component: () => import('../views/AccountView.vue') },
   { path: '/notifications', name: 'notifications', component: () => import('../views/NotificationsView.vue') },
   { path: '/settings/templates', name: 'templates', component: () => import('../views/TemplatesView.vue') },

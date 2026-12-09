@@ -52,7 +52,7 @@ class SiteController extends Controller
     public function update(Request $request, Site $site): SiteResource
     {
         $this->authorize('update', $site);
-        $data = $request->validate(array_map(fn ($r) => array_merge(['sometimes'], $r), $this->rules($site->customer, $site)));
+        $data = $request->validate($this->rules($site->customer, $site));
 
         DB::transaction(function () use ($site, $data) {
             $site->fill(collect($data)->except('is_primary')->all());
@@ -85,10 +85,13 @@ class SiteController extends Controller
         return response()->json(null, 204);
     }
 
+    /** Beim Ändern (mit $site) sind alle Felder optional */
     private function rules(Customer $customer, ?Site $site = null): array
     {
+        $req = $site ? 'sometimes' : 'required';
+
         return [
-            'name' => ['required', 'string', 'max:255', Rule::unique('sites', 'name')->where('customer_id', $customer->id)->ignore($site?->id)],
+            'name' => [$req, 'string', 'max:255', Rule::unique('sites', 'name')->where('customer_id', $customer->id)->ignore($site?->id)],
             'street' => ['nullable', 'string', 'max:255'],
             'address_addition' => ['nullable', 'string', 'max:255'],
             'zip_code' => ['nullable', 'string', 'max:20'],

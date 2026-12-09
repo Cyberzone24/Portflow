@@ -32,11 +32,17 @@ class AttachmentController extends Controller
 
     public function storeForDevice(Request $request, Device $device): JsonResponse
     {
+        $this->authorize('update', $device);
+        $request->validate($this->uploadRules(), $this->uploadMessages());
+
         return $this->store($request, $device, 'device_id');
     }
 
     public function storeForLocation(Request $request, Location $location): JsonResponse
     {
+        $this->authorize('update', $location);
+        $request->validate($this->uploadRules(), $this->uploadMessages());
+
         return $this->store($request, $location, 'location_id');
     }
 
@@ -106,14 +112,25 @@ class AttachmentController extends Controller
         ]);
     }
 
-    private function store(Request $request, Device|Location $subject, string $column): JsonResponse
+    private function uploadRules(): array
     {
-        $this->authorize('update', $subject);
         $config = config('network.attachments');
-        $request->validate([
+
+        return [
             'file' => ['required', 'file', 'max:'.(int) $config['max_kb'], 'extensions:'.implode(',', $config['extensions'])],
             'description' => ['nullable', 'string', 'max:500'],
-        ], ['file.extensions' => 'Dieser Dateityp ist nicht erlaubt. Erlaubt: '.implode(', ', $config['extensions']).'.']);
+        ];
+    }
+
+    private function uploadMessages(): array
+    {
+        return ['file.extensions' => 'Dieser Dateityp ist nicht erlaubt. Erlaubt: '.implode(', ', config('network.attachments.extensions')).'.'];
+    }
+
+    /** Ablegen nach Prüfung von Rechten und Feldern in der aufrufenden Aktion */
+    private function store(Request $request, Device|Location $subject, string $column): JsonResponse
+    {
+        $config = config('network.attachments');
         if (Attachment::query()->where($column, $subject->id)->count() >= (int) $config['per_object']) {
             throw ValidationException::withMessages(['file' => "Höchstens {$config['per_object']} Anhänge je Objekt."]);
         }

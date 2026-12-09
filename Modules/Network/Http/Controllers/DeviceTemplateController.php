@@ -5,6 +5,7 @@ namespace Modules\Network\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Network\Models\Device;
@@ -26,7 +27,7 @@ class DeviceTemplateController extends Controller
     public function store(Request $request): JsonResponse
     {
         $this->authorize(Permissions::NETWORK_WRITE);
-        $data = $this->validated($request);
+        $data = Arr::except($request->validate($this->rules() + $this->portRules()), ['ports', 'port_groups']);
         $ports = $this->portsFrom($request);
         $template = DeviceTemplate::create($data + ['ports' => $ports, 'created_by' => $request->user()->id]);
 
@@ -53,7 +54,7 @@ class DeviceTemplateController extends Controller
     public function update(Request $request, DeviceTemplate $template): JsonResponse
     {
         $this->authorize(Permissions::NETWORK_WRITE);
-        $data = $this->validated($request, $template);
+        $data = Arr::except($request->validate($this->rules($template) + $this->portRules()), ['ports', 'port_groups']);
         if ($request->has('ports') || $request->has('port_groups')) {
             $data['ports'] = $this->portsFrom($request);
         }
@@ -70,11 +71,11 @@ class DeviceTemplateController extends Controller
         return response()->json(null, 204);
     }
 
-    private function validated(Request $request, ?DeviceTemplate $current = null): array
+    private function rules(?DeviceTemplate $current = null): array
     {
         $req = $current ? 'sometimes' : 'required';
 
-        return $request->validate([
+        return [
             'name' => [$req, 'string', 'max:255', Rule::unique('device_templates', 'name')->ignore($current?->id)],
             'type' => [$req, Rule::in(array_keys(config('network.device_types')))],
             'manufacturer' => ['nullable', 'string', 'max:255'],
@@ -82,13 +83,13 @@ class DeviceTemplateController extends Controller
             'rack_units' => ['nullable', 'integer', 'min:1', 'max:60'],
             'weight_kg' => ['nullable', 'numeric', 'min:0', 'max:10000'],
             'description' => ['nullable', 'string', 'max:5000'],
-        ]);
+        ];
     }
 
     /** Ports als Liste [{name, type, poe}] oder als Gruppen wie beim Anlegen eines Geräts */
-    private function portsFrom(Request $request): array
+    private function portRules(): array
     {
-        $request->validate([
+        return [
             'ports' => ['nullable', 'array', 'max:1024'],
             'ports.*.name' => ['required', 'string', 'max:100'],
             'ports.*.type' => ['nullable', Rule::in(array_keys(config('network.port_types')))],
@@ -101,7 +102,12 @@ class DeviceTemplateController extends Controller
             'port_groups.*.pad' => ['nullable', 'integer', 'min:0', 'max:4'],
             'port_groups.*.type' => ['nullable', Rule::in(array_keys(config('network.port_types')))],
             'port_groups.*.poe' => ['nullable', 'boolean'],
-        ]);
+        ];
+    }
+
+    /** Ports aus der (bereits validierten) Anfrage erzeugen */
+    private function portsFrom(Request $request): array
+    {
         $ports = $request->filled('port_groups')
             ? collect($request->input('port_groups'))->flatMap(fn ($g) => array_map(fn ($p) => $p + ['poe' => (bool) ($g['poe'] ?? false)], PortNames::generate([$g])))->all()
             : array_map(fn ($p) => ['name' => $p['name'], 'type' => $p['type'] ?? 'rj45', 'poe' => (bool) ($p['poe'] ?? false)], $request->input('ports', []));

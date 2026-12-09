@@ -29,7 +29,7 @@ class UnifiConsoleController extends Controller
         $this->authorize('view', $customer);
         $this->authorize(Permissions::INTEGRATIONS_MANAGE);
 
-        $data = $this->validated($request, $customer);
+        $data = $request->validate($this->rules($request, $customer));
         $console = $customer->hasMany(UnifiConsole::class)->create($data);
 
         return response()->json(['data' => $this->json($console)], 201);
@@ -41,7 +41,7 @@ class UnifiConsoleController extends Controller
         $this->authorize('view', $console->customer);
         $this->authorize(Permissions::INTEGRATIONS_MANAGE);
 
-        $data = $this->validated($request, $console->customer, $console);
+        $data = $request->validate($this->rules($request, $console->customer, $console));
         if (empty($data['api_key'])) {
             unset($data['api_key']);
         }
@@ -64,12 +64,12 @@ class UnifiConsoleController extends Controller
         return response()->json(['data' => $this->json($console->refresh()), 'stats' => $stats]);
     }
 
-    private function validated(Request $request, Customer $customer, ?UnifiConsole $current = null): array
+    private function rules(Request $request, Customer $customer, ?UnifiConsole $current = null): array
     {
         $req = $current ? 'sometimes' : 'required';
         $mode = $request->input('mode', $current?->mode);
 
-        return $request->validate([
+        return [
             'name' => [$req, 'string', 'max:100'],
             'mode' => [$req, Rule::in([UnifiConsole::MODE_LOCAL, UnifiConsole::MODE_CLOUD])],
             'base_url' => [Rule::requiredIf($mode === UnifiConsole::MODE_LOCAL && ! $current?->base_url), 'nullable', 'url:https,http', 'max:255'],
@@ -80,7 +80,7 @@ class UnifiConsoleController extends Controller
             'verify_tls' => ['boolean'],
             'sync_enabled' => ['boolean'],
             'site_id' => ['nullable', Rule::exists('sites', 'id')->where('customer_id', $customer->id)],
-        ]);
+        ];
     }
 
     public function destroy(UnifiConsole $console): JsonResponse

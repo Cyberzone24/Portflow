@@ -111,7 +111,7 @@ class DeviceController extends Controller
     public function store(Request $request, Customer $customer): JsonResponse
     {
         $this->authorize('editNetwork', $customer);
-        $data = $this->validated($request, $customer);
+        $data = $this->checked($request->validate($this->rules($customer)), null);
         $request->validate([
             'template_id' => ['nullable', 'uuid', Rule::exists('device_templates', 'id')],
             'default_ports' => ['sometimes', 'boolean'],
@@ -161,7 +161,7 @@ class DeviceController extends Controller
     public function update(Request $request, Device $device): JsonResponse
     {
         $this->authorize('update', $device);
-        $data = $this->validated($request, $device->customer, $device);
+        $data = $this->checked($request->validate($this->rules($device->customer, $device)), $device);
         $device->update($data);
 
         return (new DeviceResource($device->load('location')))->additional(['warnings' => $this->rackWarnings($device)])->response();
@@ -184,11 +184,12 @@ class DeviceController extends Controller
         return response()->json(null, 204);
     }
 
-    private function validated(Request $request, Customer $customer, ?Device $current = null): array
+    private function rules(Customer $customer, ?Device $current = null): array
     {
         $partial = $current !== null;
         $inCustomer = fn (string $table) => Rule::exists($table, 'id')->where('customer_id', $customer->id);
-        $data = $request->validate([
+
+        return [
             'name' => [$partial ? 'sometimes' : 'required', 'string', 'max:255'],
             'type' => [$partial ? 'sometimes' : 'required', Rule::in(array_keys(config('network.device_types')))],
             'status' => ['sometimes', Rule::in(array_keys(config('network.statuses')))],
@@ -211,7 +212,12 @@ class DeviceController extends Controller
             'stack_unit' => ['nullable', 'integer', 'min:1', 'max:16'],
             'description' => ['nullable', 'string', 'max:5000'],
             'cybertools_device_id' => ['nullable', 'integer'],
-        ]);
+        ];
+    }
+
+    /** Normalisieren, Standort ableiten, HE-Belegung prüfen */
+    private function checked(array $data, ?Device $current): array
+    {
         if (array_key_exists('mac_address', $data)) {
             $data['mac_address'] = Mac::normalize($data['mac_address']);
         }

@@ -15,6 +15,8 @@ use Modules\Network\Models\Wlan;
 /** VLANs, IP-Bereiche und WLANs eines Kunden */
 class AddressingController extends Controller
 {
+    private const VLAN_MESSAGES = ['vid.unique' => 'Diese VLAN-ID gibt es am Standort schon.'];
+
     public function vlans(Customer $customer): JsonResponse
     {
         $this->authorize('view', $customer);
@@ -25,7 +27,7 @@ class AddressingController extends Controller
     public function storeVlan(Request $request, Customer $customer): JsonResponse
     {
         $this->authorize('editNetwork', $customer);
-        $vlan = Vlan::create($this->vlanRules($request, $customer) + ['customer_id' => $customer->id]);
+        $vlan = Vlan::create($request->validate($this->vlanRules($request, $customer), self::VLAN_MESSAGES) + ['customer_id' => $customer->id]);
 
         return response()->json(['data' => $this->vlanJson($vlan->load('ipRanges'))], 201);
     }
@@ -33,7 +35,7 @@ class AddressingController extends Controller
     public function updateVlan(Request $request, Vlan $vlan): JsonResponse
     {
         $this->authorize('update', $vlan);
-        $vlan->update($this->vlanRules($request, $vlan->customer, $vlan));
+        $vlan->update($request->validate($this->vlanRules($request, $vlan->customer, $vlan), self::VLAN_MESSAGES));
 
         return response()->json(['data' => $this->vlanJson($vlan->load('ipRanges'))]);
     }
@@ -53,7 +55,7 @@ class AddressingController extends Controller
     public function storeIpRange(Request $request, Customer $customer): JsonResponse
     {
         $this->authorize('editNetwork', $customer);
-        $range = IpRange::create($this->rangeRules($request, $customer) + ['customer_id' => $customer->id]);
+        $range = IpRange::create($this->normalizeRange($request->validate($this->rangeRules($customer))) + ['customer_id' => $customer->id]);
 
         return response()->json(['data' => $this->rangeJson($range->load('vlan'))], 201);
     }
@@ -61,7 +63,7 @@ class AddressingController extends Controller
     public function updateIpRange(Request $request, IpRange $range): JsonResponse
     {
         $this->authorize('update', $range);
-        $range->update($this->rangeRules($request, $range->customer, $range));
+        $range->update($this->normalizeRange($request->validate($this->rangeRules($range->customer, $range))));
 
         return response()->json(['data' => $this->rangeJson($range->load('vlan'))]);
     }
@@ -81,7 +83,7 @@ class AddressingController extends Controller
     public function storeWlan(Request $request, Customer $customer): JsonResponse
     {
         $this->authorize('editNetwork', $customer);
-        $wlan = Wlan::create($this->wlanRules($request, $customer) + ['customer_id' => $customer->id]);
+        $wlan = Wlan::create($this->normalizeWlan($request->validate($this->wlanRules($customer))) + ['customer_id' => $customer->id]);
 
         return response()->json(['data' => $this->wlanJson($wlan->load(['vlan', 'site']))], 201);
     }
@@ -89,7 +91,7 @@ class AddressingController extends Controller
     public function updateWlan(Request $request, Wlan $wlan): JsonResponse
     {
         $this->authorize('update', $wlan);
-        $wlan->update($this->wlanRules($request, $wlan->customer, $wlan));
+        $wlan->update($this->normalizeWlan($request->validate($this->wlanRules($wlan->customer, $wlan)), $wlan));
 
         return response()->json(['data' => $this->wlanJson($wlan->load(['vlan', 'site']))]);
     }
@@ -111,19 +113,19 @@ class AddressingController extends Controller
     {
         $req = $current ? 'sometimes' : 'required';
 
-        return $request->validate([
+        return [
             'vid' => [$req, 'integer', 'between:1,4094', Rule::unique('vlans')->where('customer_id', $customer->id)
                 ->where('site_id', $request->input('site_id', $current?->site_id))->ignore($current?->id)],
             'name' => [$req, 'string', 'max:255'],
             'site_id' => ['nullable', 'uuid', Rule::exists('sites', 'id')->where('customer_id', $customer->id)],
             'description' => ['nullable', 'string', 'max:5000'],
             'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
-        ], ['vid.unique' => 'Diese VLAN-ID gibt es am Standort schon.']);
+        ];
     }
 
-    private function rangeRules(Request $request, Customer $customer, ?IpRange $current = null): array
+    private function rangeRules(Customer $customer, ?IpRange $current = null): array
     {
-        $data = $request->validate([
+        return [
             'cidr' => [$current ? 'sometimes' : 'required', 'string', 'max:49', function ($a, $v, $fail) {
                 if (! self::validCidr($v)) {
                     $fail('Ungültiges Netz (z. B. 192.168.10.0/24).');
@@ -138,7 +140,12 @@ class AddressingController extends Controller
             'dhcp_server' => ['nullable', 'ip'],
             'dhcp_start' => ['nullable', 'ip'],
             'dhcp_end' => ['nullable', 'ip'],
-        ]);
+        ];
+    }
+
+    /** Netzadresse kanonisch schreiben */
+    private function normalizeRange(array $data): array
+    {
         if (isset($data['cidr'])) {
             [$ip, $bits] = explode('/', $data['cidr']);
             $data['cidr'] = inet_ntop(inet_pton($ip)).'/'.(int) $bits;
@@ -147,9 +154,9 @@ class AddressingController extends Controller
         return $data;
     }
 
-    private function wlanRules(Request $request, Customer $customer, ?Wlan $current = null): array
+    private function wlanRules(Customer $customer, ?Wlan $current = null): array
     {
-        $data = $request->validate([
+        return [
             'ssid' => [$current ? 'sometimes' : 'required', 'string', 'max:32'],
             'site_id' => ['nullable', 'uuid', Rule::exists('sites', 'id')->where('customer_id', $customer->id)],
             'vlan_id' => ['nullable', 'uuid', Rule::exists('vlans', 'id')->where('customer_id', $customer->id)],
@@ -161,7 +168,11 @@ class AddressingController extends Controller
             'hidden' => ['sometimes', 'boolean'],
             'enabled' => ['sometimes', 'boolean'],
             'description' => ['nullable', 'string', 'max:5000'],
-        ]);
+        ];
+    }
+
+    private function normalizeWlan(array $data, ?Wlan $current = null): array
+    {
         // Bei offenen bzw. WEP-Netzen gibt es kein WPA-Protokoll
         if (in_array($data['security'] ?? $current?->security, ['open', 'wep'], true)) {
             $data['protocol'] = $data['encryption'] = null;

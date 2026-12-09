@@ -28,6 +28,8 @@ case "$role" in
     prepare
     # Erststart bzw. Update: Datenbank migrieren (Rollen und Rechte gehören zum Schema)
     if [ "${PORTFLOW_AUTO_MIGRATE:-1}" = "1" ]; then php artisan migrate --force; fi
+    # OpenAPI-Beschreibung einmal erzeugen statt bei jedem Abruf (#75); Fehler blockieren den Start nicht
+    php artisan scramble:cache --quiet || echo "Hinweis: OpenAPI-Beschreibung nicht zwischengespeichert" >&2
     exec frankenphp run --config /etc/frankenphp/Caddyfile
     ;;
   queue)
