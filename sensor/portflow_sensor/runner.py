@@ -19,6 +19,7 @@ HANDLERS: dict[str, Handler] = {
     "vulnerability": vuln.run_vulnerability,
     "snmp": snmp.run_snmp,
     "automation": automation.run_automation,
+    "config_backup": automation.run_backup,
 }
 
 

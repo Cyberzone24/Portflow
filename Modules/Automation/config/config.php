@@ -30,6 +30,27 @@ return [
     'description_convention' => env('AUTOMATION_DESCRIPTION', 'PF|{{patch}}|{{outlet}}|{{remote}}'),
     'description_max' => 80,
 
+    /*
+     * Konfigurationssicherung (#53): nächtlich für alle SSH-Zugänge mit „backup“, neue Version nur bei Änderung.
+     * ignore: wechselnde Zeilen (Zeitstempel, Größenangaben), die weder Version noch Diff auslösen sollen.
+     */
+    'backup' => [
+        'at' => env('AUTOMATION_BACKUP_AT', '02:30'),        // leer = keine nächtliche Sicherung
+        'timeout' => (int) env('AUTOMATION_BACKUP_TIMEOUT', 120), // Sekunden für die Ausgabe der Konfiguration
+        'max_bytes' => 5 * 1024 * 1024,
+        'families' => [
+            'huawei' => [
+                'command' => 'display current-configuration',
+                'ignore' => ['^!Software Version', '^!Last configuration was (updated|saved)', '^!Time:', '^\\s*-+\\s*More\\s*-+'],
+            ],
+            'cisco' => [
+                'command' => 'show running-config',
+                'ignore' => ['^Building configuration', '^Current configuration\\s*:', '^!\\s*(Last configuration change|NVRAM config last updated|No configuration change since)',
+                    '^ntp clock-period', '^\\s*--More--'],
+            ],
+        ],
+    ],
+
     'profiles' => [
         'huawei_core_commit' => [
             'label' => 'Huawei mit Commit (CE, Core)',

@@ -29,7 +29,7 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Anhänge | Fotos und Dokumente an Geräten und Orten: Upload per Auswahl, Ziehen oder Handykamera, Bildvorschau mit Betrachter, Download nur mit Rechten am Objekt |
 | Import/Export | Orte, VLANs, IP-Bereiche, WLANs, Geräte, Ports und Verbindungen je Kunde als CSV (je Bereich) oder JSON (gesamt); Import mit Vorschau, Fehlern je Zeile und alles-oder-nichts |
 | Datenübernahme | `portflow:import-legacy` übernimmt Bestandsdaten aus der alten Portflow-Datenbank (DEV/main) |
-| Automation | Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil (Huawei mit/ohne Commit, Cisco IOS), Vorschau, Warteschlange, Fehlerstrategien mit Rückbau, Host-Key-Prüfung |
+| Automation | Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil (Huawei mit/ohne Commit, Cisco IOS), Vorschau, Warteschlange, Fehlerstrategien mit Rückbau, Host-Key-Prüfung; Konfigurationssicherung mit Versionen und Diff |
 | Benachrichtigungen | Mail, Telegram und Eingang in der Oberfläche; Stufe und Kundenauswahl je Benutzer; Befunde, Abweichungen, verwaiste Ports, Abgleich- und Sensorfehler, Fehlversuche am eigenen Konto, Tageszusammenfassung |
 
 | API | REST unter `/api/v1` (Sitzung oder Token), Sensor-API unter `/api/sensor/v1`, OpenAPI-3.1-Beschreibung aus dem Code (Scramble) mit Referenz in der Oberfläche |
@@ -263,6 +263,18 @@ Konfigurationsänderungen auf Switches (DEV `automation.php`). Wie Scans und SNM
 - **Profile und Vorlagen** stehen in `Modules/Automation/config/config.php` (Familie `huawei` bzw. `cisco`, Prompts, Rückfragen, Fehlermuster). Die Huawei-Profile entsprechen DEV; *mit Commit* verwirft nicht übernommene Änderungen über `return` mit Antwort N. Vor dem ersten produktiven Einsatz je Gerätefamilie an einem Testgerät prüfen.
 - **UniFi**: Schreibende Änderungen über den UniFi-Controller sind noch nicht umgesetzt (UniFi-Switches haben keine CLI-Konfiguration).
 - API: `GET|PUT|DELETE /api/v1/devices/{id}/automation`, `POST …/automation/preview`, `POST …/automation/changes` (`execute: true` = sofort), `POST …/automation/execute`, `DELETE /api/v1/automation-changes/{id}`, `GET /api/v1/customers/{id}/automation/changes?status=open`.
+
+### Konfigurationssicherung
+
+Der Sensor liest über denselben SSH-Zugang die laufende Konfiguration (`display current-configuration` bzw. `show running-config`), nur lesend: kein Konfigurationsmodus, kein Speichern.
+
+- **Wann**: nachts um `AUTOMATION_BACKUP_AT` (Standard 02:30, leer = aus) für jeden Zugang mit *Konfiguration nachts sichern* (Standard an), außerdem über *Jetzt sichern* am Gerät. Höchstens eine offene Sicherung je Gerät.
+- **Versionen**: Eine neue Version entsteht nur, wenn sich die Konfiguration geändert hat; sonst wird der letzte Stand als bestätigt markiert. Wechselnde Zeilen (Zeitstempel, „Current configuration : … bytes“, Paging-Reste) werden vorher entfernt (`automation.backup.families.*.ignore`).
+- **Schutz**: Der Inhalt liegt verschlüsselt in `device_configs` und nie in `sensor_jobs`. Sehen, vergleichen und herunterladen dürfen ihn nur Benutzer mit `automation.execute` oder `integrations.manage`, weil Configs Passwort-Hashes und Communities enthalten.
+- **Vergleich**: Gerät → *Konfiguration*: Stände mit +/− Zeilen, Vergleich zweier beliebiger Stände mit Kontext, Download als Datei bzw. Unified Diff.
+- **Meldung**: Änderung → Journal und Benachrichtigung (Stufe *Fortschritt*; nach einer Änderung über Portflow nur Stufe *alles*). Scheitert eine Sicherung nach vorher erfolgreichem Lauf → Benachrichtigung (Stufe *minimal*).
+- Wiederherstellen ist bewusst nicht eingebaut; dafür den Stand herunterladen und am Gerät einspielen.
+- API: `GET /api/v1/devices/{id}/configs`, `POST …/configs/fetch`, `GET /api/v1/device-configs/{id}` (`?download=1`), `GET /api/v1/device-configs/{id}/diff` (`against`, `context`, `format=unified`).
 
 ## Benachrichtigungen
 

@@ -7,6 +7,7 @@ import { SOURCE_LABELS, formatDate, formatSpeed, formatVlans, label, useNetworkM
 import ErrorBox from '../components/ErrorBox.vue'
 import TracePanel from '../components/TracePanel.vue'
 import DeviceAutomation from '../components/DeviceAutomation.vue'
+import DeviceConfigs from '../components/DeviceConfigs.vue'
 import ConnectPanel from '../components/ConnectPanel.vue'
 import AttachmentsPanel from '../components/AttachmentsPanel.vue'
 import PortFaceplate from '../components/PortFaceplate.vue'
@@ -373,6 +374,7 @@ onMounted(load)
       <AttachmentsPanel kind="devices" :id="device.id" />
 
       <DeviceAutomation v-if="!isPassthrough && meta?.infrastructure_types?.includes(device.type) !== false" ref="automation" :device-id="device.id" :customer-id="device.customer_id" :ports="device.ports" />
+      <DeviceConfigs v-if="!isPassthrough && meta?.infrastructure_types?.includes(device.type) !== false" :device-id="device.id" />
     </template>
   </div>
 </template>

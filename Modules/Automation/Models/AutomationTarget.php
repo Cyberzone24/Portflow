@@ -21,7 +21,7 @@ class AutomationTarget extends Model
 
     protected $fillable = [
         'customer_id', 'device_id', 'sensor_id', 'host', 'port', 'profile', 'username', 'password', 'private_key', 'passphrase',
-        'host_key', 'strategy', 'save',
+        'host_key', 'strategy', 'save', 'backup',
     ];
 
     protected $hidden = self::SECRETS;
@@ -30,13 +30,13 @@ class AutomationTarget extends Model
     {
         return [
             'password' => 'encrypted', 'private_key' => 'encrypted', 'passphrase' => 'encrypted',
-            'port' => 'integer', 'save' => 'boolean', 'last_run_at' => 'datetime',
+            'port' => 'integer', 'save' => 'boolean', 'last_run_at' => 'datetime', 'backup' => 'boolean', 'backup_at' => 'datetime',
         ];
     }
 
     public function getActivitylogOptions(): LogOptions
     {
-        return LogOptions::defaults()->logOnly(['device_id', 'sensor_id', 'host', 'port', 'profile', 'username', 'host_key', 'strategy', 'save'])
+        return LogOptions::defaults()->logOnly(['device_id', 'sensor_id', 'host', 'port', 'profile', 'username', 'host_key', 'strategy', 'save', 'backup'])
             ->logOnlyDirty()->dontSubmitEmptyLogs()->useLogName('network');
     }
 
@@ -53,6 +53,11 @@ class AutomationTarget extends Model
     public function lastJob(): BelongsTo
     {
         return $this->belongsTo(SensorJob::class, 'last_job_id');
+    }
+
+    public function backupJob(): BelongsTo
+    {
+        return $this->belongsTo(SensorJob::class, 'backup_job_id');
     }
 
     public function address(): ?string

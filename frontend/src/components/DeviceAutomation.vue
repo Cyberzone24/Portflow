@@ -54,8 +54,8 @@ async function editTarget() {
   const t = target.value
   targetForm.value = t && !state.value.inherited
     ? { profile: t.profile, host: t.host || '', port: t.port, username: t.username, auth_method: t.auth_method, password: '', private_key: '', passphrase: '',
-        sensor_id: t.sensor?.id || null, strategy: t.strategy || '', save: t.save, has: { password: t.has_password, key: t.has_private_key, passphrase: t.has_passphrase }, existing: true }
-    : { profile: Object.keys(state.value.profiles)[0], host: '', port: 22, username: '', auth_method: 'password', password: '', private_key: '', passphrase: '', sensor_id: null, strategy: '', save: true, has: {} }
+        sensor_id: t.sensor?.id || null, strategy: t.strategy || '', save: t.save, backup: t.backup, has: { password: t.has_password, key: t.has_private_key, passphrase: t.has_passphrase }, existing: true }
+    : { profile: Object.keys(state.value.profiles)[0], host: '', port: 22, username: '', auth_method: 'password', password: '', private_key: '', passphrase: '', sensor_id: null, strategy: '', save: true, backup: true, has: {} }
   const s = await api.get(`/api/v1/customers/${props.customerId}/sensors`)
   sensors.value = [...s.data.data, ...(s.data.local ? [s.data.local] : [])].filter((x) => x.state !== 'revoked')
 }
@@ -63,7 +63,7 @@ async function saveTarget(extra = {}) {
   const f = targetForm.value
   const payload = f
     ? { profile: f.profile, host: f.host || null, port: Number(f.port) || 22, username: f.username, auth_method: f.auth_method, sensor_id: f.sensor_id || null,
-        strategy: f.strategy || null, save: f.save, ...(f.auth_method === 'password' ? { password: f.password || null } : { private_key: f.private_key || null, passphrase: f.passphrase || null }) }
+        strategy: f.strategy || null, save: f.save, backup: f.backup, ...(f.auth_method === 'password' ? { password: f.password || null } : { private_key: f.private_key || null, passphrase: f.passphrase || null }) }
     : {}
   error.value = ''
   try {
@@ -218,6 +218,7 @@ watch(() => props.deviceId, load)
         <option v-for="(l, k) in state.strategies" :key="k" :value="k">{{ l }}</option>
       </select>
       <label class="flex items-center gap-2 text-sm text-gray-400"><input v-model="targetForm.save" type="checkbox" /> Konfiguration nach Änderungen speichern</label>
+      <label class="flex items-center gap-2 text-sm text-gray-400"><input v-model="targetForm.backup" type="checkbox" /> Konfiguration nachts sichern</label>
       <div class="flex justify-end gap-2 md:col-span-2"><button type="button" class="btn-secondary" @click="targetForm = null">Abbrechen</button><button class="btn-primary">Speichern</button></div>
     </form>
 

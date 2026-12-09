@@ -225,7 +225,11 @@ def _apply(session: Session, params: dict[str, Any], profile: dict[str, Any], er
     return {"ok": ok, "changes": result_changes, "committed": committed, "saved": saved, "warnings": warnings}
 
 
-def run_automation(params: dict[str, Any]) -> dict[str, Any]:
+def _open(params: dict[str, Any]) -> tuple[Any, Session, str, str]:
+    """Verbindung aufbauen, Host-Key prüfen, anmelden, Shell bis zum ersten Prompt lesen.
+
+    Rückgabe: Transport (vom Aufrufer zu schließen), Sitzung, Fingerprint, erster Prompt.
+    """
     if paramiko is None:
         raise AutomationError("paramiko ist auf diesem Sensor nicht installiert.")
     host, port = str(params.get("host") or ""), int(params.get("port") or 22)
@@ -235,7 +239,6 @@ def run_automation(params: dict[str, Any]) -> dict[str, Any]:
     expected = params.get("host_key") or None
     if not host or not username:
         raise AutomationError("Adresse oder Benutzer fehlt.")
-    started = datetime.now(timezone.utc)
 
     try:
         sock = socket.create_connection((host, port), timeout=timeout)
@@ -244,8 +247,7 @@ def run_automation(params: dict[str, Any]) -> dict[str, Any]:
     transport = paramiko.Transport(sock)
     try:
         transport.start_client(timeout=timeout)
-        key = transport.get_remote_server_key()
-        fp = fingerprint(key)
+        fp = fingerprint(transport.get_remote_server_key())
         if expected and fp != expected:
             raise AutomationError(f"Host-Key von {host} hat sich geändert (erwartet {expected}, erhalten {fp}). Nichts ausgeführt.")
         if creds.get("private_key"):
@@ -259,15 +261,66 @@ def run_automation(params: dict[str, Any]) -> dict[str, Any]:
         channel.invoke_shell()
         profile = params.get("profile") or {}
         session = Session(channel, profile.get("prompt") or DEFAULT_PROMPT, [tuple(c) for c in profile.get("confirm") or []], timeout)
-        session.read_until_prompt()
-        result = execute(session, params)
-        result["transcript"] = "\n".join(session.transcript)[-50000:]
+        banner = session.read_until_prompt()
     except paramiko.AuthenticationException as exc:
+        transport.close()
         raise AutomationError(f"SSH-Anmeldung an {host} fehlgeschlagen: {exc}") from exc
     except paramiko.SSHException as exc:
+        transport.close()
         raise AutomationError(f"SSH-Fehler mit {host}: {exc}") from exc
+    except BaseException:
+        transport.close()
+        raise
+    prompt = banner.replace("\r", "").rstrip("\n").split("\n")[-1].strip()
+    return transport, session, fp, prompt
+
+
+def _finish(result: dict[str, Any], fp: str, started: datetime) -> dict[str, Any]:
+    result.update({"host_key": fp, "started_at": started.isoformat(), "finished_at": datetime.now(timezone.utc).isoformat(),
+                   "scanner": f"paramiko {paramiko.__version__}"})
+    return result
+
+
+def run_automation(params: dict[str, Any]) -> dict[str, Any]:
+    started = datetime.now(timezone.utc)
+    transport, session, fp, _ = _open(params)
+    try:
+        result = execute(session, params)
+        result["transcript"] = "\n".join(session.transcript)[-50000:]
+    except paramiko.SSHException as exc:
+        raise AutomationError(f"SSH-Fehler mit {params.get('host')}: {exc}") from exc
     finally:
         transport.close()
+    return _finish(result, fp, started)
 
-    result.update({"host_key": fp, "started_at": started.isoformat(), "finished_at": datetime.now(timezone.utc).isoformat(), "scanner": f"paramiko {paramiko.__version__}"})
-    return result
+
+def fetch_config(session: Session, params: dict[str, Any], prompt: str = "") -> str:
+    """Laufende Konfiguration lesen (ohne Verbindungsaufbau, testbar). Nur lesende Befehle, kein Konfigurationsmodus."""
+    profile = params.get("profile") or {}
+    command = str(params.get("command") or "")
+    if not command:
+        raise AutomationError("Kein Befehl für die Sicherung angegeben.")
+    if prompt:
+        # Genau den Prompt der Sitzung erwarten: Konfigurationszeilen dürfen nicht als Prompt durchgehen
+        session.prompt = re.compile(r"^\s*" + re.escape(prompt) + r"\s*$")
+    for cmd in profile.get("pre") or []:
+        session.run(cmd)  # Paging aus
+    out = session.run(command, timeout=float(params.get("command_timeout") or 120))
+    errors = profile.get("errors") or DEFAULT_ERRORS
+    if len(out.strip().splitlines()) < 5 and is_error(out, errors):
+        raise AutomationError(f"„{command}“ abgelehnt: {out.strip()[:300]}")
+    if len(out.encode()) > int(params.get("max_bytes") or 5 * 1024 * 1024):
+        raise AutomationError("Konfiguration ist größer als erlaubt.")
+    return out
+
+
+def run_backup(params: dict[str, Any]) -> dict[str, Any]:
+    started = datetime.now(timezone.utc)
+    transport, session, fp, prompt = _open(params)
+    try:
+        config = fetch_config(session, params, prompt)
+    except paramiko.SSHException as exc:
+        raise AutomationError(f"SSH-Fehler mit {params.get('host')}: {exc}") from exc
+    finally:
+        transport.close()
+    return _finish({"config": config, "lines": config.count("\n") + 1}, fp, started)

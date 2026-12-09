@@ -113,6 +113,7 @@ jobs:
           docker run --rm portflow-sensor:ci info | grep -q '"nuclei"'
           docker run --rm portflow-sensor:ci info | grep -q '"snmp"'
           docker run --rm portflow-sensor:ci info | grep -q '"automation"'
+          docker run --rm portflow-sensor:ci info | grep -q '"config_backup"'
 
   image:
     needs: [tests, frontend, cli, sensor]

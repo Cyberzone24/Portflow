@@ -70,6 +70,7 @@ class AutomationController extends Controller
             'sensor_id' => ['nullable', 'uuid', Rule::exists('sensors', 'id')->where(fn ($q) => $q->where('customer_id', $device->customer_id)->orWhereNull('customer_id'))],
             'strategy' => ['nullable', Rule::in(array_keys(config('automation.strategies')))],
             'save' => ['sometimes', 'boolean'],
+            'backup' => ['sometimes', 'boolean'],
             'reset_host_key' => ['sometimes', 'boolean'],
         ]);
         if (! $request->filled('host') && ! $current?->host && ! $device->mgmt_ip) {
@@ -264,6 +265,7 @@ class AutomationController extends Controller
             'profile_label' => config("automation.profiles.{$t->profile}.label", $t->profile),
             'username' => $t->username, 'auth_method' => $t->authMethod(), 'has_password' => (bool) $t->password, 'has_private_key' => (bool) $t->private_key,
             'has_passphrase' => (bool) $t->passphrase, 'host_key' => $t->host_key, 'strategy' => $t->strategy, 'effective_strategy' => $t->strategy(), 'save' => $t->save,
+            'backup' => $t->backup, 'backup_at' => $t->backup_at?->toIso8601String(), 'backup_status' => $t->backup_status, 'backup_error' => $t->backup_error,
             'last_run_at' => $t->last_run_at?->toIso8601String(), 'last_status' => $t->last_status, 'last_error' => $t->last_error,
             'job' => $job ? ['id' => $job->id, 'status' => $job->status, 'created_at' => $job->created_at?->toIso8601String(), 'error' => $job->error,
                 'result' => collect($job->result ?? [])->except('transcript')->all()] : null,

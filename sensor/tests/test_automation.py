@@ -67,6 +67,11 @@ class FakeHuawei:
             return "__CONFIRM__"
         if line == "hang":
             return "__HANG__"
+        if line == "display current-configuration":
+            # Zeilen, die dem allgemeinen Prompt-Muster ähneln, dürfen die Ausgabe nicht abschneiden
+            return "!Software Version V200R019C10SPC500\n#\nsysname SW1\n#\ninterface GigabitEthernet0/0/1\n description Uplink-Core#\n port default vlan 20\n#\n[SW1-Notiz]\n#\nreturn"
+        if line == "display nonsense":
+            return f"{self.prompt()}{line}\n" + " " * 10 + "^\nError: Unrecognized command found at '^' position."
         if self.mode == "iface":
             (self.candidate if commit_mode else self.running).append(f"{self.iface}: {line}")
         return ""
@@ -231,3 +236,17 @@ def test_abort_mid_run_reports_partial_state(switch):
     assert [c["status"] for c in result["changes"]] == ["done", "failed", "skipped"]
     assert [c["status"] for c in result["changes"][1]["commands"]] == ["ok", "error", "skipped"]
     assert not result["saved"] and "save" not in switch["device"].received
+
+
+def test_backup_reads_full_configuration_with_exact_prompt(switch):
+    result = automation.run_backup({**params(switch, []), "command": "display current-configuration"})
+    assert result["config"].startswith("!Software Version") and result["config"].endswith("return")
+    assert " description Uplink-Core#" in result["config"] and "[SW1-Notiz]" in result["config"]
+    assert result["lines"] == 11 and result["host_key"].startswith("SHA256:")
+    # Nur lesend: kein system-view, kein save
+    assert "system-view" not in switch["device"].received and "save" not in switch["device"].received
+
+
+def test_backup_rejects_unknown_command(switch):
+    with pytest.raises(automation.AutomationError, match="abgelehnt"):
+        automation.run_backup({**params(switch, []), "command": "display nonsense"})
