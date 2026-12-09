@@ -16,16 +16,18 @@ class Portview
     /** @return list<array> */
     public function rows(array $filter = []): array
     {
+        // Standard nur RJ45 (#28); Medium (copper/fiber) fasst mehrere Porttypen zusammen
         $portType = $filter['port_type'] ?? 'rj45';
+        $portTypes = config("network.port_media.{$portType}") ?? [$portType];
         $locations = isset($filter['location_id']) ? array_flip($this->graph->locationWithDescendants($filter['location_id'])) : null;
         $trace = new CableTrace($this->graph);
         $rows = [];
         $covered = [];
 
-        $matchesFilter = function (DevicePort $port) use ($portType, $locations, $filter) {
+        $matchesFilter = function (DevicePort $port) use ($portType, $portTypes, $locations, $filter) {
             $d = $port->device;
 
-            return ($portType === 'all' || $port->type === $portType)
+            return ($portType === 'all' || in_array($port->type, $portTypes, true))
                 && ($locations === null || isset($locations[$d->location_id]))
                 && (empty($filter['site_id']) || $d->site_id === $filter['site_id']);
         };
@@ -71,6 +73,12 @@ class Portview
         }
         if (! empty($filter['state'])) {
             $rows = array_values(array_filter($rows, fn ($r) => $r['state'] === $filter['state']));
+        }
+        if (! empty($filter['cable_type'])) {
+            $wanted = mb_strtolower($filter['cable_type']);
+            $rows = array_values(array_filter($rows, fn ($r) => $wanted === '-'
+                ? $r['cable_types'] === []
+                : in_array($wanted, array_map('mb_strtolower', $r['cable_types']), true)));
         }
 
         usort($rows, fn ($a, $b) => strnatcasecmp(

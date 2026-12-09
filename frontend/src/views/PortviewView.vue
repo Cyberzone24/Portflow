@@ -16,21 +16,32 @@ const router = useRouter()
 const rows = ref([])
 const info = ref(null)
 const locations = ref([])
+const cableTypes = ref([])
 const error = ref('')
 const loading = ref(false)
-const filter = reactive({ q: route.query.q || '', state: route.query.state || '', location_id: route.query.location_id || '', page: Number(route.query.page) || 1 })
+const filter = reactive({
+  q: route.query.q || '', state: route.query.state || '', location_id: route.query.location_id || '',
+  port_type: route.query.port_type || 'rj45', cable_type: route.query.cable_type || '', page: Number(route.query.page) || 1,
+})
+// #28: Standard nur RJ45-Netzwerkdosen; Glas, Kupfer allgemein oder alles zuschaltbar
+const PORT_TYPES = { rj45: 'RJ45', copper: 'Kupfer (RJ45, Mgmt)', fiber: 'Glasfaser', all: 'Alle Porttypen' }
 
 const STATE_CLASS = { complete: 'bg-green-900/60 text-green-300', partial: 'bg-amber-900/60 text-amber-300', unlinked: 'bg-gray-800 text-gray-400' }
 
 async function load() {
   error.value = ''
   loading.value = true
-  const query = { q: filter.q || undefined, state: filter.state || undefined, location_id: filter.location_id || undefined, page: filter.page > 1 ? filter.page : undefined }
+  const query = {
+    q: filter.q || undefined, state: filter.state || undefined, location_id: filter.location_id || undefined,
+    port_type: filter.port_type !== 'rj45' ? filter.port_type : undefined, cable_type: filter.cable_type || undefined,
+    page: filter.page > 1 ? filter.page : undefined,
+  }
   router.replace({ query })
   try {
     const { data } = await api.get(`/api/v1/customers/${props.id}/portview`, { params: query })
     rows.value = data.data
     info.value = pageInfo(data)
+    cableTypes.value = data.cable_types || []
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -38,7 +49,7 @@ async function load() {
   }
 }
 let timer
-watch(() => [filter.state, filter.location_id], () => { filter.page = 1; load() })
+watch(() => [filter.state, filter.location_id, filter.port_type, filter.cable_type], () => { filter.page = 1; load() })
 watch(() => filter.q, () => { clearTimeout(timer); timer = setTimeout(() => { filter.page = 1; load() }, 250) })
 
 onMounted(async () => {
@@ -68,6 +79,14 @@ onMounted(async () => {
         <select v-model="filter.location_id" class="input w-auto max-w-72">
           <option value="">Alle Orte</option>
           <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.path }}</option>
+        </select>
+        <select v-model="filter.port_type" class="input w-auto" title="Porttyp der Dosen bzw. Patchpanel-Ports">
+          <option v-for="(text, key) in PORT_TYPES" :key="key" :value="key">{{ text }}</option>
+        </select>
+        <select v-model="filter.cable_type" class="input w-auto" title="Kabeltyp auf der Strecke">
+          <option value="">Alle Kabeltypen</option>
+          <option v-for="t in cableTypes" :key="t" :value="t">{{ t }}</option>
+          <option value="-">Ohne Kabeltyp</option>
         </select>
       </div>
 

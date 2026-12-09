@@ -69,7 +69,8 @@ class WorkflowController extends Controller
     {
         $this->authorize('view', $customer);
         $data = $request->validate([
-            'port_type' => ['nullable', 'string'],
+            'port_type' => ['nullable', Rule::in([...array_keys(config('network.port_types')), ...array_keys(config('network.port_media')), 'all'])],
+            'cable_type' => ['nullable', 'string', 'max:50'],
             'location_id' => ['nullable', 'uuid'],
             'site_id' => ['nullable', 'uuid'],
             'state' => ['nullable', Rule::in(['complete', 'partial', 'unlinked'])],
@@ -77,8 +78,12 @@ class WorkflowController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
-        $rows = (new Portview(NetworkGraph::forCustomer($customer->id)))->rows($data);
+        $portview = new Portview(NetworkGraph::forCustomer($customer->id));
+        $rows = $portview->rows($data);
         $result = $this->paginate($rows, $data);
+        // Auswahl für den Kabeltyp-Filter: alle Typen der Ketten ohne diesen Filter
+        $result['cable_types'] = collect(empty($data['cable_type']) ? $rows : $portview->rows(array_diff_key($data, ['cable_type' => 1])))
+            ->pluck('cable_types')->flatten()->unique(fn ($t) => mb_strtolower($t))->sort(SORT_NATURAL | SORT_FLAG_CASE)->values();
 
         // Untagged-VLAN am Switch-Port (Ist vor Soll) für die Färbung (#26)
         $switchPorts = array_values(array_filter(array_map(fn ($r) => $r['switch']['id'] ?? null, $result['data'])));

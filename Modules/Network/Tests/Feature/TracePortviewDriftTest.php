@@ -106,6 +106,31 @@ class TracePortviewDriftTest extends TestCase
         $this->assertSame(2, $inRoom, 'Nur Dosen im Raum');
     }
 
+    public function test_portview_filters_by_cable_type_and_port_type(): void
+    {
+        Connection::query()->update(['cable_type' => 'Cat 6a']);
+        Connection::query()->whereIn('port_a_id', [$this->port($this->switch, 'Port 2')->id])->orWhereIn('port_b_id', [$this->port($this->switch, 'Port 2')->id])
+            ->update(['cable_type' => 'Cat 7']);
+        // LWL-Dose: erscheint nur mit port_type=fiber bzw. all (#28)
+        $fiber = Device::factory()->in($this->room)->type('net_outlet')->create(['name' => 'LWL-1']);
+        $fiber->ports()->create(['name' => 'LC1', 'type' => 'lc', 'sort' => 1]);
+        $url = "/api/v1/customers/{$this->customer->id}/portview";
+
+        $all = $this->getJson($url)->assertOk()->json();
+        $this->assertSame(['Cat 6a', 'Cat 7'], $all['cable_types']);
+        $this->assertNull(collect($all['data'])->firstWhere('outlet.name', 'LC1'), 'Standard: nur RJ45');
+
+        $cat7 = $this->getJson("{$url}?cable_type=cat%207")->json();
+        $this->assertSame(1, $cat7['meta']['total']);
+        $this->assertSame('1.4/G.13', $cat7['data'][0]['patchpanel']['name']);
+        $this->assertSame(['Cat 6a', 'Cat 7'], $cat7['cable_types'], 'Auswahl bleibt vollständig');
+        $this->assertSame('unlinked', $this->getJson("{$url}?cable_type=-")->json('data.0.state'), 'Ohne Kabel');
+
+        $this->assertSame(['LC1'], collect($this->getJson("{$url}?port_type=fiber")->json('data'))->pluck('outlet.name')->all());
+        $this->assertNotNull(collect($this->getJson("{$url}?port_type=all")->json('data'))->firstWhere('outlet.name', 'LC1'));
+        $this->getJson("{$url}?port_type=quatsch")->assertUnprocessable();
+    }
+
     public function test_drift_compares_observed_with_expected_and_can_be_accepted(): void
     {
         $port = $this->port($this->switch, 'Port 1');
