@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Network\Http\Controllers\AddressingController;
 use Modules\Network\Http\Controllers\ConnectionController;
 use Modules\Network\Http\Controllers\DeviceController;
+use Modules\Network\Http\Controllers\ExchangeController;
 use Modules\Network\Http\Controllers\LifecycleController;
 use Modules\Network\Http\Controllers\LocationController;
 use Modules\Network\Http\Controllers\PortController;
@@ -14,6 +15,11 @@ use Modules\Network\Http\Controllers\WorkflowController;
 Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->group(function () {
     Route::get('network/meta', [WorkflowController::class, 'meta']);
     Route::get('search', SearchController::class);
+
+    // Import und Export
+    Route::get('network/exchange-schema', [ExchangeController::class, 'schema']);
+    Route::get('customers/{customer}/export', [ExchangeController::class, 'export']);
+    Route::post('customers/{customer}/import', [ExchangeController::class, 'import']);
 
     // Orte
     Route::get('customers/{customer}/locations', [LocationController::class, 'index']);

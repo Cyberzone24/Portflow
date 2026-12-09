@@ -23,11 +23,12 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Sensoren und Scans | Sensor beim Kunden oder lokal (nur ausgehendes HTTPS, Enrollment-Token, sperrbar), Job-Warteschlange mit Long-Polling, Discovery-Scan (nmap) mit Vertragsmerkmal `network_scan`, Schwachstellen-Scan (Versionen → CVEs aus der NVD, Nuclei auf Web-Diensten) mit `vulnerability_scan`, Scan-Richtlinie je Standort (Ausschlüsse, Zeitfenster, Rate) |
 | SNMP | Switches ohne UniFi (z. B. Huawei) per SNMP v2c/v3 über den Sensor: Interfaces, VLANs, MAC-/ARP-Tabellen, LLDP, PoE, Modell/Seriennummer, Stacks |
 | Berichte | Ungenutzte Ports, Clients je Port, LLDP-Topologie gegen die Kabeldoku, unbekannte Interfaces, Lauf-Historie aller Sensor-Jobs |
+| Import/Export | Orte, VLANs, IP-Bereiche, WLANs, Geräte, Ports und Verbindungen je Kunde als CSV (je Bereich) oder JSON (gesamt); Import mit Vorschau, Fehlern je Zeile und alles-oder-nichts |
 | Datenübernahme | `portflow:import-legacy` übernimmt Bestandsdaten aus der alten Portflow-Datenbank (DEV/main) |
 | Automation | Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil (Huawei mit/ohne Commit, Cisco IOS), Vorschau, Warteschlange, Fehlerstrategien mit Rückbau, Host-Key-Prüfung |
 | Benachrichtigungen | Mail, Telegram und Eingang in der Oberfläche; Stufe und Kundenauswahl je Benutzer; Befunde, Abweichungen, verwaiste Ports, Abgleich- und Sensorfehler, Fehlversuche am eigenen Konto, Tageszusammenfassung |
 
-Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Import/Export, Gerätevorlagen, Anhänge, Ansichten).
+Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Gerätevorlagen, Anhänge, Ansichten).
 
 ## Module
 
@@ -258,6 +259,26 @@ Jeder Benutzer stellt unter *Konto* ein, was er bekommt (DEV: Stufen in den Benu
 - **Telegram**: Bot bei @BotFather anlegen, Token als `TELEGRAM_BOT_TOKEN`. Jeder Benutzer schreibt dem Bot einmal und trägt seine Chat-ID ein (z. B. über @userinfobot), *Test* prüft den Versand.
 - Versand über die Queue (Container `queue`), drei Versuche. Gelesene Einträge in der Oberfläche werden nach 90 Tagen gelöscht.
 - API: `GET|PUT /api/v1/me/notification-settings`, `POST …/test`, `GET /api/v1/me/notifications`, `POST /api/v1/me/notifications/read`, `POST /api/v1/me/notifications/{id}/read`.
+
+## Import und Export
+
+Reiter *Import/Export* beim Kunden oder per API:
+
+```bash
+# Export: alles als JSON oder ein Bereich als CSV (Semikolon, UTF-8 mit BOM für Excel)
+curl -H "Authorization: Bearer $TOKEN" "$URL/api/v1/customers/$ID/export" -o doku.json
+curl -H "Authorization: Bearer $TOKEN" "$URL/api/v1/customers/$ID/export?format=csv&entity=ports" -o ports.csv
+# Import: erst Vorschau (apply=0), dann übernehmen (apply=1); braucht ein Token mit „write“
+curl -H "Authorization: Bearer $TOKEN" -F file=@ports.csv -F entity=ports -F apply=0 "$URL/api/v1/customers/$ID/import"
+```
+
+- Bereiche in Abhängigkeitsreihenfolge: `locations`, `vlans`, `ip_ranges`, `wlans`, `devices`, `ports`, `connections`. Spalten und Beispiele liefert `GET /api/v1/network/exchange-schema`; die Oberfläche bietet je Bereich eine Vorlage.
+- Verweise laufen über Namen: Standort, Ortspfad („Haus A / 1. OG / Serverraum“), Gerätename, Portname, VLAN-ID. Damit lässt sich eine Datei auch in einen anderen Kunden übernehmen.
+- Zeilen werden über `id` oder den Namen gefunden und aktualisiert, sonst angelegt. Gelöscht wird nie. Bei gleichnamigen Geräten entscheidet die `id`.
+- Nur vorhandene Spalten werden übernommen; eine leere Zelle leert das Feld, Pflichtfelder bleiben. Ja/Nein-Felder verstehen `ja`, `nein`, `1`, `0`, `x`.
+- Ein Fehler in einer Zeile verwirft den ganzen Import, die Antwort nennt Zeile und Grund. Doppelte Zeilen in einer Datei sind ein Fehler.
+- Verbindungen: Ist- und Soll-Enden getrennt (`a_device`/`a_port` …, `expected_a_device`/`expected_a_port` …). Ein Port an einem Endgerät oder Switch darf nur ein Kabel haben; vorhandene Verbindungen ersetzt der Import nicht.
+- Jeder Import steht im Journal des Kunden.
 
 ## Berichte
 

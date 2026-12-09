@@ -17,6 +17,7 @@ const tabs = [
   { name: 'customer-drift', label: 'Abweichungen' },
   { name: 'customer-reports', label: 'Berichte' },
   { name: 'customer-journal', label: 'Journal' },
+  { name: 'customer-exchange', label: 'Import/Export' },
   { name: 'customer-record', label: 'Dose erfassen' },
 ]
 
