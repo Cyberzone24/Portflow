@@ -10,6 +10,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Customers\Models\Customer;
 use Modules\Network\Http\Resources\LocationResource;
+use Modules\Network\Models\Attachment;
 use Modules\Network\Models\Location;
 use Modules\Network\Services\NetworkGraph;
 
@@ -25,7 +26,7 @@ class LocationController extends Controller
         ]);
 
         $graph = new NetworkGraph($customer->id);
-        $graph->locations = Location::query()->where('customer_id', $customer->id)->withCount('devices')->get()->keyBy('id')->all();
+        $graph->locations = Location::query()->where('customer_id', $customer->id)->withCount(['devices', 'attachments'])->get()->keyBy('id')->all();
         $locations = collect($graph->locations)
             ->when($data['site_id'] ?? null, fn ($c, $site) => $c->where('site_id', $site))
             ->when($data['type'] ?? null, fn ($c, $type) => $c->where('type', $type))
@@ -41,7 +42,7 @@ class LocationController extends Controller
         $this->authorize('view', $location);
         $location->path_label = $location->path();
 
-        return new LocationResource($location->loadCount('devices'));
+        return new LocationResource($location->loadCount(['devices', 'attachments']));
     }
 
     public function store(Request $request, Customer $customer): JsonResponse
@@ -69,6 +70,7 @@ class LocationController extends Controller
     {
         $this->authorize('delete', $location);
         abort_if($location->children()->exists() || $location->devices()->exists(), 409, 'Der Ort enthält noch Unterorte oder Geräte.');
+        Attachment::query()->where('location_id', $location->id)->get()->each->delete();
         $location->delete();
 
         return response()->json(null, 204);

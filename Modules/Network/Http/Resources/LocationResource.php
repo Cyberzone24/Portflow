@@ -23,6 +23,7 @@ class LocationResource extends JsonResource
             'max_load_kg' => $this->max_load_kg,
             'floor_area_m2' => $this->floor_area_m2,
             'devices_count' => $this->whenCounted('devices'),
+            'attachments_count' => $this->whenCounted('attachments'),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

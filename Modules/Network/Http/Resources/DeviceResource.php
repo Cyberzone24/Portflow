@@ -37,6 +37,7 @@ class DeviceResource extends JsonResource
             'cybertools_device_id' => $this->cybertools_device_id,
             'last_observed_at' => $this->last_observed_at?->toIso8601String(),
             'ports_count' => $this->whenCounted('ports'),
+            'attachments_count' => $this->whenCounted('attachments'),
             'ports' => DevicePortResource::collection($this->whenLoaded('ports')),
             'lifecycle' => $this->whenLoaded('lifecycleEvents', fn () => $this->lifecycleEvents->map(fn ($e) => [
                 'id' => $e->id, 'event' => $e->event, 'date' => $e->date->toDateString(), 'note' => $e->note,

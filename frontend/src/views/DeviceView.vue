@@ -8,6 +8,7 @@ import ErrorBox from '../components/ErrorBox.vue'
 import TracePanel from '../components/TracePanel.vue'
 import DeviceAutomation from '../components/DeviceAutomation.vue'
 import ConnectPanel from '../components/ConnectPanel.vue'
+import AttachmentsPanel from '../components/AttachmentsPanel.vue'
 import { useAuthStore } from '../stores/auth'
 
 const props = defineProps({ id: { type: String, required: true } })
@@ -347,6 +348,8 @@ onMounted(load)
         </div>
         <p class="text-xs text-gray-500">VLANs: u = untagged, t = tagged. Grün = Soll und Ist stimmen, gelb = Abweichung. Punkt: grün up, rot down, grau deaktiviert/nie beobachtet.</p>
       </section>
+
+      <AttachmentsPanel kind="devices" :id="device.id" />
 
       <DeviceAutomation v-if="!isPassthrough && meta?.infrastructure_types?.includes(device.type) !== false" ref="automation" :device-id="device.id" :customer-id="device.customer_id" :ports="device.ports" />
     </template>

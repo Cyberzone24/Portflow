@@ -68,6 +68,11 @@ class Device extends Model
         return $this->hasMany(LifecycleEvent::class)->orderBy('date');
     }
 
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Attachment::class);
+    }
+
     public function isPassthrough(): bool
     {
         return in_array($this->type, config('network.passthrough_types'), true);

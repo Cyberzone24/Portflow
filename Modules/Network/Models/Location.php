@@ -79,6 +79,11 @@ class Location extends Model
         return $this->hasMany(Device::class);
     }
 
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Attachment::class);
+    }
+
     /**
      * Kette vom Ort bis zur Wurzel (inkl. sich selbst), mit Zyklenschutz.
      *

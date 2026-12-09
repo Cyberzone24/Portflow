@@ -89,4 +89,19 @@ return [
     'stale_after_days' => 14,
 
     'trace_max_hops' => 16,
+
+    /*
+     * Anhänge an Geräten und Orten (Fotos, Datenblätter, Konfigurationen). Dateien liegen auf einem
+     * nicht öffentlichen Laufwerk und werden nur über die API mit Rechteprüfung ausgeliefert (DEV B-08).
+     */
+    'attachments' => [
+        'disk' => env('ATTACHMENTS_DISK', 'local'),
+        'max_kb' => (int) env('ATTACHMENTS_MAX_KB', 20480),
+        // Erlaubte Dateiendungen; SVG und HTML bewusst nicht (Skripte im Browser)
+        'extensions' => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'pdf', 'txt', 'log', 'csv', 'json', 'xml', 'yaml', 'yml', 'cfg', 'conf',
+            'zip', '7z', 'gz', 'tar', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'vsdx', 'drawio', 'pcap', 'pcapng'],
+        // Im Browser angezeigt (Vorschau); alles andere nur als Download
+        'inline_mimes' => ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'],
+        'per_object' => 100,
+    ],
 ];

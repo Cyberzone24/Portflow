@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Network\Http\Controllers\AddressingController;
+use Modules\Network\Http\Controllers\AttachmentController;
 use Modules\Network\Http\Controllers\ConnectionController;
 use Modules\Network\Http\Controllers\DeviceController;
 use Modules\Network\Http\Controllers\DeviceTemplateController;
@@ -51,6 +52,15 @@ Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->gr
     Route::get('ports/{port}/trace', [PortController::class, 'trace']);
     Route::get('ports/{port}/suggestions', [PortController::class, 'suggestions']);
     Route::post('ports/{port}/drift/accept', [WorkflowController::class, 'acceptDrift']);
+
+    // Anhänge (Fotos, Dokumente)
+    Route::get('devices/{device}/attachments', [AttachmentController::class, 'forDevice']);
+    Route::post('devices/{device}/attachments', [AttachmentController::class, 'storeForDevice']);
+    Route::get('locations/{location}/attachments', [AttachmentController::class, 'forLocation']);
+    Route::post('locations/{location}/attachments', [AttachmentController::class, 'storeForLocation']);
+    Route::get('attachments/{attachment}/file', [AttachmentController::class, 'file']);
+    Route::patch('attachments/{attachment}', [AttachmentController::class, 'update']);
+    Route::delete('attachments/{attachment}', [AttachmentController::class, 'destroy']);
 
     // Verbindungen
     Route::get('customers/{customer}/connections', [ConnectionController::class, 'index']);

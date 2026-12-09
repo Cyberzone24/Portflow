@@ -24,12 +24,13 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | SNMP | Switches ohne UniFi (z. B. Huawei) per SNMP v2c/v3 über den Sensor: Interfaces, VLANs, MAC-/ARP-Tabellen, LLDP, PoE, Modell/Seriennummer, Stacks |
 | Berichte | Ungenutzte Ports, Clients je Port, LLDP-Topologie gegen die Kabeldoku, unbekannte Interfaces, Lauf-Historie aller Sensor-Jobs |
 | Gerätevorlagen | Vorlagen für alle Kunden (aus einem Gerät oder neu), Standardports je Gerätetyp (z. B. Dose 2× RJ45, PDU mit C20-Eingang und C13-Abgängen), Verbindungsvorschläge mit freien Ports in Rack/Raum/Etage |
+| Anhänge | Fotos und Dokumente an Geräten und Orten: Upload per Auswahl, Ziehen oder Handykamera, Bildvorschau mit Betrachter, Download nur mit Rechten am Objekt |
 | Import/Export | Orte, VLANs, IP-Bereiche, WLANs, Geräte, Ports und Verbindungen je Kunde als CSV (je Bereich) oder JSON (gesamt); Import mit Vorschau, Fehlern je Zeile und alles-oder-nichts |
 | Datenübernahme | `portflow:import-legacy` übernimmt Bestandsdaten aus der alten Portflow-Datenbank (DEV/main) |
 | Automation | Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil (Huawei mit/ohne Commit, Cisco IOS), Vorschau, Warteschlange, Fehlerstrategien mit Rückbau, Host-Key-Prüfung |
 | Benachrichtigungen | Mail, Telegram und Eingang in der Oberfläche; Stufe und Kundenauswahl je Benutzer; Befunde, Abweichungen, verwaiste Ports, Abgleich- und Sensorfehler, Fehlversuche am eigenen Konto, Tageszusammenfassung |
 
-Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Anhänge, Ansichten).
+Noch nicht portiert: siehe Issues mit dem Label `rewrite` (u. a. Ansichten).
 
 ## Module
 
@@ -280,6 +281,24 @@ curl -H "Authorization: Bearer $TOKEN" -F file=@ports.csv -F entity=ports -F app
 - Ein Fehler in einer Zeile verwirft den ganzen Import, die Antwort nennt Zeile und Grund. Doppelte Zeilen in einer Datei sind ein Fehler.
 - Verbindungen: Ist- und Soll-Enden getrennt (`a_device`/`a_port` …, `expected_a_device`/`expected_a_port` …). Ein Port an einem Endgerät oder Switch darf nur ein Kabel haben; vorhandene Verbindungen ersetzt der Import nicht.
 - Jeder Import steht im Journal des Kunden.
+
+## Anhänge
+
+Fotos, Datenblätter, Pläne und Konfigurationen hängen an einem Gerät (Abschnitt *Anhänge* in der Geräteansicht) oder an einem Ort (Büroklammer in *Orte*).
+
+- Dateien liegen auf einem nicht öffentlichen Laufwerk (`ATTACHMENTS_DISK`, Standard `local` → `storage/app/private/attachments/<Kunde>/`, im Docker-Volume `storage`). Ausgeliefert wird nur über `GET /api/v1/attachments/{id}/file` mit derselben Rechteprüfung wie für das Gerät oder den Ort. Das behebt DEV B-08, wo Downloads mit 403 endeten.
+- Hochladen, Umbenennen und Löschen brauchen `network.write` und einen nicht archivierten Kunden. Leser mit Kundenzugriff dürfen ansehen und herunterladen.
+- Erlaubt sind Bilder (JPG, PNG, GIF, WebP, HEIC), PDF, Text- und Konfigurationsdateien, Office-Dokumente, Visio/draw.io, Archive und Paketmitschnitte. SVG und HTML sind gesperrt.
+- Nur Bilder und PDF werden im Browser angezeigt (Typ aus dem Dateiinhalt, nicht vom Browser), alles andere kommt als Download mit `nosniff`.
+- Größe: `ATTACHMENTS_MAX_KB` (Standard 20480). Für mehr auch `upload_max_filesize` und `post_max_size` in `docker/php.ini` erhöhen. Höchstens 100 Anhänge je Objekt.
+- Löschen eines Geräts oder Orts löscht seine Anhänge. Dateien, die nach dem Löschen eines Standorts übrig bleiben, entfernt `attachments:prune` jede Nacht (`--dry-run` zeigt nur an).
+- S3 statt lokal: Laufwerk `s3` in `config/filesystems.php` (`AWS_*`) und `ATTACHMENTS_DISK=s3`. Dafür braucht es zusätzlich das Paket `league/flysystem-aws-s3-v3`, das nicht im Abbild enthalten ist.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -F file=@rack.jpg -F description="Front" "$URL/api/v1/devices/$ID/attachments"
+curl -H "Authorization: Bearer $TOKEN" "$URL/api/v1/locations/$ID/attachments"
+curl -H "Authorization: Bearer $TOKEN" -OJ "$URL/api/v1/attachments/$AID/file?download=1"
+```
 
 ## Berichte
 

@@ -1,11 +1,12 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { Building, DoorOpen, Layers, Pencil, Plus, Server, Trash2 } from '@lucide/vue'
+import { Building, DoorOpen, Layers, Paperclip, Pencil, Plus, Server, Trash2 } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import { useAuthStore } from '../stores/auth'
 import { useNetworkMeta } from '../utils/network'
 import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
+import AttachmentsPanel from '../components/AttachmentsPanel.vue'
 
 const props = defineProps({ id: { type: String, required: true } })
 const auth = useAuthStore()
@@ -15,6 +16,7 @@ const locations = ref([])
 const sites = ref([])
 const error = ref('')
 const form = ref(null)
+const attachmentsOf = ref(null)
 const canEdit = computed(() => auth.can('network.write'))
 
 const ICONS = { building: Building, floor: Layers, room: DoorOpen, rack: Server }
@@ -66,7 +68,8 @@ async function save() {
   }
 }
 async function remove(l) {
-  if (!confirm(`„${l.path}“ löschen?`)) return
+  const extra = l.attachments_count ? ` Dabei werden ${l.attachments_count} Anhänge gelöscht.` : ''
+  if (!confirm(`„${l.path}“ löschen?${extra}`)) return
   try {
     await api.delete(`/api/v1/locations/${l.id}`)
     load()
@@ -128,19 +131,34 @@ onMounted(load)
       </form>
 
       <div class="card divide-y divide-gray-800 p-0">
-        <div v-for="l in locations" :key="l.id" class="flex items-center justify-between gap-2 px-4 py-2 hover:bg-gray-900/50">
-          <div class="flex min-w-0 items-center gap-2" :style="{ paddingLeft: `${depth(l) * 1.25}rem` }">
-            <component :is="ICONS[l.type]" class="h-4 w-4 shrink-0 text-gray-500" />
-            <RouterLink :to="{ name: 'customer-devices', params: { id }, query: { location_id: l.id } }" class="truncate hover:text-blue-400">{{ l.name }}</RouterLink>
-            <span class="text-xs text-gray-500">{{ meta?.location_types?.[l.type] }}<template v-if="l.rack_units"> · {{ l.rack_units }} HE</template></span>
-            <span v-if="l.devices_count" class="rounded bg-gray-800 px-1.5 text-xs text-gray-400">{{ l.devices_count }} Geräte</span>
+        <template v-for="l in locations" :key="l.id">
+          <div class="flex items-center justify-between gap-2 px-4 py-2 hover:bg-gray-900/50">
+            <div class="flex min-w-0 items-center gap-2" :style="{ paddingLeft: `${depth(l) * 1.25}rem` }">
+              <component :is="ICONS[l.type]" class="h-4 w-4 shrink-0 text-gray-500" />
+              <RouterLink :to="{ name: 'customer-devices', params: { id }, query: { location_id: l.id } }" class="truncate hover:text-blue-400">{{ l.name }}</RouterLink>
+              <span class="text-xs text-gray-500">{{ meta?.location_types?.[l.type] }}<template v-if="l.rack_units"> · {{ l.rack_units }} HE</template></span>
+              <span v-if="l.devices_count" class="rounded bg-gray-800 px-1.5 text-xs text-gray-400">{{ l.devices_count }} Geräte</span>
+            </div>
+            <div class="flex shrink-0 gap-1">
+              <button
+                class="flex items-center gap-1 rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white"
+                :class="attachmentsOf === l.id ? 'bg-gray-800 text-white' : ''"
+                title="Anhänge (Fotos, Pläne)"
+                @click="attachmentsOf = attachmentsOf === l.id ? null : l.id"
+              >
+                <Paperclip class="h-4 w-4" /><span v-if="l.attachments_count" class="text-xs">{{ l.attachments_count }}</span>
+              </button>
+              <template v-if="canEdit">
+                <button v-if="l.type !== 'rack'" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="Darin anlegen" @click="create(l)"><Plus class="h-4 w-4" /></button>
+                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" @click="edit(l)"><Pencil class="h-4 w-4" /></button>
+                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" @click="remove(l)"><Trash2 class="h-4 w-4" /></button>
+              </template>
+            </div>
           </div>
-          <div v-if="canEdit" class="flex shrink-0 gap-1">
-            <button v-if="l.type !== 'rack'" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="Darin anlegen" @click="create(l)"><Plus class="h-4 w-4" /></button>
-            <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" @click="edit(l)"><Pencil class="h-4 w-4" /></button>
-            <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" @click="remove(l)"><Trash2 class="h-4 w-4" /></button>
+          <div v-if="attachmentsOf === l.id" class="bg-gray-950/40 px-4 py-3">
+            <AttachmentsPanel kind="locations" :id="l.id" @count="(n) => (l.attachments_count = n)" />
           </div>
-        </div>
+        </template>
         <p v-if="!locations.length" class="px-4 py-3 text-sm text-gray-500">Noch keine Orte.</p>
       </div>
     </div>

@@ -13,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Customers\Models\Customer;
 use Modules\Network\Http\Resources\DevicePortResource;
 use Modules\Network\Http\Resources\DeviceResource;
+use Modules\Network\Models\Attachment;
 use Modules\Network\Models\Connection;
 use Modules\Network\Models\Device;
 use Modules\Network\Models\DeviceTemplate;
@@ -62,7 +63,7 @@ class DeviceController extends Controller
     public function show(Request $request, Device $device): JsonResponse
     {
         $this->authorize('view', $device);
-        $device->load(['location', 'ports.vlans', 'ports.neighbors', 'ports.nodes', 'lifecycleEvents'])->loadCount('ports');
+        $device->load(['location', 'ports.vlans', 'ports.neighbors', 'ports.nodes', 'lifecycleEvents'])->loadCount(['ports', 'attachments']);
         $links = $this->portLinks($device->ports->pluck('id')->all());
 
         $data = (new DeviceResource($device))->resolve($request);
@@ -176,6 +177,7 @@ class DeviceController extends Controller
                 ->where(fn ($q) => $q->whereIn('port_a_id', $portIds)->orWhereIn('port_b_id', $portIds)
                     ->orWhereIn('expected_port_a_id', $portIds)->orWhereIn('expected_port_b_id', $portIds))
                 ->get()->each->delete();
+            Attachment::query()->where('device_id', $device->id)->get()->each->delete();
             $device->delete();
         });
 

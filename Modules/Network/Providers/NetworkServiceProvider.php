@@ -4,9 +4,12 @@ namespace Modules\Network\Providers;
 
 use App\Models\User;
 use App\Support\ModuleServiceProvider;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
 use Modules\Customers\Models\Customer;
 use Modules\Network\Console\ImportLegacyCommand;
+use Modules\Network\Console\PruneAttachmentsCommand;
+use Modules\Network\Models\Attachment;
 use Modules\Network\Models\Connection;
 use Modules\Network\Models\Device;
 use Modules\Network\Models\DevicePort;
@@ -22,15 +25,19 @@ class NetworkServiceProvider extends ModuleServiceProvider
 
     protected string $configKey = 'network';
 
-    protected array $commands = [ImportLegacyCommand::class];
+    protected array $commands = [ImportLegacyCommand::class, PruneAttachmentsCommand::class];
 
     public function boot(): void
     {
         parent::boot();
-        foreach ([Location::class, Device::class, DevicePort::class, Connection::class, Vlan::class, IpRange::class, Wlan::class] as $model) {
+        foreach ([Location::class, Device::class, DevicePort::class, Connection::class, Vlan::class, IpRange::class, Wlan::class, Attachment::class] as $model) {
             Gate::policy($model, NetworkObjectPolicy::class);
         }
         // Netzwerkdoku eines Kunden bearbeiten (anlegen, Workflows)
         Gate::define('editNetwork', fn (User $user, Customer $customer) => NetworkObjectPolicy::canEdit($user, $customer));
+
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+            $schedule->command('attachments:prune')->dailyAt('03:40')->name('attachments-prune')->withoutOverlapping(60);
+        });
     }
 }
