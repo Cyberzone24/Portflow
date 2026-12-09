@@ -10,6 +10,7 @@ import ErrorBox from '../components/ErrorBox.vue'
 import Pager from '../components/Pager.vue'
 import ColumnPicker from '../components/ColumnPicker.vue'
 import { useColumns } from '../utils/columns'
+import RackElevation from '../components/RackElevation.vue'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
@@ -72,6 +73,8 @@ function presetFor(type) {
   return (meta.value?.default_ports?.[type] || []).map((g) => ({ count: g.count, prefix: g.prefix ?? '', start: g.start ?? 1, pad: g.pad ?? 0, type: g.type || 'rj45' }))
 }
 const template = computed(() => templates.value.find((t) => t.id === form.value?.template_id))
+// Ort ist ein Rack → 2D-Rack zum Auswählen der HE (#57)
+const formRack = computed(() => locations.value.find((l) => l.id === form.value?.location_id && l.type === 'rack') || null)
 watch(() => form.value?.type, (t, old) => { if (form.value && old && t !== old && !template.value) form.value.groups = presetFor(t) })
 watch(template, (t) => {
   if (!t || !form.value) return
@@ -130,49 +133,54 @@ onMounted(async () => {
         <button v-if="canEdit" class="btn-primary" @click="create"><Plus class="h-4 w-4" /> Gerät</button>
       </div>
 
-      <form v-if="form" class="card space-y-3" @submit.prevent="save">
-        <div v-if="templates.length" class="md:w-1/2">
-          <label class="label">Vorlage</label>
-          <select v-model="form.template_id" class="input">
-            <option value="">– ohne Vorlage –</option>
-            <option v-for="t in templates" :key="t.id" :value="t.id">{{ t.name }} ({{ meta?.device_types?.[t.type] || t.type }}, {{ t.ports_count }} Ports)</option>
-          </select>
-        </div>
-        <div class="grid gap-3 md:grid-cols-4">
-          <div><label class="label">Name</label><input v-model="form.name" class="input" required placeholder="z. B. SW-EG-01" /></div>
-          <div>
-            <label class="label">Typ</label>
-            <select v-model="form.type" class="input"><option v-for="(text, key) in meta?.device_types" :key="key" :value="key">{{ text }}</option></select>
-          </div>
-          <div class="md:col-span-2">
-            <label class="label">Ort</label>
-            <select v-model="form.location_id" class="input">
-              <option :value="null">– ohne Ort –</option>
-              <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.path }}</option>
+      <form v-if="form" class="card flex flex-col gap-4 lg:flex-row" @submit.prevent="save">
+        <div class="min-w-0 flex-1 space-y-3">
+          <div v-if="templates.length" class="md:w-1/2">
+            <label class="label">Vorlage</label>
+            <select v-model="form.template_id" class="input">
+              <option value="">– ohne Vorlage –</option>
+              <option v-for="t in templates" :key="t.id" :value="t.id">{{ t.name }} ({{ meta?.device_types?.[t.type] || t.type }}, {{ t.ports_count }} Ports)</option>
             </select>
           </div>
-          <div><label class="label">Modell</label><input v-model="form.model" class="input" /></div>
-          <div><label class="label">MAC</label><input v-model="form.mac_address" class="input" placeholder="optional" /></div>
-          <div><label class="label">Rack: unterste HE</label><input v-model.number="form.rack_position" type="number" min="1" max="60" class="input" /></div>
-          <div><label class="label">Höhe (HE)</label><input v-model.number="form.rack_units" type="number" min="1" max="60" class="input" /></div>
-        </div>
-        <p v-if="template" class="text-sm text-gray-400">Ports aus der Vorlage: {{ template.ports.map((p) => p.name).slice(0, 6).join(', ') }}{{ template.ports_count > 6 ? ` … (${template.ports_count})` : '' }}</p>
-        <div v-else>
-          <label class="label">Ports</label>
-          <div v-for="(g, i) in form.groups" :key="i" class="mb-2 flex flex-wrap items-center gap-2 text-sm">
-            <input v-model.number="g.count" type="number" min="0" max="512" class="input w-20" title="Anzahl" />
-            <span class="text-gray-500">× Präfix</span><input v-model="g.prefix" class="input w-32" placeholder="z. B. 1.4/G." />
-            <span class="text-gray-500">ab</span><input v-model.number="g.start" type="number" min="0" class="input w-20" />
-            <span class="text-gray-500">Stellen</span><input v-model.number="g.pad" type="number" min="0" max="4" class="input w-16" />
-            <select v-model="g.type" class="input w-auto"><option v-for="(text, key) in meta?.port_types" :key="key" :value="key">{{ text }}</option></select>
-            <span class="text-xs text-gray-500">→ {{ g.prefix }}{{ String(g.start).padStart(g.pad || 0, '0') }} …</span>
-            <button type="button" class="text-xs text-gray-500 hover:text-red-400" @click="form.groups.splice(i, 1)">entfernen</button>
+          <div class="grid gap-3 md:grid-cols-4">
+            <div><label class="label">Name</label><input v-model="form.name" class="input" required placeholder="z. B. SW-EG-01" /></div>
+            <div>
+              <label class="label">Typ</label>
+              <select v-model="form.type" class="input"><option v-for="(text, key) in meta?.device_types" :key="key" :value="key">{{ text }}</option></select>
+            </div>
+            <div class="md:col-span-2">
+              <label class="label">Ort</label>
+              <select v-model="form.location_id" class="input">
+                <option :value="null">– ohne Ort –</option>
+                <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.path }}</option>
+              </select>
+            </div>
+            <div><label class="label">Modell</label><input v-model="form.model" class="input" /></div>
+            <div><label class="label">MAC</label><input v-model="form.mac_address" class="input" placeholder="optional" /></div>
+            <div><label class="label">Rack: unterste HE</label><input v-model.number="form.rack_position" type="number" min="1" max="60" class="input" /></div>
+            <div><label class="label">Höhe (HE)</label><input v-model.number="form.rack_units" type="number" min="1" max="60" class="input" /></div>
           </div>
-          <button type="button" class="text-sm text-blue-400 hover:text-blue-300" @click="form.groups.push({ count: 2, prefix: 'SFP ', start: 1, pad: 0, type: 'sfp' })">+ weitere Portgruppe (z. B. SFP)</button>
+          <p v-if="template" class="text-sm text-gray-400">Ports aus der Vorlage: {{ template.ports.map((p) => p.name).slice(0, 6).join(', ') }}{{ template.ports_count > 6 ? ` … (${template.ports_count})` : '' }}</p>
+          <div v-else>
+            <label class="label">Ports</label>
+            <div v-for="(g, i) in form.groups" :key="i" class="mb-2 flex flex-wrap items-center gap-2 text-sm">
+              <input v-model.number="g.count" type="number" min="0" max="512" class="input w-20" title="Anzahl" />
+              <span class="text-gray-500">× Präfix</span><input v-model="g.prefix" class="input w-32" placeholder="z. B. 1.4/G." />
+              <span class="text-gray-500">ab</span><input v-model.number="g.start" type="number" min="0" class="input w-20" />
+              <span class="text-gray-500">Stellen</span><input v-model.number="g.pad" type="number" min="0" max="4" class="input w-16" />
+              <select v-model="g.type" class="input w-auto"><option v-for="(text, key) in meta?.port_types" :key="key" :value="key">{{ text }}</option></select>
+              <span class="text-xs text-gray-500">→ {{ g.prefix }}{{ String(g.start).padStart(g.pad || 0, '0') }} …</span>
+              <button type="button" class="text-xs text-gray-500 hover:text-red-400" @click="form.groups.splice(i, 1)">entfernen</button>
+            </div>
+            <button type="button" class="text-sm text-blue-400 hover:text-blue-300" @click="form.groups.push({ count: 2, prefix: 'SFP ', start: 1, pad: 0, type: 'sfp' })">+ weitere Portgruppe (z. B. SFP)</button>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" class="btn-secondary" @click="form = null">Abbrechen</button>
+            <button class="btn-primary">Anlegen</button>
+          </div>
         </div>
-        <div class="flex justify-end gap-2">
-          <button type="button" class="btn-secondary" @click="form = null">Abbrechen</button>
-          <button class="btn-primary">Anlegen</button>
+        <div v-if="formRack" class="shrink-0 lg:w-80">
+          <RackElevation :rack-id="formRack.id" :units="form.rack_units || 1" :position="form.rack_position" :device-name="form.name" compact @pick="(u) => (form.rack_position = u)" />
         </div>
       </form>
 

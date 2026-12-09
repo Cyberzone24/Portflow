@@ -78,17 +78,25 @@ class TracePortviewDriftTest extends TestCase
 
     public function test_portview_shows_complete_partial_and_unlinked_chains(): void
     {
+        // Untagged-VLAN am Switch-Port: Ist vor Soll (#26)
+        $this->port($this->switch, 'Port 1')->vlans()->createMany([
+            ['vlan' => 10, 'tagged' => false, 'is_expected' => true],
+            ['vlan' => 20, 'tagged' => false, 'is_expected' => false],
+        ]);
+        $this->port($this->switch, 'Port 2')->vlans()->create(['vlan' => 30, 'tagged' => false, 'is_expected' => true]);
         $rows = collect($this->getJson("/api/v1/customers/{$this->customer->id}/portview")->assertOk()->json('data'));
 
         $complete = $rows->firstWhere('outlet.name', '1.4/G.15');
         $this->assertSame('complete', $complete['state']);
         $this->assertSame('1.4/G.15', $complete['patchpanel']['name']);
         $this->assertSame('Port 1', $complete['switch']['name']);
+        $this->assertSame(20, $complete['switch']['vlan']);
         $this->assertSame('NB-Meier', $complete['end_device']['device']['name']);
 
         $partial = $rows->first(fn ($r) => ($r['patchpanel']['name'] ?? null) === '1.4/G.13');
         $this->assertSame('partial', $partial['state']);
         $this->assertSame('Port 2', $partial['switch']['name'], 'B-12: Teilkette zeigt PP und Switch');
+        $this->assertSame(30, $partial['switch']['vlan']);
 
         $this->assertSame('unlinked', $rows->firstWhere('outlet.name', '1.4/G.16')['state']);
 

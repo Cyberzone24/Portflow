@@ -34,6 +34,7 @@ Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->gr
     Route::get('customers/{customer}/locations', [LocationController::class, 'index']);
     Route::post('customers/{customer}/locations', [LocationController::class, 'store']);
     Route::get('locations/{location}', [LocationController::class, 'show']);
+    Route::get('locations/{location}/rack', [LocationController::class, 'rack']);
     Route::patch('locations/{location}', [LocationController::class, 'update']);
     Route::delete('locations/{location}', [LocationController::class, 'destroy']);
 

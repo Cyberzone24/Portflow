@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Customers\Models\Customer;
 use Modules\Network\Http\Resources\LocationResource;
 use Modules\Network\Models\Attachment;
+use Modules\Network\Models\Device;
 use Modules\Network\Models\Location;
 use Modules\Network\Services\NetworkGraph;
 
@@ -43,6 +44,33 @@ class LocationController extends Controller
         $location->path_label = $location->path();
 
         return new LocationResource($location->loadCount(['devices', 'attachments']));
+    }
+
+    /** Rack-Belegung für die 2D-Ansicht: Geräte mit HE, Geräte ohne Position, Gewicht und Traglast */
+    public function rack(Location $location): JsonResponse
+    {
+        $this->authorize('view', $location);
+        abort_unless($location->type === Location::RACK, 422, 'Nur Racks haben eine Belegung.');
+        $devices = Device::query()->where('location_id', $location->id)
+            ->orderByDesc('rack_position')->orderBy('name')
+            ->get(['id', 'name', 'type', 'status', 'manufacturer', 'model', 'rack_position', 'rack_units', 'weight_kg', 'stack_group', 'stack_unit']);
+        $row = fn (Device $d) => $d->only(['id', 'name', 'type', 'status', 'manufacturer', 'model', 'rack_position', 'rack_units', 'stack_group', 'stack_unit'])
+            + ['weight_kg' => $d->weight_kg !== null ? (float) $d->weight_kg : null];
+        [$placed, $unplaced] = $devices->partition(fn (Device $d) => $d->rack_position !== null);
+        $used = $placed->sum(fn (Device $d) => $d->rack_units ?: 1);
+
+        return response()->json(['data' => [
+            'id' => $location->id,
+            'name' => $location->name,
+            'path' => $location->path(),
+            'rack_units' => $location->rack_units,
+            'max_load_kg' => $location->max_load_kg !== null ? (float) $location->max_load_kg : null,
+            'load_kg' => round((float) $devices->sum('weight_kg'), 2),
+            'used_units' => $used,
+            'devices' => $placed->values()->map($row),
+            'unplaced' => $unplaced->values()->map($row),
+            'can_edit' => request()->user()->can('update', $location),
+        ]]);
     }
 
     public function store(Request $request, Customer $customer): JsonResponse

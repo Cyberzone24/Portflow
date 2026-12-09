@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Cable, ChevronDown, ChevronRight, Copy, Pencil, Plus, Terminal, Trash2, TriangleAlert, Unplug } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
@@ -9,6 +9,8 @@ import TracePanel from '../components/TracePanel.vue'
 import DeviceAutomation from '../components/DeviceAutomation.vue'
 import ConnectPanel from '../components/ConnectPanel.vue'
 import AttachmentsPanel from '../components/AttachmentsPanel.vue'
+import PortFaceplate from '../components/PortFaceplate.vue'
+import RackElevation from '../components/RackElevation.vue'
 import { useAuthStore } from '../stores/auth'
 
 const props = defineProps({ id: { type: String, required: true } })
@@ -64,6 +66,13 @@ function toggle(port) {
   open.value = open.value === port.id ? null : port.id
   portForm.value = null
 }
+// Klick in der Frontansicht: Port aufklappen und hinscrollen
+function selectPort(port) {
+  open.value = port.id
+  portForm.value = null
+  nextTick(() => document.getElementById(`port-${port.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+}
+const editRack = computed(() => locations.value.find((l) => l.id === editForm.value?.location_id && l.type === 'rack') || null)
 
 // --- Gerät bearbeiten
 const EDIT_FIELDS = ['name', 'type', 'status', 'location_id', 'rack_position', 'rack_units', 'weight_kg', 'manufacturer', 'model', 'serial', 'asset_tag', 'mac_address', 'mgmt_ip', 'firmware', 'stack_group', 'stack_unit', 'description']
@@ -228,8 +237,13 @@ onMounted(load)
         <div><label class="label">Stack-Gruppe</label><input v-model="editForm.stack_group" class="input" /></div>
         <div><label class="label">Stack-Einheit</label><input v-model.number="editForm.stack_unit" type="number" min="1" max="16" class="input" /></div>
         <textarea v-model="editForm.description" class="input md:col-span-4" rows="2" placeholder="Beschreibung" />
+        <div v-if="editRack" class="md:col-span-2 lg:col-span-1">
+          <RackElevation :rack-id="editRack.id" :units="editForm.rack_units || 1" :position="editForm.rack_position" :device-id="device.id" :device-name="editForm.name" compact @pick="(u) => (editForm.rack_position = u)" />
+        </div>
         <div class="flex justify-end gap-2 md:col-span-4"><button type="button" class="btn-secondary" @click="editForm = null">Abbrechen</button><button class="btn-primary">Speichern</button></div>
       </form>
+
+      <PortFaceplate v-if="device.ports.length > 1" :ports="device.ports" :customer-id="device.customer_id" :selected="open" :passive="isPassthrough" @select="selectPort" />
 
       <section class="space-y-2">
         <div class="flex items-center justify-between">
@@ -252,7 +266,7 @@ onMounted(load)
             </thead>
             <tbody class="divide-y divide-gray-800">
               <template v-for="port in device.ports" :key="port.id">
-                <tr class="cursor-pointer hover:bg-gray-900/50" :class="open === port.id && 'bg-gray-900/60'" @click="toggle(port)">
+                <tr :id="`port-${port.id}`" class="cursor-pointer hover:bg-gray-900/50" :class="open === port.id && 'bg-gray-900/60'" @click="toggle(port)">
                   <td class="px-2 py-2 text-gray-500"><component :is="open === port.id ? ChevronDown : ChevronRight" class="h-4 w-4" /></td>
                   <td class="whitespace-nowrap px-3 py-2">
                     <span class="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" :class="operClass(port)" :title="operTitle(port)" />

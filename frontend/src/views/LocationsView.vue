@@ -1,12 +1,13 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { Building, DoorOpen, Layers, Paperclip, Pencil, Plus, Server, Trash2 } from '@lucide/vue'
+import { Building, DoorOpen, Layers, Paperclip, Pencil, Plus, Rows3, Server, Trash2 } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import { useAuthStore } from '../stores/auth'
 import { useNetworkMeta } from '../utils/network'
 import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
 import AttachmentsPanel from '../components/AttachmentsPanel.vue'
+import RackElevation from '../components/RackElevation.vue'
 
 const props = defineProps({ id: { type: String, required: true } })
 const auth = useAuthStore()
@@ -17,6 +18,7 @@ const sites = ref([])
 const error = ref('')
 const form = ref(null)
 const attachmentsOf = ref(null)
+const rackOf = ref(null)
 const canEdit = computed(() => auth.can('network.write'))
 
 const ICONS = { building: Building, floor: Layers, room: DoorOpen, rack: Server }
@@ -141,6 +143,15 @@ onMounted(load)
             </div>
             <div class="flex shrink-0 gap-1">
               <button
+                v-if="l.type === 'rack'"
+                class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white"
+                :class="rackOf === l.id ? 'bg-gray-800 text-white' : ''"
+                title="Rack-Ansicht"
+                @click="rackOf = rackOf === l.id ? null : l.id"
+              >
+                <Rows3 class="h-4 w-4" />
+              </button>
+              <button
                 class="flex items-center gap-1 rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white"
                 :class="attachmentsOf === l.id ? 'bg-gray-800 text-white' : ''"
                 title="Anhänge (Fotos, Pläne)"
@@ -154,6 +165,9 @@ onMounted(load)
                 <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" @click="remove(l)"><Trash2 class="h-4 w-4" /></button>
               </template>
             </div>
+          </div>
+          <div v-if="rackOf === l.id" class="bg-gray-950/40 px-4 py-3">
+            <div class="max-w-xl"><RackElevation :rack-id="l.id" /></div>
           </div>
           <div v-if="attachmentsOf === l.id" class="bg-gray-950/40 px-4 py-3">
             <AttachmentsPanel kind="locations" :id="l.id" @count="(n) => (l.attachments_count = n)" />

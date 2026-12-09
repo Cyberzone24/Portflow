@@ -81,3 +81,31 @@ export const SEVERITY = {
 }
 
 export const FINDING_STATUS = { open: 'Offen', accepted: 'Akzeptiert', fixed: 'Behoben' }
+
+// VLAN-Farben: eigene Farbe aus „Netze“, sonst fest aus der VLAN-ID abgeleitet (gleiches VLAN = gleiche Farbe)
+const VLAN_PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6', '#ef4444', '#84cc16', '#f97316', '#06b6d4', '#6366f1', '#eab308']
+export function vlanColor(vid, directory = {}) {
+  return directory[vid]?.color || VLAN_PALETTE[(Number(vid) * 7) % VLAN_PALETTE.length]
+}
+
+// VLAN-Verzeichnis je Kunde (vid → {name, color}); bei jedem Aufruf neu geladen, bis dahin der letzte Stand
+const vlanDirectories = {}
+export function useVlanDirectory(customerId) {
+  const dir = (vlanDirectories[customerId] ??= ref({}))
+  api
+    .get(`/api/v1/customers/${customerId}/vlans`)
+    .then(({ data }) => {
+      const map = {}
+      for (const v of data.data) map[v.vid] ??= { name: v.name, color: v.color }
+      dir.value = map
+    })
+    .catch(() => {})
+  return dir
+}
+
+/** Untagged-VLAN eines Ports: Ist, falls beobachtet, sonst Soll */
+export function untaggedVlan(port) {
+  const pick = (list) => (list || []).find((v) => !v.tagged)?.vlan ?? null
+  const observed = port.observed?.vlans || []
+  return observed.length ? pick(observed) : pick(port.expected?.vlans)
+}

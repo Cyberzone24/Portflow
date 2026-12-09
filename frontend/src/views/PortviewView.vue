@@ -3,12 +3,13 @@ import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
-import { STATE_LABELS, pageInfo } from '../utils/network'
+import { pageInfo, STATE_LABELS, useVlanDirectory, vlanColor } from '../utils/network'
 import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
 import Pager from '../components/Pager.vue'
 
 const props = defineProps({ id: { type: String, required: true } })
+const vlans = useVlanDirectory(props.id)
 const route = useRoute()
 const router = useRouter()
 
@@ -93,6 +94,7 @@ onMounted(async () => {
               <td class="px-3 py-2">
                 <template v-if="r.switch">
                   <RouterLink :to="{ name: 'device', params: { id: r.switch.device.id }, query: { port: r.switch.id } }" class="hover:text-blue-400">{{ r.switch.device.name }} · {{ r.switch.name }}</RouterLink>
+                  <span v-if="r.switch.vlan" class="ml-1.5 rounded px-1.5 py-0.5 text-xs font-medium text-white" :style="{ background: vlanColor(r.switch.vlan, vlans) }" :title="vlans[r.switch.vlan]?.name || `VLAN ${r.switch.vlan}`">{{ r.switch.vlan }}</span>
                   <span v-if="r.switch.oper_status" class="ml-1 inline-block h-2 w-2 rounded-full" :class="r.switch.oper_status === 'up' ? 'bg-green-500' : 'bg-red-500/70'" :title="r.switch.oper_status" />
                 </template>
                 <span v-else class="text-gray-600">–</span>

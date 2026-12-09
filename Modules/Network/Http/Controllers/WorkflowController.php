@@ -9,6 +9,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\Rule;
 use Modules\Customers\Models\Customer;
 use Modules\Network\Models\DevicePort;
+use Modules\Network\Models\DevicePortVlan;
 use Modules\Network\Models\JournalEntry;
 use Modules\Network\Models\LifecycleEvent;
 use Modules\Network\Models\Location;
@@ -77,8 +78,20 @@ class WorkflowController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
         $rows = (new Portview(NetworkGraph::forCustomer($customer->id)))->rows($data);
+        $result = $this->paginate($rows, $data);
 
-        return response()->json($this->paginate($rows, $data));
+        // Untagged-VLAN am Switch-Port (Ist vor Soll) für die Färbung (#26)
+        $switchPorts = array_values(array_filter(array_map(fn ($r) => $r['switch']['id'] ?? null, $result['data'])));
+        $untagged = $switchPorts === [] ? collect() : DevicePortVlan::query()->whereIn('device_port_id', $switchPorts)
+            ->where('tagged', false)->orderBy('is_expected')->get()->groupBy('device_port_id');
+        foreach ($result['data'] as &$row) {
+            if (isset($row['switch']['id'])) {
+                $row['switch']['vlan'] = $untagged->get($row['switch']['id'])?->first()?->vlan;
+            }
+        }
+        unset($row);
+
+        return response()->json($result);
     }
 
     public function drift(Request $request, Customer $customer): JsonResponse
