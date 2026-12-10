@@ -16,6 +16,8 @@ import { useAuthStore } from '../stores/auth'
 import CustomFieldInputs from '../components/CustomFieldInputs.vue'
 import CustomFieldValues from '../components/CustomFieldValues.vue'
 import { customForm, customPayload, fieldsFor } from '../utils/customFields'
+import ExpertDetails from '../components/ExpertDetails.vue'
+import { useExpert } from '../utils/expert'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
@@ -35,6 +37,17 @@ const connecting = ref(null)
 const reloads = ref(0)
 const notice = ref('')
 const auth = useAuthStore()
+const expert = useExpert()
+// Rohdaten ohne die (große) Portliste; jeder Port hat seine eigenen im aufgeklappten Bereich
+const deviceRaw = computed(() => device.value && Object.fromEntries(Object.entries(device.value).filter(([k]) => k !== 'ports')))
+const portIds = (port) => [
+  ['Port-ID', port.id],
+  ['Extern (ifIndex/UniFi)', port.observed.external_id],
+  ['Ist-Name', port.observed.name],
+  ['Zuletzt beobachtet', port.observed.observed_at && formatDate(port.observed.observed_at)],
+  ['Zuletzt aktiv', port.observed.last_active_on],
+  ['Sortierung', port.sort],
+]
 
 const canEdit = computed(() => device.value?.can?.update)
 const deviceFields = computed(() => fieldsFor(device.value?.customer_id, 'device'))
@@ -254,6 +267,12 @@ onMounted(load)
         </div>
       </div>
 
+      <ExpertDetails
+        v-if="expert"
+        :ids="[['Geräte-ID', device.id], ['Kunden-ID', device.customer_id], ['Standort-ID', device.site_id], ['Ort-ID', device.location_id], ['Soll-Ort-ID', device.expected_location_id], ['Quelle', device.source], ['Externe ID', device.external_id], ['Cybertools-ID', device.cybertools_device_id], ['Angelegt', formatDate(device.created_at)], ['Geändert', formatDate(device.updated_at)], ['Zuletzt gesehen', device.last_observed_at && formatDate(device.last_observed_at)], ['API', `/api/v1/devices/${device.id}`]]"
+        :raw="deviceRaw"
+      />
+
       <form v-if="editForm" class="card grid gap-3 md:grid-cols-4" @submit.prevent="saveDevice">
         <div><label class="label">Name</label><input v-model="editForm.name" class="input" required /></div>
         <div><label class="label">Typ</label><select v-model="editForm.type" class="input"><option v-for="(t, k) in meta?.device_types" :key="k" :value="k">{{ t }}</option></select></div>
@@ -418,6 +437,7 @@ onMounted(load)
                         <div class="flex gap-2"><button type="button" class="btn-secondary" @click="portForm = null">Abbrechen</button><button class="btn-primary">Speichern</button></div>
                       </div>
                     </form>
+                    <ExpertDetails v-if="expert" compact title="Technische Details zum Port" :ids="portIds(port)" :raw="port" />
                   </td>
                 </tr>
               </template>

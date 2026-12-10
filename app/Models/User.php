@@ -77,7 +77,7 @@ class User extends Authenticatable
     /** Einstellungen der Oberfläche mit Standardwerten */
     public function preferences(): array
     {
-        return array_replace(['theme' => 'dark', 'timezone' => null, 'columns' => []], $this->preferences ?? []);
+        return array_replace(['theme' => 'dark', 'timezone' => null, 'columns' => [], 'expert' => false], $this->preferences ?? []);
     }
 
     public function scopeActive(Builder $query): Builder

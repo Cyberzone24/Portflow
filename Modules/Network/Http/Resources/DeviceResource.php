@@ -47,6 +47,7 @@ class DeviceResource extends JsonResource
                 'id' => $e->id, 'event' => $e->event, 'date' => $e->date->toDateString(), 'note' => $e->note,
             ])),
             'can' => ['update' => $request->user()?->can('update', $this->resource) ?? false],
+            'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

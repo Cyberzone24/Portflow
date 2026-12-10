@@ -13,7 +13,7 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Grundgerüst | Laravel 12, PHP 8.4, nwidart-Module, PostgreSQL, Vue 3 + Vite + Tailwind 4 + Pinia, Docker (FrankenPHP: web, queue, scheduler, db), CI |
 | Anmeldung | FreeIPA per LdapRecord (gleiche Konten wie Cybertools), FreeIPA-Gruppen → Rollen, lokales Notfall-Admin-Konto, API-Tokens (`read`/`write`) |
 | Rechte | Rollen Administrator, Techniker, Leser sowie eigene Rollen. Kundenzugriff je Benutzer einschränkbar. Verwaltung in der Oberfläche. Alle Änderungen landen im Aktivitätsprotokoll. |
-| Konto | Design hell/dunkel/System, Zeitzone, Spaltenauswahl je Tabelle, Passwort lokaler Konten, Benachrichtigungen |
+| Konto | Design hell/dunkel/System, Zeitzone, Spaltenauswahl je Tabelle, Expertenmodus, Passwort lokaler Konten, Benachrichtigungen |
 | Kunden und Standorte | Kunden kommen aus Cybertools, sonst lokal. Mehrere Standorte je Kunde, der Hauptstandort wird aus der Kundenanschrift angelegt. |
 | Cybertools | Abgleich alle 15 min: Kunden, Verträge (→ Leistungsmerkmale), Inventar mit MACs. Doku-Link je Kunde wird in Cybertools gesetzt. |
 | Netzwerk | Gebäude/Etagen/Räume/Racks, Geräte mit Ports (Patchpanel/Switch in einem Schritt), Verbindungen, Dose erfassen (`record_link`), Kabelverfolgung, Topologie als Raster-Grafik, Portview, Soll/Ist-Abweichungen (Drift), Journal, Suche (auch Client-MAC) |
@@ -76,6 +76,10 @@ vendor/bin/pint                              # Code-Stil
 
 Oberfläche:
 
+- **Expertenmodus** (Konto → Darstellung, je Benutzer):
+  - Gerät und Port zeigen „Technische Details“: IDs zum Kopieren (für API und CLI), Quelle, externe ID (ifIndex/UniFi), Zeitstempel und die Rohdaten der API als JSON.
+  - Das Journal zeigt Vorgang, Objekt-ID und gespeicherte Daten.
+  - Die Geräteliste bietet zusätzlich die Spalten ID, Externe ID und Geändert an.
 - **Symbol-Knöpfe**: Jeder Knopf oder Link, der nur ein Symbol zeigt, braucht `title` (Tooltip) und `aria-label` (Screenreader). `npm run check:labels` in `frontend/` prüft das, die CI auch.
 - **Abgeschnittener Text** (`truncate`) zeigt den vollen Text als Tooltip, ohne eigenes `:title`.
 - **Bewegung**: Ansichtswechsel, Handy-Menü, aufklappende Formulare und Details blenden kurz ein (unter 200 ms). Bei „Bewegung reduzieren“ im Betriebssystem bleibt alles still.

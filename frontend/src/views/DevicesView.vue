@@ -13,6 +13,7 @@ import { useColumns } from '../utils/columns'
 import RackElevation from '../components/RackElevation.vue'
 import CustomFieldInputs from '../components/CustomFieldInputs.vue'
 import { customForm, customPayload, fieldsFor, formatCustom } from '../utils/customFields'
+import { useExpert } from '../utils/expert'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
@@ -27,6 +28,7 @@ const error = ref('')
 const form = ref(null)
 const canEdit = computed(() => auth.can('network.write'))
 const customFields = computed(() => fieldsFor(props.id, 'device'))
+const expert = useExpert()
 const columns = useColumns('devices', () => [
   { key: 'name', label: 'Name', fixed: true },
   { key: 'type', label: 'Typ' },
@@ -39,6 +41,14 @@ const columns = useColumns('devices', () => [
   { key: 'ports', label: 'Ports' },
   { key: 'source', label: 'Quelle' },
   { key: 'last_observed', label: 'Zuletzt gesehen' },
+  // Expertenmodus (#39): technische Spalten, anfangs ausgeblendet
+  ...(expert.value
+    ? [
+        { key: 'id', label: 'ID', default: false },
+        { key: 'external_id', label: 'Externe ID', default: false },
+        { key: 'updated', label: 'Geändert', default: false },
+      ]
+    : []),
   // Eigene Felder (#59): „In der Liste zeigen“ = anfangs sichtbar
   ...customFields.value.map((f) => ({ key: `cf:${f.key}`, label: f.label, default: f.show_in_list, field: f })),
 ])
@@ -229,6 +239,9 @@ onMounted(async () => {
               <td v-if="columns.show('ports')" class="px-4 py-2 text-gray-400">{{ d.ports_count }}</td>
               <td v-if="columns.show('source')" class="px-4 py-2 text-gray-400">{{ label(SOURCE_LABELS, d.source) }}</td>
               <td v-if="columns.show('last_observed')" class="px-4 py-2 text-gray-400">{{ formatDate(d.last_observed_at) }}</td>
+              <td v-if="columns.show('id')" class="select-all px-4 py-2 font-mono text-xs text-gray-400" @click.stop>{{ d.id }}</td>
+              <td v-if="columns.show('external_id')" class="px-4 py-2 font-mono text-xs text-gray-400">{{ d.external_id || '–' }}</td>
+              <td v-if="columns.show('updated')" class="px-4 py-2 text-gray-400">{{ formatDate(d.updated_at) }}</td>
               <template v-for="c in columns.defs.filter((c) => c.field && columns.show(c.key))" :key="c.key">
                 <td class="px-4 py-2 text-gray-400">{{ formatCustom(c.field, d.custom?.[c.field.key]) ?? '–' }}</td>
               </template>

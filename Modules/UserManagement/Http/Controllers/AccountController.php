@@ -20,12 +20,13 @@ class AccountController extends Controller
             'theme' => ['sometimes', Rule::in(self::THEMES)],
             'timezone' => ['sometimes', 'nullable', 'timezone:all'],
             'columns' => ['sometimes', 'array', 'max:50'],
+            'expert' => ['sometimes', 'boolean'],
         ]);
-        // Spaltenauswahl: {tabelle: [spalte, …]}; null setzt die Tabelle auf den Standard zurück
+        // Spaltenauswahl: {tabelle: [spalte, …]}; null setzt die Tabelle auf den Standard zurück. cf:… = eigenes Feld (#59)
         foreach ($data['columns'] ?? [] as $table => $columns) {
             $ok = preg_match('/^[a-z0-9-]{1,40}$/', (string) $table)
                 && ($columns === null || (is_array($columns) && array_is_list($columns) && count($columns) <= 40
-                    && collect($columns)->every(fn ($c) => is_string($c) && preg_match('/^[a-z0-9_]{1,40}$/', $c))));
+                    && collect($columns)->every(fn ($c) => is_string($c) && preg_match('/^(cf:)?[a-z0-9_]{1,50}$/', $c))));
             if (! $ok) {
                 throw ValidationException::withMessages(['columns' => 'Ungültige Spaltenauswahl.']);
             }
@@ -38,6 +39,9 @@ class AccountController extends Controller
         }
         if (array_key_exists('timezone', $data)) {
             $prefs['timezone'] = $data['timezone'];
+        }
+        if (array_key_exists('expert', $data)) {
+            $prefs['expert'] = (bool) $data['expert']; // Expertenmodus (#39): IDs, Quellen, Rohdaten
         }
         foreach ($data['columns'] ?? [] as $table => $columns) {
             if ($columns === null) {

@@ -100,6 +100,13 @@ onMounted(load)
           <p class="mt-1 text-xs text-gray-500">Für alle Zeitangaben in der Oberfläche. Mails und Telegram nutzen die Zeitzone des Servers.</p>
         </div>
       </div>
+      <label class="flex items-start gap-3 text-sm">
+        <input type="checkbox" class="mt-0.5" :checked="auth.user.preferences?.expert === true" @change="setPref({ expert: $event.target.checked })" />
+        <span>
+          <span class="text-gray-200">Expertenmodus</span>
+          <span class="block text-xs text-gray-500">Zeigt technische Angaben: IDs zum Kopieren (für API und CLI), Ist-Werte mit Quelle und Zeitstempel, die Rohdaten der API als JSON und zusätzliche Spalten in der Geräteliste.</span>
+        </span>
+      </label>
       <p class="text-xs text-gray-500">Die Spaltenauswahl der Tabellen (Knopf „Spalten“) wird ebenfalls im Konto gespeichert.</p>
     </div>
 

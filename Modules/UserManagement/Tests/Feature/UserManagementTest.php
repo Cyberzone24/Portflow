@@ -119,11 +119,19 @@ class UserManagementTest extends TestCase
         $this->actingAs($user)->patchJson('/api/v1/me/preferences', ['columns' => ['devices' => ['name; drop']]])->assertUnprocessable();
         $this->actingAs($user)->patchJson('/api/v1/me/preferences', ['theme' => 'light', 'timezone' => 'Europe/Berlin', 'columns' => ['devices' => ['name', 'type']]])
             ->assertOk()->assertJsonPath('data.theme', 'light');
+        // Spalten eigener Felder (#59)
+        $this->actingAs($user)->patchJson('/api/v1/me/preferences', ['columns' => ['portview' => ['cf:kostenstelle', 'id']]])->assertOk();
+        $this->actingAs($user)->patchJson('/api/v1/me/preferences', ['columns' => ['portview' => ['xx:kostenstelle']]])->assertUnprocessable();
         $this->actingAs($user)->patchJson('/api/v1/me/preferences', ['columns' => ['customers' => ['name']]])
             ->assertOk()->assertJsonPath('data.columns.devices', ['name', 'type'])->assertJsonPath('data.columns.customers', ['name']);
         $this->actingAs($user)->patchJson('/api/v1/me/preferences', ['columns' => ['devices' => null]])
             ->assertOk()->assertJsonMissingPath('data.columns.devices');
-        $this->actingAs($user)->getJson('/api/user')->assertJsonPath('data.preferences.timezone', 'Europe/Berlin');
+        $this->actingAs($user)->getJson('/api/user')->assertJsonPath('data.preferences.timezone', 'Europe/Berlin')
+            ->assertJsonPath('data.preferences.expert', false);
+        // Expertenmodus (#39)
+        $this->actingAs($user)->patchJson('/api/v1/me/preferences', ['expert' => 'vielleicht'])->assertUnprocessable();
+        $this->actingAs($user)->patchJson('/api/v1/me/preferences', ['expert' => true])->assertOk()
+            ->assertJsonPath('data.expert', true)->assertJsonPath('data.theme', 'light');
 
         $user->forceFill(['password' => 'Altes-Passwort-1'])->save();
         $this->actingAs($user)->putJson('/api/v1/me/password', ['current_password' => 'falsch', 'password' => 'Neues-Passwort-1', 'password_confirmation' => 'Neues-Passwort-1'])

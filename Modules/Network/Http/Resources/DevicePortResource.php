@@ -43,6 +43,7 @@ class DevicePortResource extends JsonResource
                 'poe_status' => $this->poe_status,
                 'last_active_on' => $this->last_active_on?->toDateString(),
                 'observed_at' => $this->observed_at?->toIso8601String(),
+                'external_id' => $this->external_id, // ifIndex (SNMP) bzw. Portnummer (UniFi)
                 'vlans' => $this->whenLoaded('vlans', fn () => $vlans(false)),
             ],
             'neighbors' => $this->whenLoaded('neighbors', fn () => $this->neighbors->map(fn ($n) => [
