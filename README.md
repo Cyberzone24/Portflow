@@ -114,6 +114,7 @@ docker compose exec web php artisan portflow:create-admin notfall-admin
 | Abgeschlossene Automation-Änderungen | `RETENTION_AUTOMATION_DAYS` | 365 |
 | Läufe der Konfigurationsprüfung | `RETENTION_CHECK_RUNS_DAYS` | 180 |
 | Nicht mehr gesehene Scan-Hosts und Schwachstellen | `RETENTION_SCAN_RESULTS_DAYS` | 180 |
+| Tageswerte der Statistik | `RETENTION_STATS_DAYS` | 730 |
 
 `0` heißt: nie löschen. Clients an Ports (UniFi/SNMP) fallen beim Abgleich nach 90 Tagen ohne Sichtung heraus, verwaiste Anhangsdateien nachts.
 
@@ -413,6 +414,25 @@ Kunde → *Berichte*:
 | LLDP-Topologie | Nachbarn aus UniFi, SNMP und CLI; Gegenüber über Chassis-MAC, Management-IP oder Namen aufgelöst und mit der Kabelverfolgung verglichen (dokumentiert, endet woanders, nicht dokumentiert); als Grafik unter *Topologie* |
 | Unbekannte Interfaces | Interfaces der letzten SNMP-Abfrage ohne Port: physisch, Management, virtuell (VLAN-Interface, LAG, Tunnel), System |
 | Läufe | Alle Sensor-Jobs (Discovery, Schwachstellen, SNMP) mit Dauer, Ergebnis, Warnungen und Fehlern je Teilbaum |
+
+## Statistik
+
+Reiter „Statistik“ je Kunde (#20):
+
+- **Kennzahlen**:
+  - Geräte;
+  - Portauslastung: aktive von beobachteten Ports, ohne Ist-Daten verkabelte von allen;
+  - freie Ports;
+  - vollständige Ketten in der Portview;
+  - Abweichungen;
+  - offene Befunde;
+  - Clients der letzten 24 Stunden.
+
+  Jede Kachel zeigt einen kleinen Verlauf und die Veränderung im gewählten Zeitraum (30 Tage, 90 Tage, 1 Jahr). Ein Klick führt in die passende Ansicht.
+- **Verlauf** einer wählbaren Kennzahl als Diagramm (Fadenkreuz, Pfeiltasten) oder als Tabelle.
+- **Portauslastung je Gerät** für Switches, Router, Firewalls und Access Points, dazu Geräte je Typ und offene Befunde nach Schwere.
+
+`portflow:stats` speichert die Kennzahlen jede Nacht um 02:50. Der heutige Tag zeigt immer den aktuellen Stand. Die Tageswerte bleiben 730 Tage (`RETENTION_STATS_DAYS`).
 
 ## Topologie
 

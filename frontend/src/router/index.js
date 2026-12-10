@@ -13,6 +13,7 @@ const routes = [
   { path: '/customers/:id/networks', name: 'customer-networks', component: () => import('../views/NetworksView.vue'), props: true },
   { path: '/customers/:id/security', name: 'customer-security', component: () => import('../views/SecurityView.vue'), props: true },
   { path: '/customers/:id/scans', name: 'customer-scans', component: () => import('../views/ScansView.vue'), props: true },
+  { path: '/customers/:id/stats', name: 'customer-stats', component: () => import('../views/StatsView.vue'), props: true },
   { path: '/customers/:id/reports', name: 'customer-reports', component: () => import('../views/ReportsView.vue'), props: true },
   { path: '/customers/:id/topology', name: 'customer-topology', component: () => import('../views/TopologyView.vue'), props: true },
   { path: '/customers/:id/automation', name: 'customer-automation', component: () => import('../views/AutomationView.vue'), props: true },

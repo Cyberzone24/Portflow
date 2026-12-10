@@ -25,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Verlauf und Protokolle nach den Aufbewahrungsfristen löschen (#24, config/portflow.php → retention)
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+            $schedule->command('portflow:stats')->dailyAt('02:50')->name('portflow-stats')->withoutOverlapping(60);
             $schedule->command('portflow:cleanup')->dailyAt('03:50')->name('portflow-cleanup')->withoutOverlapping(60);
         });
     }

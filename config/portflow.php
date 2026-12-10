@@ -34,6 +34,7 @@ return [
         'automation' => (int) env('RETENTION_AUTOMATION_DAYS', 365),        // abgeschlossene Automation-Änderungen
         'check_runs' => (int) env('RETENTION_CHECK_RUNS_DAYS', 180),        // Läufe der Konfigurationsprüfung
         'scan_results' => (int) env('RETENTION_SCAN_RESULTS_DAYS', 180),    // nicht mehr gesehene Hosts und Schwachstellen
+        'stats' => (int) env('RETENTION_STATS_DAYS', 730),                  // Tageswerte für den Statistik-Verlauf
     ],
 
     // Fähigkeiten (Abilities), die ein persönlicher API-Token haben kann (z. B. für das CLI)

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\CustomerStat;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\DatabaseNotification;
@@ -61,6 +62,7 @@ class CleanupCommand extends Command
             ['Prüfläufe', 'check_runs', fn (Carbon $before) => CheckRun::query()->where('started_at', '<', $before)],
             ['Scan-Hosts (nicht mehr gesehen)', 'scan_results', fn (Carbon $before) => ScanHost::query()->where('last_seen_at', '<', $before)],
             ['Schwachstellen (nicht mehr gesehen)', 'scan_results', fn (Carbon $before) => VulnObservation::query()->where('observed_at', '<', $before)],
+            ['Statistik-Tageswerte', 'stats', fn (Carbon $before) => CustomerStat::query()->where('day', '<', $before->toDateString())],
         ];
     }
 }

@@ -16,6 +16,7 @@ const current = computed({
 
 const tabs = [
   { name: 'customer', label: 'Übersicht' },
+  { name: 'customer-stats', label: 'Statistik' },
   { name: 'customer-locations', label: 'Orte' },
   { name: 'customer-devices', label: 'Geräte' },
   { name: 'customer-portview', label: 'Portview' },
