@@ -16,7 +16,7 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Konto | Design hell/dunkel/System, Zeitzone, Spaltenauswahl je Tabelle, Passwort lokaler Konten, Benachrichtigungen |
 | Kunden und Standorte | Kunden kommen aus Cybertools, sonst lokal. Mehrere Standorte je Kunde, der Hauptstandort wird aus der Kundenanschrift angelegt. |
 | Cybertools | Abgleich alle 15 min: Kunden, Verträge (→ Leistungsmerkmale), Inventar mit MACs. Doku-Link je Kunde wird in Cybertools gesetzt. |
-| Netzwerk | Gebäude/Etagen/Räume/Racks, Geräte mit Ports (Patchpanel/Switch in einem Schritt), Verbindungen, Dose erfassen (`record_link`), Kabelverfolgung, Portview, Soll/Ist-Abweichungen (Drift), Journal, Suche (auch Client-MAC) |
+| Netzwerk | Gebäude/Etagen/Räume/Racks, Geräte mit Ports (Patchpanel/Switch in einem Schritt), Verbindungen, Dose erfassen (`record_link`), Kabelverfolgung, Topologie als Raster-Grafik, Portview, Soll/Ist-Abweichungen (Drift), Journal, Suche (auch Client-MAC) |
 | UniFi | Konsolen je Kunde (lokal oder Cloud Connector), lesender Abgleich alle 30 min (Geräte, Ports, VLANs, LLDP, Clients, Netze, WLANs), Spike-Befehl `unifi:probe` |
 | Netze | VLANs, IP-Bereiche und WLANs (SSID, Absicherung, Gast/Isolation) je Kunde, aus UniFi oder von Hand |
 | Sicherheit | Konfigurationsprüfung: versioniertes Regelwerk über die Doku und Scan-Ergebnisse, Befunde mit Schweregrad, Akzeptieren mit Begründung und Ablaufdatum, Regeln je Kunde abschaltbar |
@@ -361,9 +361,21 @@ Kunde → *Berichte*:
 |---|---|
 | Ungenutzte Ports | Beobachtete Ports von Switches, Routern, Firewalls und APs ohne Aktivität seit X Tagen (Standard 14), mit Hinweis auf dokumentierte Kabel |
 | Clients je Port | MAC, IP, Hostname, VLAN aus UniFi und SNMP, Suche auch nach MAC-Teilen |
-| LLDP-Topologie | Nachbarn aus UniFi, SNMP und CLI; Gegenüber über Chassis-MAC, Management-IP oder Namen aufgelöst und mit der Kabelverfolgung verglichen (dokumentiert, endet woanders, nicht dokumentiert) |
+| LLDP-Topologie | Nachbarn aus UniFi, SNMP und CLI; Gegenüber über Chassis-MAC, Management-IP oder Namen aufgelöst und mit der Kabelverfolgung verglichen (dokumentiert, endet woanders, nicht dokumentiert); als Grafik unter *Topologie* |
 | Unbekannte Interfaces | Interfaces der letzten SNMP-Abfrage ohne Port: physisch, Management, virtuell (VLAN-Interface, LAG, Tunnel), System |
 | Läufe | Alle Sensor-Jobs (Discovery, Schwachstellen, SNMP) mit Dauer, Ergebnis, Warnungen und Fehlern je Teilbaum |
+
+## Topologie
+
+Kunde → *Topologie*: aktive Geräte (Router, Firewalls, Switches, Access Points) als Grafik, Kanten aus der Kabelverfolgung (auch über Patchfelder) und aus LLDP/UniFi.
+
+- **Festes Raster statt Zufallslayout**: Die Ebenen entstehen per Breitensuche ab dem Router (dahinter Firewall, Core, Distribution, Access, APs). Kinder stehen in der Reihenfolge ihres Uplink-Ports am übergeordneten Gerät, der Elternknoten mittig darüber, alles auf ganzzahligen Rasterplätzen. Gleiche Daten ergeben immer dasselbe Bild. Teilnetze ohne Router beginnen in der Core-Zeile; Geräte ohne Verbindung stehen in einem eigenen Block darunter.
+- **Raster nach Räumen**: Spalten je Raum (Racks zählen zu ihrem Raum), Zeilen wie oben. Die Räume stehen in Netzreihenfolge, der Raum mit dem obersten Gerät zuerst.
+- **Kanten** sind orthogonal: Geräte einer Ebene tiefer hängen an einer gemeinsamen Sammelleitung, längere Wege laufen in der Lücke zwischen den Spalten. Parallele Verbindungen (LAG, Soll neben Ist) bekommen je eine eigene Leitung.
+- **Soll/Ist**: grün = dokumentiert und gemeldet, grau = nur dokumentiert, gelb gestrichelt = gemeldet, aber nicht dokumentiert, rot gestrichelt = dokumentiert, aber am Port meldet LLDP ein anderes Gegenüber.
+- **Zuschaltbare Ebenen** (bleiben im Browser gespeichert): Status, Portnamen (↑ = Port am übergeordneten Gerät), Medium/Kabeltyp (LWL als Doppellinie), Geschwindigkeit (Linienstärke), VLANs (U = ungetaggt, T = getaggt; Ist vor Soll), Patchweg, IP-Adressen, Modell, Standort, Endgeräte (sonst als Zähler am Switch), unbekannte LLDP-Nachbarn.
+- Filter nach Standort (Gegenstellen an anderen Standorten bleiben gestrichelt sichtbar), Suche, *Abweichungen hervorheben*, Zoom und Verschieben, Details zu Gerät und Verbindung, Export als SVG.
+- API: `GET /api/v1/customers/{id}/topology?site_id=&endpoints=1&unknown=1` liefert Knoten mit Rasterplätzen (`grid`, `location_grid`), Kanten, Zeilen und Raumspalten.
 
 ## Datenübernahme aus dem alten Portflow: `portflow:import-legacy`
 

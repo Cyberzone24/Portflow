@@ -11,6 +11,7 @@ const tabs = [
   { name: 'customer-locations', label: 'Orte' },
   { name: 'customer-devices', label: 'Geräte' },
   { name: 'customer-portview', label: 'Portview' },
+  { name: 'customer-topology', label: 'Topologie' },
   { name: 'customer-networks', label: 'Netze' },
   { name: 'customer-security', label: 'Sicherheit' },
   { name: 'customer-scans', label: 'Scans' },

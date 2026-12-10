@@ -12,6 +12,7 @@ use Modules\Network\Http\Controllers\LocationController;
 use Modules\Network\Http\Controllers\PortController;
 use Modules\Network\Http\Controllers\ReportController;
 use Modules\Network\Http\Controllers\SearchController;
+use Modules\Network\Http\Controllers\TopologyController;
 use Modules\Network\Http\Controllers\WorkflowController;
 
 Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->group(function () {
@@ -94,4 +95,5 @@ Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->gr
     Route::get('customers/{customer}/reports/stale-ports', [ReportController::class, 'stalePorts']);
     Route::get('customers/{customer}/reports/clients', [ReportController::class, 'clients']);
     Route::get('customers/{customer}/reports/topology', [ReportController::class, 'topology']);
+    Route::get('customers/{customer}/topology', [TopologyController::class, 'show']);
 });

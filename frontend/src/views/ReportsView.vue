@@ -145,7 +145,10 @@ onMounted(() => load())
 
       <!-- Topologie -->
       <template v-else-if="report === 'topology'">
-        <p class="text-sm text-gray-400">LLDP-Nachbarn aus UniFi, SNMP und CLI, verglichen mit der Kabelverfolgung (auch über Patchfelder).</p>
+        <p class="text-sm text-gray-400">
+          LLDP-Nachbarn aus UniFi, SNMP und CLI, verglichen mit der Kabelverfolgung (auch über Patchfelder).
+          <RouterLink :to="{ name: 'customer-topology', params: { id } }" class="text-blue-400 hover:underline">Als Grafik anzeigen</RouterLink>
+        </p>
         <div class="card overflow-x-auto p-0">
           <table class="w-full text-sm">
             <thead class="table-head"><tr><th class="px-4 py-2">Gerät · Port</th><th class="px-4 py-2">Nachbar</th><th class="px-4 py-2">Nachbar-Port</th><th class="px-4 py-2">Doku</th><th class="px-4 py-2">Quelle</th></tr></thead>
