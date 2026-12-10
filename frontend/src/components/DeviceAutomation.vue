@@ -26,7 +26,8 @@ const target = computed(() => state.value?.data)
 const can = computed(() => state.value?.can || {})
 const templates = computed(() => state.value?.templates || {})
 const open = computed(() => (state.value?.changes || []).filter((c) => ['pending', 'queued'].includes(c.status)))
-const pending = computed(() => open.value.filter((c) => c.status === 'pending'))
+// Rollout-Änderungen laufen über den Rollout (Kunden-Tab „Automation“), nicht über „Alle ausführen“
+const pending = computed(() => open.value.filter((c) => c.status === 'pending' && !c.batch))
 const history = computed(() => (state.value?.changes || []).filter((c) => !['pending', 'queued', 'cancelled'].includes(c.status)))
 const jobOpen = computed(() => ['queued', 'running'].includes(target.value?.job?.status))
 const templateVars = computed(() => (plan.value?.from_expected ? {} : templates.value[plan.value?.template]?.variables || {}))
@@ -148,7 +149,7 @@ watch(() => props.deviceId, load)
 </script>
 
 <template>
-  <section v-if="state" class="space-y-3">
+  <section v-if="state" id="automation" class="space-y-3">
     <div class="flex items-center justify-between">
       <h2 class="flex items-center gap-2 text-lg font-semibold"><Terminal class="h-5 w-5 text-blue-500" /> SSH-Automation</h2>
       <div class="flex gap-2">
@@ -284,11 +285,12 @@ watch(() => props.deviceId, load)
           <span class="font-medium">{{ c.template_label }}</span>
           <span v-if="c.port" class="text-gray-400"> · {{ c.port.name }}</span>
           <span :class="STATUS_CLASS[c.status]"> · {{ state.statuses[c.status] }}</span>
+          <RouterLink v-if="c.batch" :to="{ name: 'customer-automation', params: { id: customerId }, query: { batch: c.batch.id } }" class="text-blue-400 hover:underline"> · Rollout „{{ c.batch.name }}“</RouterLink>
           <span class="text-gray-500"> · {{ c.requested_by }}, {{ formatDate(c.created_at) }}</span>
           <div class="truncate font-mono text-xs text-gray-500" :title="c.commands.join('\n')">{{ c.commands.join(' ⏎ ') }}</div>
           <div v-if="c.error" class="text-xs text-red-400">{{ c.error }}</div>
         </div>
-        <button v-if="can.execute && c.status === 'pending'" class="btn-secondary" title="Entfernen" @click="cancel(c)"><Trash2 class="h-4 w-4" /></button>
+        <button v-if="can.execute && c.status === 'pending' && !c.batch" class="btn-secondary" title="Entfernen" @click="cancel(c)"><Trash2 class="h-4 w-4" /></button>
       </div>
     </div>
 

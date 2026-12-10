@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Automation\Http\Controllers\AutomationBatchController;
 use Modules\Automation\Http\Controllers\AutomationController;
 use Modules\Automation\Http\Controllers\ConfigBackupController;
 
@@ -13,6 +14,15 @@ Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->gr
     Route::post('devices/{device}/automation/execute', [AutomationController::class, 'execute']);
     Route::delete('automation-changes/{change}', [AutomationController::class, 'cancelChange']);
     Route::get('customers/{customer}/automation/changes', [AutomationController::class, 'customerChanges']);
+
+    // Rollouts über mehrere Geräte (#21)
+    Route::get('customers/{customer}/automation/devices', [AutomationBatchController::class, 'devices']);
+    Route::get('customers/{customer}/automation/batches', [AutomationBatchController::class, 'index']);
+    Route::post('customers/{customer}/automation/batches/preview', [AutomationBatchController::class, 'preview']);
+    Route::post('customers/{customer}/automation/batches', [AutomationBatchController::class, 'store']);
+    Route::get('automation-batches/{batch}', [AutomationBatchController::class, 'show']);
+    Route::post('automation-batches/{batch}/start', [AutomationBatchController::class, 'start']);
+    Route::post('automation-batches/{batch}/cancel', [AutomationBatchController::class, 'cancel']);
 
     // Konfigurationssicherung (#53)
     Route::get('devices/{device}/configs', [ConfigBackupController::class, 'index']);

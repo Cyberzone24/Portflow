@@ -15,6 +15,7 @@ const tabs = [
   { name: 'customer-security', label: 'Sicherheit' },
   { name: 'customer-scans', label: 'Scans' },
   { name: 'customer-drift', label: 'Abweichungen' },
+  { name: 'customer-automation', label: 'Automation' },
   { name: 'customer-reports', label: 'Berichte' },
   { name: 'customer-journal', label: 'Journal' },
   { name: 'customer-exchange', label: 'Import/Export' },

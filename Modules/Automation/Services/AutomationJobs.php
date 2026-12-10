@@ -5,6 +5,7 @@ namespace Modules\Automation\Services;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Modules\Automation\Models\AutomationBatch;
 use Modules\Automation\Models\AutomationChange;
 use Modules\Automation\Models\AutomationTarget;
 use Modules\Network\Models\Device;
@@ -75,7 +76,7 @@ class AutomationJobs implements SensorJobHandler
             // Sperre je Gerät: nur ein offener Job
             $locked = AutomationTarget::query()->whereKey($target->id)->lockForUpdate()->first();
             if ($locked->last_job_id && SensorJob::query()->whereKey($locked->last_job_id)->whereIn('status', ['queued', 'running'])->exists()) {
-                throw new AutomationException('Für dieses Gerät läuft bereits eine Ausführung.');
+                throw new AutomationException('Für dieses Gerät läuft bereits eine Ausführung.', AutomationException::LOCKED);
             }
             $job = SensorJob::create([
                 'customer_id' => $target->customer_id, 'site_id' => $sensor->site_id, 'sensor_id' => $sensor->id, 'type' => self::TYPE, 'status' => 'queued',
@@ -161,6 +162,13 @@ class AutomationJobs implements SensorJobHandler
             }
             if ($status === 'done' && ($done || ($counts['rolled_back'] ?? 0) > 0)) {
                 $this->refreshObserved($target);
+            }
+        }
+
+        // Rollout über mehrere Geräte: nächstes Gerät anstoßen bzw. anhalten (#21)
+        foreach ($changes->pluck('batch_id')->filter()->unique() as $batchId) {
+            if ($batch = AutomationBatch::query()->find($batchId)) {
+                app(AutomationBatches::class)->jobFinished($batch, $changes->where('batch_id', $batchId)->values());
             }
         }
 

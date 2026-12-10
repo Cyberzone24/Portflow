@@ -25,7 +25,7 @@ class AutomationChange extends Model
     public const OPEN = ['pending', 'queued'];
 
     protected $fillable = [
-        'customer_id', 'device_id', 'device_port_id', 'template', 'profile', 'variables', 'commands', 'rollback', 'status',
+        'customer_id', 'batch_id', 'batch_position', 'device_id', 'device_port_id', 'template', 'profile', 'variables', 'commands', 'rollback', 'status',
         'requested_by', 'executed_by', 'sensor_job_id', 'result', 'error', 'executed_at',
     ];
 
@@ -42,6 +42,11 @@ class AutomationChange extends Model
     public function port(): BelongsTo
     {
         return $this->belongsTo(DevicePort::class, 'device_port_id');
+    }
+
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(AutomationBatch::class, 'batch_id');
     }
 
     public function job(): BelongsTo

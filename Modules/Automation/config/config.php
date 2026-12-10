@@ -175,6 +175,43 @@ return [
             ],
             'rollback_requires' => ['prev_admin_down'],
         ],
+        // Vorlagen ohne Port (scope device): wirken auf das ganze Gerät, z. B. für Rollouts über mehrere Switches (#21)
+        'create_vlan' => [
+            'label' => 'VLAN anlegen',
+            'scope' => 'device',
+            'variables' => [
+                'vlan_id' => ['label' => 'VLAN', 'type' => 'vlan', 'required' => true],
+                'name' => ['label' => 'Name', 'type' => 'vlan_name', 'required' => false],
+            ],
+            // Kein Rückbau: das VLAN kann vorher schon bestanden haben, Löschen würde es dann entfernen
+            'commands' => [
+                'huawei' => ['vlan {{vlan_id}}', 'name {{name}}', 'quit'],
+                'cisco' => ['vlan {{vlan_id}}', 'name {{name}}', 'exit'],
+            ],
+        ],
+        'add_trunk_vlans' => [
+            'label' => 'Trunk: VLANs zusätzlich erlauben',
+            'variables' => [
+                'interface' => ['label' => 'Interface', 'type' => 'interface', 'required' => true],
+                'vlans' => ['label' => 'VLANs', 'type' => 'vlan_list', 'required' => true],
+            ],
+            // Kein Rückbau: ein VLAN kann vorher schon erlaubt gewesen sein
+            'commands' => [
+                'huawei' => ['interface {{interface}}', 'port trunk allow-pass vlan {{vlans}}', 'quit'],
+                'cisco' => ['interface {{interface}}', 'switchport trunk allowed vlan add {{vlans}}', 'exit'],
+            ],
+        ],
+        'remove_trunk_vlans' => [
+            'label' => 'Trunk: VLANs entfernen',
+            'variables' => [
+                'interface' => ['label' => 'Interface', 'type' => 'interface', 'required' => true],
+                'vlans' => ['label' => 'VLANs', 'type' => 'vlan_list', 'required' => true],
+            ],
+            'commands' => [
+                'huawei' => ['interface {{interface}}', 'undo port trunk allow-pass vlan {{vlans}}', 'quit'],
+                'cisco' => ['interface {{interface}}', 'switchport trunk allowed vlan remove {{vlans}}', 'exit'],
+            ],
+        ],
         'cleanup_port' => [
             'label' => 'Port freigeben (abschalten, Konfiguration entfernen)',
             'variables' => ['interface' => ['label' => 'Interface', 'type' => 'interface', 'required' => true]],

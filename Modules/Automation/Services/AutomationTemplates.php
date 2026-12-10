@@ -36,6 +36,7 @@ class AutomationTemplates
             ->filter(fn ($t) => ! $family || ! empty($t['commands'][$family]))
             ->map(fn ($t) => [
                 'label' => $t['label'],
+                'scope' => $t['scope'] ?? 'port',
                 'variables' => collect($t['variables'])->map(fn ($v) => ['label' => $v['label'], 'type' => $v['type'], 'required' => (bool) ($v['required'] ?? false)])->all(),
                 'rollback' => ! empty($t['rollback']),
             ])->all();
@@ -222,6 +223,12 @@ class AutomationTemplates
                 }
 
                 return (string) (int) $raw;
+            case 'vlan_name':
+                if (! preg_match('/^[A-Za-z0-9_.\-]{1,31}$/', $raw)) {
+                    throw new AutomationException('nur Buchstaben, Ziffern, „_“, „-“ und „.“ (höchstens 31 Zeichen).');
+                }
+
+                return $raw;
             case 'vlan_list':
                 return $this->vlanList($raw, $listFormat);
             case 'text':

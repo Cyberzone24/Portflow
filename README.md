@@ -29,7 +29,7 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Anhänge | Fotos und Dokumente an Geräten und Orten: Upload per Auswahl, Ziehen oder Handykamera, Bildvorschau mit Betrachter, Download nur mit Rechten am Objekt |
 | Import/Export | Orte, VLANs, IP-Bereiche, WLANs, Geräte, Ports und Verbindungen je Kunde als CSV (je Bereich) oder JSON (gesamt); Import mit Vorschau, Fehlern je Zeile und alles-oder-nichts |
 | Datenübernahme | `portflow:import-legacy` übernimmt Bestandsdaten aus der alten Portflow-Datenbank (DEV/main) |
-| Automation | Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil (Huawei mit/ohne Commit, Cisco IOS), Vorschau, Warteschlange, Fehlerstrategien mit Rückbau, Host-Key-Prüfung; Konfigurationssicherung mit Versionen und Diff |
+| Automation | Konfigurationsänderungen per SSH über den Sensor: Vorlagen je Geräteprofil (Huawei mit/ohne Commit, Cisco IOS), Vorschau, Warteschlange, Fehlerstrategien mit Rückbau, Host-Key-Prüfung; Rollouts über mehrere Switches; Konfigurationssicherung mit Versionen und Diff |
 | Benachrichtigungen | Mail, Telegram und Eingang in der Oberfläche; Stufe und Kundenauswahl je Benutzer; Befunde, Abweichungen, verwaiste Ports, Abgleich- und Sensorfehler, Fehlversuche am eigenen Konto, Tageszusammenfassung |
 
 | API | REST unter `/api/v1` (Sitzung oder Token), Sensor-API unter `/api/sensor/v1`, OpenAPI-3.1-Beschreibung aus dem Code (Scramble) mit Referenz in der Oberfläche |
@@ -263,6 +263,17 @@ Konfigurationsänderungen auf Switches (DEV `automation.php`). Wie Scans und SNM
 - **Profile und Vorlagen** stehen in `Modules/Automation/config/config.php` (Familie `huawei` bzw. `cisco`, Prompts, Rückfragen, Fehlermuster). Die Huawei-Profile entsprechen DEV; *mit Commit* verwirft nicht übernommene Änderungen über `return` mit Antwort N. Vor dem ersten produktiven Einsatz je Gerätefamilie an einem Testgerät prüfen.
 - **UniFi**: Schreibende Änderungen über den UniFi-Controller sind noch nicht umgesetzt (UniFi-Switches haben keine CLI-Konfiguration).
 - API: `GET|PUT|DELETE /api/v1/devices/{id}/automation`, `POST …/automation/preview`, `POST …/automation/changes` (`execute: true` = sofort), `POST …/automation/execute`, `DELETE /api/v1/automation-changes/{id}`, `GET /api/v1/customers/{id}/automation/changes?status=open`.
+
+### Rollouts über mehrere Switches
+
+Kunde → *Automation* → *Neuer Rollout*: dieselbe Änderung auf vielen Geräten, z. B. „VLAN 30 anlegen und auf allen Uplinks erlauben“.
+
+- **Schritte**: jeder Schritt ist eine Vorlage mit Variablen und Zielen. Geräte-Vorlagen (*VLAN anlegen*) wirken auf ganze Geräte, Port-Vorlagen auf gewählte Ports. Zusätzlich gibt es *Trunk: VLANs zusätzlich erlauben* bzw. *entfernen*, die die bestehende Liste nicht ersetzen. Die Port-Auswahl schlägt Trunks vor (getaggte VLANs im Soll oder Ist bzw. als Kopplung dokumentiert); bei Stacks laufen die Ports der Mitglieder über den Zugang des Masters.
+- **Vorschau**: je Gerät die ganze Sitzung mit allen Schritten in Reihenfolge, Fehler je Port (ungültiger Wert, fehlender Zugang, Vorlage für das Profil nicht vorhanden). Ein Rollout mit Fehlern lässt sich nicht anlegen.
+- **Ausführung**: Gerät für Gerät, je Gerät eine SSH-Sitzung über den Sensor. Das nächste Gerät kommt erst dran, wenn das vorige fertig ist; ein Zeitplan (jede Minute) holt verfallene Aufträge und gesperrte Geräte nach.
+- **Fehler**: Mit *Nach dem ersten Gerät mit Fehler anhalten* (Standard) bleibt der Rollout stehen, die übrigen Änderungen bleiben vorgemerkt; *Fortsetzen* macht beim nächsten Gerät weiter. Ohne diese Option werden Geräte, deren Sitzung nicht zustande kam, übersprungen und der Rollout endet „mit Fehlern“; erneutes Starten holt nur die nie ausgeführten Änderungen nach. Die Fehlerstrategie je Sitzung (anhalten, zurückbauen, alle) gilt wie am Gerät.
+- Rollout-Änderungen stehen auch am Gerät, laufen aber nur über den Rollout (nicht über *Alle ausführen*). *Abbrechen* entfernt alle vorgemerkten Änderungen; eine laufende Sitzung läuft zu Ende.
+- API: `GET /api/v1/customers/{id}/automation/devices`, `GET|POST /api/v1/customers/{id}/automation/batches` (`start: true` = sofort), `POST …/automation/batches/preview`, `GET /api/v1/automation-batches/{id}`, `POST …/start`, `POST …/cancel`.
 
 ### Konfigurationssicherung
 

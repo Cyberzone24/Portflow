@@ -33,7 +33,7 @@ class AutomationController extends Controller
         }
         $changes = $target ? AutomationChange::query()->where('device_id', $target->device_id)
             ->where(fn ($q) => $q->whereIn('status', AutomationChange::OPEN)->orWhere('updated_at', '>=', now()->subDays(30)))
-            ->with('port:id,name,device_id', 'requester:id,name', 'executor:id,name')->latest()->limit(100)->get() : collect();
+            ->with('port:id,name,device_id', 'requester:id,name', 'executor:id,name', 'batch:id,name')->latest()->limit(100)->get() : collect();
 
         return response()->json([
             'data' => $target ? $this->targetJson($target->load('device', 'sensor', 'lastJob')) : null,
@@ -190,7 +190,8 @@ class AutomationController extends Controller
             return response()->json(['message' => 'Für dieses Gerät ist kein SSH-Zugang hinterlegt.'], 422);
         }
         $changes = AutomationChange::query()->where('device_id', $target->device_id)->where('status', 'pending')
-            ->when($data['change_ids'] ?? null, fn ($q, $ids) => $q->whereIn('id', $ids))->orderBy('created_at')->get();
+            ->when($data['change_ids'] ?? null, fn ($q, $ids) => $q->whereIn('id', $ids), fn ($q) => $q->whereNull('batch_id')) // Rollout-Änderungen laufen über den Rollout
+            ->orderBy('created_at')->get();
         try {
             $job = $this->jobs->queue($target, $changes, $request->user(), $data['strategy'] ?? null);
         } catch (AutomationException $e) {
@@ -207,7 +208,7 @@ class AutomationController extends Controller
         $page = AutomationChange::query()->where('customer_id', $customer->id)
             ->when($request->query('status') === 'open', fn ($q) => $q->whereIn('status', AutomationChange::OPEN))
             ->when($request->query('status') && $request->query('status') !== 'open', fn ($q) => $q->where('status', $request->query('status')))
-            ->with('device:id,name', 'port:id,name,device_id', 'requester:id,name', 'executor:id,name')
+            ->with('device:id,name', 'port:id,name,device_id', 'requester:id,name', 'executor:id,name', 'batch:id,name')
             ->latest()->paginate(min((int) $request->query('per_page', 50), 200));
 
         return response()->json([
@@ -278,6 +279,7 @@ class AutomationController extends Controller
             'id' => $c->id, 'template' => $c->template, 'template_label' => config("automation.templates.{$c->template}.label", $c->template),
             'status' => $c->status, 'variables' => $c->variables, 'commands' => $c->commands, 'rollback' => $c->rollback, 'result' => $c->result, 'error' => $c->error,
             'port' => $c->port?->only(['id', 'name', 'device_id']), 'requested_by' => $c->requester?->name, 'executed_by' => $c->executor?->name,
+            'batch' => $c->batch_id ? ['id' => $c->batch_id, 'name' => $c->batch?->name] : null,
             'sensor_job_id' => $c->sensor_job_id, 'created_at' => $c->created_at?->toIso8601String(), 'executed_at' => $c->executed_at?->toIso8601String(),
         ];
     }
