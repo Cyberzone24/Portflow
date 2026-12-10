@@ -5,16 +5,18 @@ namespace Modules\Network\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Modules\Customers\Models\Customer;
 use Modules\Network\Models\DevicePort;
-use Modules\Network\Models\DevicePortVlan;
 use Modules\Network\Models\JournalEntry;
 use Modules\Network\Models\LifecycleEvent;
 use Modules\Network\Models\Location;
 use Modules\Network\Models\Wlan;
 use Modules\Network\Services\DriftDetector;
+use Modules\Network\Services\Exchange\Csv;
 use Modules\Network\Services\LinkException;
 use Modules\Network\Services\LinkRecorder;
 use Modules\Network\Services\NetworkGraph;
@@ -65,7 +67,7 @@ class WorkflowController extends Controller
         return response()->json(['data' => $result], $result['dry_run'] ? 200 : 201);
     }
 
-    public function portview(Request $request, Customer $customer): JsonResponse
+    public function portview(Request $request, Customer $customer): JsonResponse|Response
     {
         $this->authorize('view', $customer);
         $data = $request->validate([
@@ -75,28 +77,56 @@ class WorkflowController extends Controller
             'site_id' => ['nullable', 'uuid'],
             'state' => ['nullable', Rule::in(['complete', 'partial', 'unlinked'])],
             'q' => ['nullable', 'string', 'max:100'],
+            'sort' => ['nullable', Rule::in(Portview::SORTS)],
+            'order' => ['nullable', Rule::in(['asc', 'desc'])],
+            'format' => ['nullable', Rule::in(['json', 'csv'])],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
         $portview = new Portview(NetworkGraph::forCustomer($customer->id));
-        $rows = $portview->rows($data);
+        // Zähler je Zustand ohne den Zustandsfilter, damit die Auswahl die Mengen zeigt (#60)
+        $unfiltered = $portview->rows(array_diff_key($data, ['state' => 1]));
+        $rows = empty($data['state']) ? $unfiltered : array_values(array_filter($unfiltered, fn ($r) => $r['state'] === $data['state']));
+
+        if (($data['format'] ?? 'json') === 'csv') {
+            $lines = array_map(self::portviewCsvRow(...), $rows);
+
+            return response(Csv::write(array_keys(self::portviewCsvRow(['state' => '', 'cable_types' => []])), $lines), 200, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="portview-'.Str::slug($customer->name).'-'.now()->format('Y-m-d').'.csv"',
+            ]);
+        }
+
         $result = $this->paginate($rows, $data);
+        $result['summary'] = array_merge(['complete' => 0, 'partial' => 0, 'unlinked' => 0], array_count_values(array_column($unfiltered, 'state')));
         // Auswahl für den Kabeltyp-Filter: alle Typen der Ketten ohne diesen Filter
-        $result['cable_types'] = collect(empty($data['cable_type']) ? $rows : $portview->rows(array_diff_key($data, ['cable_type' => 1])))
+        $result['cable_types'] = collect(empty($data['cable_type']) ? $unfiltered : $portview->rows(array_diff_key($data, ['cable_type' => 1, 'state' => 1])))
             ->pluck('cable_types')->flatten()->unique(fn ($t) => mb_strtolower($t))->sort(SORT_NATURAL | SORT_FLAG_CASE)->values();
 
-        // Untagged-VLAN am Switch-Port (Ist vor Soll) für die Färbung (#26)
-        $switchPorts = array_values(array_filter(array_map(fn ($r) => $r['switch']['id'] ?? null, $result['data'])));
-        $untagged = $switchPorts === [] ? collect() : DevicePortVlan::query()->whereIn('device_port_id', $switchPorts)
-            ->where('tagged', false)->orderBy('is_expected')->get()->groupBy('device_port_id');
-        foreach ($result['data'] as &$row) {
-            if (isset($row['switch']['id'])) {
-                $row['switch']['vlan'] = $untagged->get($row['switch']['id'])?->first()?->vlan;
-            }
-        }
-        unset($row);
-
         return response()->json($result);
+    }
+
+    /** Eine Zeile des Portview-Exports, Spaltenüberschriften wie in der Oberfläche */
+    private static function portviewCsvRow(array $r): array
+    {
+        return [
+            'Raum' => $r['outlet']['device']['location'] ?? null,
+            'Dose' => $r['outlet']['name'] ?? null,
+            'Patchpanel' => $r['patchpanel']['device']['name'] ?? null,
+            'Patchpanel-Port' => $r['patchpanel']['name'] ?? null,
+            'Switch' => $r['switch']['device']['name'] ?? null,
+            'Switch-Port' => $r['switch']['name'] ?? null,
+            'VLAN untagged' => $r['switch']['vlan'] ?? null,
+            'VLAN tagged' => implode(',', $r['switch']['tagged'] ?? []),
+            'Speed (Mbit/s)' => $r['switch']['speed'] ?? null,
+            'Status' => $r['switch']['oper_status'] ?? null,
+            'Endgerät' => $r['end_device']['device']['name'] ?? null,
+            'MAC' => $r['end_device']['mac_address'] ?? $r['clients'][0]['mac_address'] ?? null,
+            'IP' => $r['end_device']['ip'] ?? $r['clients'][0]['ip'] ?? null,
+            'Clients' => implode(', ', array_map(fn ($c) => $c['hostname'] ?: $c['mac_address'], $r['clients'] ?? [])),
+            'Kette' => ['complete' => 'vollständig', 'partial' => 'Teilkette', 'unlinked' => 'ohne Verbindung'][$r['state']] ?? $r['state'],
+            'Kabeltypen' => implode(', ', $r['cable_types']),
+        ];
     }
 
     public function drift(Request $request, Customer $customer): JsonResponse

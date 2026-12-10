@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Network\Models\Connection;
 use Modules\Network\Models\Device;
 use Modules\Network\Models\DevicePort;
+use Modules\Network\Services\Exchange\Csv;
 use Modules\Network\Tests\NetworkFixtures;
 use Tests\TestCase;
 
@@ -104,6 +105,42 @@ class TracePortviewDriftTest extends TestCase
         $this->assertSame(1, $filtered['meta']['total']);
         $inRoom = $this->getJson("/api/v1/customers/{$this->customer->id}/portview?location_id={$this->room->id}")->json('meta.total');
         $this->assertSame(2, $inRoom, 'Nur Dosen im Raum');
+    }
+
+    public function test_portview_details_sorting_summary_and_csv(): void
+    {
+        $p1 = $this->port($this->switch, 'Port 1');
+        $p1->update(['speed' => 1000, 'oper_status' => 'up', 'poe' => true]);
+        $p1->vlans()->createMany([
+            ['vlan' => 10, 'tagged' => false, 'is_expected' => true],
+            ['vlan' => 20, 'tagged' => false, 'is_expected' => false],
+            ['vlan' => 30, 'tagged' => true, 'is_expected' => false],
+        ]);
+        $this->port($this->switch, 'Port 2')->vlans()->create(['vlan' => 5, 'tagged' => false, 'is_expected' => true]);
+        $p1->nodes()->create(['mac_address' => 'AA:BB:CC:11:22:33', 'ip' => '10.0.20.15', 'hostname' => 'nb-meier', 'vlan' => 20, 'source' => 'unifi', 'first_seen_at' => now(), 'last_seen_at' => now()]);
+        $url = "/api/v1/customers/{$this->customer->id}/portview";
+
+        $data = $this->getJson($url)->assertOk()->json();
+        $this->assertSame(['complete' => 1, 'partial' => 1, 'unlinked' => 1], $data['summary']);
+        $row = collect($data['data'])->firstWhere('outlet.name', '1.4/G.15');
+        $this->assertSame([20, [30], 'observed', true, 1000, true], [$row['switch']['vlan'], $row['switch']['tagged'], $row['switch']['vlan_source'], $row['switch']['vlan_mismatch'], $row['switch']['speed'], $row['switch']['poe']]);
+        $this->assertSame('nb-meier', $row['clients'][0]['hostname']);
+
+        // Suche nach IP eines gesehenen Clients; Zähler bleiben bei Zustandsfilter vollständig
+        $this->assertSame(1, $this->getJson("{$url}?q=10.0.20.15")->json('meta.total'));
+        $this->assertSame(['complete' => 1, 'partial' => 1, 'unlinked' => 1], $this->getJson("{$url}?state=partial")->json('summary'));
+
+        // Sortierung nach VLAN: 5 vor 20, ohne Switch am Ende; absteigend umgekehrt, ohne Switch weiter am Ende
+        $this->assertSame([5, 20, null], array_map(fn ($r) => $r['switch']['vlan'] ?? null, $this->getJson("{$url}?sort=vlan")->json('data')));
+        $this->assertSame([20, 5, null], array_map(fn ($r) => $r['switch']['vlan'] ?? null, $this->getJson("{$url}?sort=vlan&order=desc")->json('data')));
+        $this->assertSame(['Port 1', 'Port 2'], array_slice(array_map(fn ($r) => $r['switch']['name'] ?? null, $this->getJson("{$url}?sort=switch")->json('data')), 0, 2));
+        $this->getJson("{$url}?sort=quatsch")->assertUnprocessable();
+
+        $csv = $this->get("{$url}?format=csv&sort=vlan")->assertOk();
+        $this->assertStringContainsString('attachment;', $csv->headers->get('Content-Disposition'));
+        $lines = array_values(Csv::read($csv->getContent()));
+        $this->assertCount(3, $lines);
+        $this->assertSame(['1.4/G.15', '20', '30', 'nb-meier', 'vollständig'], [$lines[1]['dose'], $lines[1]['vlan untagged'], $lines[1]['vlan tagged'], $lines[1]['clients'], $lines[1]['kette']]);
     }
 
     public function test_portview_filters_by_cable_type_and_port_type(): void

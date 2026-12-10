@@ -325,6 +325,18 @@ curl -H "Authorization: Bearer $TOKEN" -F file=@ports.csv -F entity=ports -F app
 - Verbindungen: Ist- und Soll-Enden getrennt (`a_device`/`a_port` …, `expected_a_device`/`expected_a_port` …). Ein Port an einem Endgerät oder Switch darf nur ein Kabel haben; vorhandene Verbindungen ersetzt der Import nicht.
 - Jeder Import steht im Journal des Kunden.
 
+## Portview
+
+Kunde → *Portview*: je Netzwerkdose die Kette Dose → Patchpanel → Switch-Port → Endgerät, aus der Kabelverfolgung berechnet. Patchpanel-Ports mit Switch, aber ohne Dose erscheinen als Teilkette.
+
+- **Zähler** je Zustand (vollständig, Teilkette, ohne Verbindung); ein Klick filtert.
+- **Filter**: Suche über Dose, Raum, Patchpanel, Switch, Endgerät sowie MAC, IP und Hostname der am Switch-Port gesehenen Clients. Dazu Ort, Porttyp (Standard RJ45) und Kabeltyp.
+- **Sortieren** nach Raum/Dose, Patchpanel, Switch (Portreihenfolge), VLAN, Endgerät oder Zustand, per Klick auf die Spaltenüberschrift. Bei Raum, Patchpanel und Switch gruppiert die Liste mit Zwischenüberschriften.
+- **Switch-Port**: VLAN untagged als Farbfeld, tagged daneben. Gezeigt wird das Ist; gibt es nur Soll, erscheint es blass. *≠ Soll*, wenn Ist und Soll abweichen. Link-Status als Punkt, Speed/PoE als zuschaltbare Spalte.
+- **Endgerät**: das dokumentierte Gerät, sonst die am Switch-Port gesehenen Clients (Hostname, MAC, IP; markiert mit *Ist*).
+- Spaltenauswahl, 50 bis 1000 Einträge je Seite, **CSV-Export** der gefilterten Liste (alle Seiten, Semikolon, für Excel).
+- API: `GET /api/v1/customers/{id}/portview?q=&state=&location_id=&port_type=&cable_type=&sort=&order=&per_page=&format=csv`.
+
 ## Auf dem Handy
 
 Die Oberfläche ist für Smartphones ausgelegt (ab 360 px Breite, getestet im iPhone-Format):
