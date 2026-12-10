@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureTokenAbility;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Frontend (gleiche Domain) meldet sich per Sitzung an, CLI und Fremdsysteme per Token
         $middleware->statefulApi();
+        // Sprache der Antworten (#11)
+        $middleware->append(SetLocale::class);
         // Keine Weiterleitung auf eine (nicht vorhandene) Login-Route: API antwortet mit 401, sonst zur SPA-Anmeldung
         $middleware->redirectGuestsTo(fn ($request) => $request->is('api/*') ? null : '/login');
         $middleware->alias([

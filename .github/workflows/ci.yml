@@ -78,6 +78,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run check:labels
+          npm run check:i18n
           VITE_API_URL=same-origin npm run build
 
   cli:

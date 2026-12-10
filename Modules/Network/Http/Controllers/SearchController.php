@@ -39,7 +39,7 @@ class SearchController extends Controller
         $customerOf = fn ($id) => ['id' => $id, 'name' => $customers[$id] ?? null];
 
         $devices = Device::query()->whereIn('customer_id', $ids)->search($term)->with('location')->limit($limit)->get()
-            ->map(fn (Device $d) => ['kind' => 'device', 'id' => $d->id, 'title' => $d->name, 'subtitle' => trim(($d->model ?? $d->type).' · '.($d->location?->path() ?? 'ohne Ort'), ' ·'), 'customer' => $customerOf($d->customer_id)]);
+            ->map(fn (Device $d) => ['kind' => 'device', 'id' => $d->id, 'title' => $d->name, 'subtitle' => trim(($d->model ?? $d->type).' · '.($d->location?->path() ?? __('ohne Ort')), ' ·'), 'customer' => $customerOf($d->customer_id)]);
 
         $ports = DevicePort::query()->with('device')
             ->whereHas('device', fn ($q) => $q->whereIn('customer_id', $ids))
@@ -66,7 +66,7 @@ class SearchController extends Controller
 
         $locations = Location::query()->whereIn('customer_id', $ids)->where(fn ($q) => $q->whereRaw('LOWER(name) LIKE ?', [$like])
             ->orWhereRaw('LOWER(COALESCE(CAST(custom AS TEXT), \'\')) LIKE ?', [$like]))->limit($limit)->get()
-            ->map(fn (Location $l) => ['kind' => 'location', 'id' => $l->id, 'title' => $l->name, 'subtitle' => Location::TYPES[$l->type].' · '.$l->path(), 'customer' => $customerOf($l->customer_id)]);
+            ->map(fn (Location $l) => ['kind' => 'location', 'id' => $l->id, 'title' => $l->name, 'subtitle' => __(Location::TYPES[$l->type]).' · '.$l->path(), 'customer' => $customerOf($l->customer_id)]);
 
         return response()->json(['data' => [...$devices, ...$ports, ...$nodes, ...$cables, ...$locations]]);
     }

@@ -29,7 +29,7 @@ class ApiTokenController extends Controller
     public function store(Request $request): JsonResponse
     {
         // Tokens nur aus einer Sitzung erstellen, nicht mit einem Token weitere Tokens erzeugen
-        abort_if($request->user()->currentAccessToken() && ! $request->user()->currentAccessToken() instanceof TransientToken, 403, 'Tokens können nur in der Oberfläche angelegt werden.');
+        abort_if($request->user()->currentAccessToken() && ! $request->user()->currentAccessToken() instanceof TransientToken, 403, __('Tokens können nur in der Oberfläche angelegt werden.'));
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],

@@ -53,7 +53,7 @@ class UserController extends Controller
         $user->syncRoles($data['roles'] ?? [Permissions::ROLE_READER]);
         $user->customers()->sync($data['customer_ids'] ?? []);
         activity('users')->causedBy($request->user())->performedOn($user)->event('created')
-            ->withProperties(['roles' => $user->getRoleNames(), 'local' => true])->log('Lokales Konto angelegt');
+            ->withProperties(['roles' => $user->getRoleNames(), 'local' => true])->log(__('Lokales Konto angelegt'));
 
         return (new UserResource($user->fresh(['roles', 'customers'])))->response()->setStatusCode(201);
     }
@@ -77,12 +77,12 @@ class UserController extends Controller
 
         // Stammdaten von FreeIPA-Konten kommen aus dem Verzeichnis
         abort_if($user->isLdapUser() && (array_key_exists('name', $data) || array_key_exists('email', $data)), 422,
-            'Name und Mail dieses Kontos werden in FreeIPA gepflegt.');
+            __('Name und Mail dieses Kontos werden in FreeIPA gepflegt.'));
 
         // Sich selbst nicht aussperren
         if ($user->is($request->user())) {
-            abort_if(($data['is_active'] ?? true) === false, 422, 'Das eigene Konto kann nicht gesperrt werden.');
-            abort_if(isset($data['roles']) && ! in_array(Permissions::ROLE_ADMIN, $data['roles'], true) && $user->hasRole(Permissions::ROLE_ADMIN), 422, 'Die eigene Administrator-Rolle kann nicht entzogen werden.');
+            abort_if(($data['is_active'] ?? true) === false, 422, __('Das eigene Konto kann nicht gesperrt werden.'));
+            abort_if(isset($data['roles']) && ! in_array(Permissions::ROLE_ADMIN, $data['roles'], true) && $user->hasRole(Permissions::ROLE_ADMIN), 422, __('Die eigene Administrator-Rolle kann nicht entzogen werden.'));
         }
 
         $user->fill(collect($data)->only(['name', 'email', 'password', 'is_active', 'is_local_login_allowed'])->all())->save();
@@ -98,7 +98,7 @@ class UserController extends Controller
         }
         activity('users')->causedBy($request->user())->performedOn($user)->event('updated')
             ->withProperties(collect($data)->only(['roles', 'customer_ids'])->put('password_set', isset($data['password']))->all())
-            ->log('Benutzer geändert');
+            ->log(__('Benutzer geändert'));
 
         return new UserResource($user->fresh(['roles', 'customers']));
     }

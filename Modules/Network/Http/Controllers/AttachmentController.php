@@ -51,7 +51,7 @@ class AttachmentController extends Controller
     {
         $this->authorize('view', $attachment);
         $disk = Storage::disk($attachment->disk);
-        abort_unless($disk->exists($attachment->path), 404, 'Die Datei ist nicht mehr vorhanden.');
+        abort_unless($disk->exists($attachment->path), 404, __('Die Datei ist nicht mehr vorhanden.'));
 
         $inline = $attachment->isInline() && ! $request->boolean('download');
         $headers = [
@@ -90,7 +90,7 @@ class AttachmentController extends Controller
     {
         $this->authorize('delete', $attachment);
         if ($subject = $attachment->subject()) {
-            JournalEntry::record($subject, $attachment->customer_id, 'ui', 'attachment_deleted', "Anhang gelöscht: {$attachment->name}");
+            JournalEntry::record($subject, $attachment->customer_id, 'ui', 'attachment_deleted', __('Anhang gelöscht: :name', ['name' => $attachment->name]));
         }
         $attachment->delete();
 
@@ -124,7 +124,7 @@ class AttachmentController extends Controller
 
     private function uploadMessages(): array
     {
-        return ['file.extensions' => 'Dieser Dateityp ist nicht erlaubt. Erlaubt: '.implode(', ', config('network.attachments.extensions')).'.'];
+        return ['file.extensions' => __('Dieser Dateityp ist nicht erlaubt. Erlaubt: :extensions.', ['extensions' => implode(', ', config('network.attachments.extensions'))])];
     }
 
     /** Ablegen nach Prüfung von Rechten und Feldern in der aufrufenden Aktion */
@@ -132,7 +132,7 @@ class AttachmentController extends Controller
     {
         $config = config('network.attachments');
         if (Attachment::query()->where($column, $subject->id)->count() >= (int) $config['per_object']) {
-            throw ValidationException::withMessages(['file' => "Höchstens {$config['per_object']} Anhänge je Objekt."]);
+            throw ValidationException::withMessages(['file' => __('Höchstens :per_object Anhänge je Objekt.', ['per_object' => $config['per_object']])]);
         }
 
         $file = $request->file('file');
@@ -141,7 +141,7 @@ class AttachmentController extends Controller
         $id = (string) Str::uuid7();
         $ext = strtolower($file->getClientOriginalExtension());
         $path = $file->storeAs(Attachment::DIRECTORY.'/'.$subject->customer_id, $id.($ext !== '' ? '.'.$ext : ''), $config['disk']);
-        abort_if($path === false, 500, 'Die Datei konnte nicht gespeichert werden.');
+        abort_if($path === false, 500, __('Die Datei konnte nicht gespeichert werden.'));
 
         $attachment = Attachment::create([
             'id' => $id,
@@ -157,7 +157,7 @@ class AttachmentController extends Controller
             'description' => $request->input('description'),
             'uploaded_by' => $request->user()->id,
         ]);
-        JournalEntry::record($subject, $subject->customer_id, 'ui', 'attachment_added', "Anhang hinzugefügt: {$attachment->name}");
+        JournalEntry::record($subject, $subject->customer_id, 'ui', 'attachment_added', __('Anhang hinzugefügt: :name', ['name' => $attachment->name]));
 
         return response()->json(['data' => $attachment->load('uploader')->toApi()], 201);
     }

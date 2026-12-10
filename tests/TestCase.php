@@ -15,6 +15,8 @@ abstract class TestCase extends BaseTestCase
 
         // Tests dürfen nie echte externe Dienste (Cybertools, UniFi, FreeIPA) aufrufen
         Http::preventStrayRequests();
+        // Symfony schickt sonst „Accept-Language: en-us“; die Tests prüfen die deutschen Meldungen (#11)
+        $this->withHeader('Accept-Language', 'de');
     }
 
     protected function admin(array $attributes = []): User

@@ -30,20 +30,20 @@ class ScanScope
         foreach ($targets as $target) {
             $cidr = self::normalize((string) $target);
             if (! $cidr) {
-                throw new ScanException("Ungültiges Ziel „{$target}“ (IPv4-Adresse oder -Netz, z. B. 10.0.10.0/24).");
+                throw new ScanException(__('Ungültiges Ziel „:target“ (IPv4-Adresse oder -Netz, z. B. 10.0.10.0/24).', ['target' => $target]));
             }
             if (! $ranges->contains(fn ($r) => Ip::cidrWithin($cidr, $r))) {
-                throw new ScanException("Ziel {$cidr} liegt in keinem dokumentierten IP-Bereich ".($siteId ? 'dieses Standorts' : 'des Kunden').'.');
+                throw new ScanException(($siteId ? __('Ziel :cidr liegt in keinem dokumentierten IP-Bereich dieses Standorts.', ['cidr' => $cidr]) : __('Ziel :cidr liegt in keinem dokumentierten IP-Bereich des Kunden.', ['cidr' => $cidr])));
             }
             $total += Ip::size($cidr);
             $normalized[] = $cidr;
         }
         if (! $normalized) {
-            throw new ScanException('Keine Ziele angegeben.');
+            throw new ScanException(__('Keine Ziele angegeben.'));
         }
         $max = $maxAddresses ?? (int) config('sensors.discovery.max_addresses', 4096);
         if ($total > $max) {
-            throw new ScanException("Zu viele Adressen ({$total}); höchstens {$max} je Auftrag.");
+            throw new ScanException(__('Zu viele Adressen (:total); höchstens :max je Auftrag.', ['total' => $total, 'max' => $max]));
         }
 
         return array_values(array_unique($normalized));

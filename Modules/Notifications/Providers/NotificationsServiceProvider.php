@@ -38,9 +38,9 @@ class NotificationsServiceProvider extends ModuleServiceProvider
         // Fehlgeschlagene Anmeldung am eigenen Konto (DEV: Stufe „minimal“)
         Event::listen(Failed::class, function (Failed $event) {
             if ($event->user instanceof User) {
-                $ip = $event->credentials['ip'] ?? 'unbekannt';
-                app(Notifier::class)->send(new Alert('login_failed', 'minimal', 'Fehlgeschlagene Anmeldung an deinem Konto',
-                    ["Von {$ip}, ".now()->timezone(config('portflow.timezone'))->format('d.m.Y H:i'), 'Warst du das nicht, Passwort ändern und den Administrator informieren.'],
+                $ip = $event->credentials['ip'] ?? __('unbekannt');
+                app(Notifier::class)->send(new Alert('login_failed', 'minimal', __('Fehlgeschlagene Anmeldung an deinem Konto'),
+                    [__('Von :ip, :time', ['ip' => $ip, 'time' => now()->timezone(config('portflow.timezone'))->format('d.m.Y H:i')]), __('Warst du das nicht, Passwort ändern und den Administrator informieren.')],
                     dedupeKey: "login:{$event->user->id}", onlyUserIds: [$event->user->id]));
             }
         });

@@ -48,7 +48,7 @@ class ConfigBackupController extends Controller
     {
         $this->authorizeConfigs($request, $device);
         $target = AutomationJobs::targetFor($device);
-        abort_unless($target, 422, 'Für dieses Gerät ist kein SSH-Zugang hinterlegt.');
+        abort_unless($target, 422, __('Für dieses Gerät ist kein SSH-Zugang hinterlegt.'));
         try {
             $job = $this->backups->queue($target, $request->user());
         } catch (AutomationException $e) {
@@ -77,7 +77,7 @@ class ConfigBackupController extends Controller
         $other = isset($data['against'])
             ? DeviceConfig::query()->where('device_id', $config->device_id)->findOrFail($data['against'])
             : $config->previous();
-        abort_unless($other, 404, 'Es gibt keinen älteren Stand zum Vergleich.');
+        abort_unless($other, 404, __('Es gibt keinen älteren Stand zum Vergleich.'));
         [$from, $to] = [$other->fetched_at, $other->id] < [$config->fetched_at, $config->id] ? [$other, $config] : [$config, $other];
 
         if (($data['format'] ?? 'json') === 'unified') {
@@ -94,7 +94,7 @@ class ConfigBackupController extends Controller
     {
         $this->authorize('view', $device->customer);
         abort_unless($request->user()->can(Permissions::AUTOMATION_EXECUTE) || $request->user()->can(Permissions::INTEGRATIONS_MANAGE), 403,
-            'Konfigurationen sehen nur Benutzer mit SSH-Rechten.');
+            __('Konfigurationen sehen nur Benutzer mit SSH-Rechten.'));
     }
 
     private function text(string $body, string $name): Response

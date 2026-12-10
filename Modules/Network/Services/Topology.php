@@ -130,10 +130,10 @@ class Topology
                     if (! $withUnknown) {
                         continue;
                     }
-                    $label = $n->remote_sys_name ?: ($n->remote_chassis_id ?: 'unbekannt');
+                    $label = $n->remote_sys_name ?: ($n->remote_chassis_id ?: __('unbekannt'));
                     $ghostId = 'lldp:'.substr(sha1(mb_strtolower($n->remote_chassis_id ?: $label)), 0, 16);
                     $this->nodes[$ghostId] ??= [
-                        'id' => $ghostId, 'kind' => 'unknown', 'name' => $label, 'type' => 'unknown', 'type_label' => 'Unbekannt (LLDP)',
+                        'id' => $ghostId, 'kind' => 'unknown', 'name' => $label, 'type' => 'unknown', 'type_label' => __('Unbekannt (LLDP)'),
                         'manufacturer' => null, 'model' => null, 'mgmt_ip' => $n->remote_mgmt_ip, 'location' => null, 'location_id' => null,
                         'site_id' => $port->device->site_id, 'stack_group' => null, 'outside_site' => false,
                     ];
@@ -474,14 +474,14 @@ class Topology
         foreach ($byRow as $y => $ids) {
             $nodes = collect($ids)->map(fn ($id) => $this->nodes[$id]);
             $label = match (true) {
-                $isolatedRow !== null && $y >= $isolatedRow => $y === $isolatedRow ? 'Ohne Verbindung' : '',
+                $isolatedRow !== null && $y >= $isolatedRow => $y === $isolatedRow ? __('Ohne Verbindung') : '',
                 in_array($y, $switchRows, true) => $names[array_search($y, $switchRows, true)].($nodes->contains('type', 'access_point') ? ' + APs' : ''),
                 $nodes->every(fn ($n) => $n['kind'] === 'device' && in_array($n['type'], ['router', 'gateway'], true)) => 'Router',
                 $nodes->every(fn ($n) => $n['kind'] === 'device' && $n['type'] === 'firewall') => 'Firewall',
-                $nodes->every(fn ($n) => $n['kind'] === 'device' && in_array($n['type'], self::ROOT_TYPES, true)) => 'Router / Firewall',
-                $nodes->every(fn ($n) => $n['type'] === 'access_point') => 'Access Points',
-                $nodes->every(fn ($n) => $n['kind'] !== 'device') => 'Endgeräte',
-                default => 'Ebene '.($y + 1),
+                $nodes->every(fn ($n) => $n['kind'] === 'device' && in_array($n['type'], self::ROOT_TYPES, true)) => __('Router / Firewall'),
+                $nodes->every(fn ($n) => $n['type'] === 'access_point') => __('Access Points'),
+                $nodes->every(fn ($n) => $n['kind'] !== 'device') => __('Endgeräte'),
+                default => __('Ebene :n', ['n' => $y + 1]),
             };
             $rows[] = ['y' => $y, 'label' => $label];
         }
@@ -504,7 +504,7 @@ class Topology
                 $id = $loc->parent_id;
             }
 
-            return $node['location_id'] ? [$node['location_id'], $this->graph->locationPath($node['location_id'])] : ['', 'Ohne Ort'];
+            return $node['location_id'] ? [$node['location_id'], $this->graph->locationPath($node['location_id'])] : ['', __('Ohne Ort')];
         };
         // Räume in der Reihenfolge des Netzes: zuerst der Raum mit dem obersten Gerät, dann nach Uplink-Reihenfolge
         $groups = collect($this->nodes)->groupBy(fn ($n) => $groupOf($n)[0])

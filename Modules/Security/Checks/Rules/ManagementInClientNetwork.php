@@ -21,12 +21,12 @@ class ManagementInClientNetwork extends BaseRule
 
     public function name(): string
     {
-        return 'Management im Client-Netz';
+        return __('Management im Client-Netz');
     }
 
     public function description(): string
     {
-        return 'Switches, Access Points oder Gateways sind im selben Netz erreichbar wie Arbeitsplätze. Empfehlung: eigenes Management-VLAN mit Zugriff nur für Admins.';
+        return __('Switches, Access Points oder Gateways sind im selben Netz erreichbar wie Arbeitsplätze. Empfehlung: eigenes Management-VLAN mit Zugriff nur für Admins.');
     }
 
     public function evaluate(CheckContext $context, array $options): iterable
@@ -44,11 +44,11 @@ class ManagementInClientNetwork extends BaseRule
             if ($inRange->isEmpty()) {
                 continue;
             }
-            $net = trim(($range->vlan ? "VLAN {$range->vlan->vid} " : '').($range->name ? "„{$range->name}“ " : '')."({$range->cidr})");
+            $net = trim(($range->vlan ? "VLAN {$range->vlan->vid} " : '').($range->name ? __('„:name“ ', ['name' => $range->name]) : '')."({$range->cidr})");
             yield [
                 'fingerprint' => $range->id,
-                'title' => "Management im Client-Netz {$net}",
-                'details' => $managed->count().' Infrastrukturgeräte ('.self::list($managed->pluck('name')->all(), 8).') teilen sich das Netz mit '.$inRange->count().' Clients.',
+                'title' => __('Management im Client-Netz :net', ['net' => $net]),
+                'details' => __(':count Infrastrukturgeräte (:names) teilen sich das Netz mit :clients Clients.', ['count' => $managed->count(), 'names' => self::list($managed->pluck('name')->all(), 8), 'clients' => $inRange->count()]),
                 'subject' => $range,
                 'subject_label' => $net,
                 'site_id' => $range->site_id,

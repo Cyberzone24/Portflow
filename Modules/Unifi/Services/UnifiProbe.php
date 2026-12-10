@@ -190,7 +190,7 @@ class UnifiProbe
             $l = $this->legacy ? array_values(array_unique(preg_grep($legacyPattern, $legacy) ?: [])) : [];
             $result[] = [
                 'key' => $key,
-                'label' => $label,
+                'label' => __($label),
                 'official' => $o !== [],
                 'legacy' => $this->legacy ? $l !== [] : null,
                 'evidence' => array_slice(array_merge($o, $l), 0, 6),

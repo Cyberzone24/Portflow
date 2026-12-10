@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -18,7 +19,7 @@ use Spatie\Permission\Traits\HasRoles;
  * Mitarbeiter von Cyberzone. Anmeldung über FreeIPA (ldap_guid gesetzt) oder lokal (Notfall-Admin).
  * Kunden sind keine Benutzer.
  */
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasRoles, LogsActivity, Notifiable;
@@ -74,10 +75,16 @@ class User extends Authenticatable
         return $this->can('customers.view-all');
     }
 
+    /** Sprache für Mails und Telegram (#11); null = Standardsprache */
+    public function preferredLocale(): ?string
+    {
+        return $this->preferences()['locale'] ?? null;
+    }
+
     /** Einstellungen der Oberfläche mit Standardwerten */
     public function preferences(): array
     {
-        return array_replace(['theme' => 'dark', 'timezone' => null, 'columns' => [], 'expert' => false], $this->preferences ?? []);
+        return array_replace(['theme' => 'dark', 'timezone' => null, 'columns' => [], 'expert' => false, 'locale' => null], $this->preferences ?? []);
     }
 
     public function scopeActive(Builder $query): Builder

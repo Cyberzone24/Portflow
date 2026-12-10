@@ -87,7 +87,7 @@ class CybertoolsClient
         try {
             $response = $this->request()->{$method}(ltrim($path, '/'), $data);
         } catch (ConnectionException $e) {
-            throw new CybertoolsException('Cybertools nicht erreichbar: '.$e->getMessage(), null, $e);
+            throw new CybertoolsException(__('Cybertools nicht erreichbar: :message', ['message' => $e->getMessage()]), null, $e);
         }
 
         if ($response->failed()) {
@@ -120,10 +120,10 @@ class CybertoolsClient
         $message = $response->json('message') ?: $response->reason();
 
         return match ($response->status()) {
-            401 => 'Cybertools: Token ungültig oder gesperrt (401).',
-            403 => 'Cybertools: Dem Token fehlt ein Recht (403): '.$message,
-            429 => 'Cybertools: Zu viele Anfragen (429).',
-            default => "Cybertools antwortet mit {$response->status()}: {$message}",
+            401 => __('Cybertools: Token ungültig oder gesperrt (401).'),
+            403 => __('Cybertools: Dem Token fehlt ein Recht (403): :message', ['message' => $message]),
+            429 => __('Cybertools: Zu viele Anfragen (429).'),
+            default => __('Cybertools antwortet mit :status: :message', ['status' => $response->status(), 'message' => $message]),
         };
     }
 }

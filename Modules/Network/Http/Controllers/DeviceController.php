@@ -146,7 +146,7 @@ class DeviceController extends Controller
         }
         $names = array_map(fn ($p) => PortNames::matchKey($p['name']), $ports);
         if (count($names) !== count(array_unique($names))) {
-            throw ValidationException::withMessages(['ports' => 'Portnamen sind nicht eindeutig.']);
+            throw ValidationException::withMessages(['ports' => __('Portnamen sind nicht eindeutig.')]);
         }
 
         $device = DB::transaction(function () use ($customer, $data, $ports, $template) {
@@ -208,7 +208,7 @@ class DeviceController extends Controller
             'model' => ['nullable', 'string', 'max:255'],
             'serial' => ['nullable', 'string', 'max:255'],
             'asset_tag' => ['nullable', 'string', 'max:255'],
-            'mac_address' => ['nullable', 'string', 'max:20', fn ($a, $v, $fail) => $v && ! Mac::normalize($v) ? $fail('Ungültige MAC-Adresse.') : null],
+            'mac_address' => ['nullable', 'string', 'max:20', fn ($a, $v, $fail) => $v && ! Mac::normalize($v) ? $fail(__('Ungültige MAC-Adresse.')) : null],
             'mgmt_ip' => ['nullable', 'ip'],
             'firmware' => ['nullable', 'string', 'max:255'],
             'rack_position' => ['nullable', 'integer', 'min:1', 'max:60'],
@@ -250,13 +250,13 @@ class DeviceController extends Controller
             return;
         }
         if ($rack->rack_units && $position + $units - 1 > $rack->rack_units) {
-            throw ValidationException::withMessages(['rack_position' => "Das Rack hat nur {$rack->rack_units} HE."]);
+            throw ValidationException::withMessages(['rack_position' => __('Das Rack hat nur :rack_units HE.', ['rack_units' => $rack->rack_units])]);
         }
         $clash = Device::query()->where('location_id', $rack->id)->whereNotNull('rack_position')
             ->when($current, fn ($q) => $q->whereKeyNot($current->id))->get()
             ->first(fn (Device $d) => $position <= $d->rack_position + ($d->rack_units ?: 1) - 1 && $d->rack_position <= $position + $units - 1);
         if ($clash) {
-            throw ValidationException::withMessages(['rack_position' => "HE belegt durch „{$clash->name}“ (HE {$clash->rack_position})."]);
+            throw ValidationException::withMessages(['rack_position' => __('HE belegt durch „:name“ (HE :rack_position).', ['name' => $clash->name, 'rack_position' => $clash->rack_position])]);
         }
     }
 
@@ -269,6 +269,6 @@ class DeviceController extends Controller
         }
         $load = (float) Device::query()->where('location_id', $rack->id)->sum('weight_kg');
 
-        return $load > $rack->max_load_kg ? [sprintf('Traglast des Racks überschritten: %.1f von %.1f kg.', $load, $rack->max_load_kg)] : [];
+        return $load > $rack->max_load_kg ? [sprintf(__('Traglast des Racks überschritten: %.1f von %.1f kg.'), $load, $rack->max_load_kg)] : [];
     }
 }

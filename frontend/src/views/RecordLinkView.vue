@@ -5,6 +5,7 @@ import api, { errorMessage } from '../utils/api'
 import { useNetworkMeta } from '../utils/network'
 import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
+import { t } from '../i18n'
 
 const props = defineProps({ id: { type: String, required: true } })
 const meta = useNetworkMeta()
@@ -118,66 +119,66 @@ onMounted(async () => {
     <div class="mx-auto max-w-xl space-y-4">
       <ErrorBox :message="error" />
       <p v-if="done" class="flex items-start gap-2 rounded-lg border border-green-900 bg-green-950/40 px-3 py-2 text-sm text-green-300">
-        <Check class="mt-0.5 h-4 w-4 shrink-0" /> Gespeichert: {{ done.summary }}
+        <Check class="mt-0.5 h-4 w-4 shrink-0" /> {{ $t('Gespeichert: {summary}', { summary: done.summary }) }}
       </p>
 
       <form class="card space-y-4" @submit.prevent="plan ? save() : preview()">
         <div>
-          <label class="label">Raum</label>
+          <label class="label">{{ $t('Raum') }}</label>
           <select v-model="form.room_id" class="input text-base" required>
-            <option value="" disabled>Raum wählen</option>
+            <option value="" disabled>{{ $t('Raum wählen') }}</option>
             <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.path }}</option>
           </select>
         </div>
         <div>
-          <label class="label">Dose / Port</label>
+          <label class="label">{{ $t('Dose / Port') }}</label>
           <input v-model="form.outlet" class="input text-base" placeholder="z. B. 1.4/G.15" autocapitalize="off" autocomplete="off" required />
           <div v-if="outlet.ports.length > 1" class="mt-2 flex flex-wrap items-center gap-3 text-sm text-gray-400">
-            <span>Dose {{ outlet.caption }}, aufgenommen:</span>
+            <span>{{ $t('Dose {caption}, aufgenommen:', { caption: outlet.caption }) }}</span>
             <label v-for="p in outlet.ports" :key="p" class="flex items-center gap-1"><input v-model="form.recorded_port" type="radio" :value="p" /> {{ p }}</label>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="label">Switch (optional)</label>
+            <label class="label">{{ $t('Switch (optional)') }}</label>
             <select v-model="form.switch_id" class="input text-base">
-              <option value="">– ohne –</option>
+              <option value="">{{ $t('– ohne –') }}</option>
               <option v-for="s in switches" :key="s.id" :value="s.id">{{ s.name }}</option>
             </select>
           </div>
           <div>
-            <label class="label">Switch-Port</label>
+            <label class="label">{{ $t('Switch-Port') }}</label>
             <select v-model="form.switch_port" class="input text-base" :disabled="!form.switch_id">
               <option value="">–</option>
               <option v-for="p in switchPorts" :key="p.id" :value="p.name">{{ p.name }}</option>
             </select>
           </div>
         </div>
-        <label class="flex items-center gap-2 text-sm text-gray-300"><input v-model="form.with_device" type="checkbox" /> Endgerät an dieser Dose</label>
+        <label class="flex items-center gap-2 text-sm text-gray-300"><input v-model="form.with_device" type="checkbox" /> {{ $t('Endgerät an dieser Dose') }}</label>
         <div v-if="form.with_device" class="grid grid-cols-2 gap-3">
           <select v-model="form.device_type" class="input text-base"><option v-for="[k, t] in DEVICE_TYPES" :key="k" :value="k">{{ t }}</option></select>
-          <input v-model="form.device_name" class="input text-base" placeholder="Name" required />
-          <input v-model="form.device_mac" class="input col-span-2 text-base" placeholder="MAC (optional)" autocapitalize="off" />
+          <input v-model="form.device_name" class="input text-base" :placeholder="$t('Name')" required />
+          <input v-model="form.device_mac" class="input col-span-2 text-base" :placeholder="$t('MAC (optional)')" autocapitalize="off" />
         </div>
 
         <div v-if="plan" class="space-y-2 rounded-lg border border-gray-800 bg-gray-900 p-3 text-sm">
-          <div class="text-gray-300">Vorschau: {{ plan.summary }}</div>
+          <div class="text-gray-300">{{ $t('Vorschau: {summary}', { summary: plan.summary }) }}</div>
           <template v-if="plan.conflicts?.length">
             <div v-for="c in plan.conflicts" :key="c.connection_id" class="flex items-start gap-2 text-amber-400">
-              <TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" /> ersetzt: {{ c.between.join(' ↔ ') }}
+              <TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" /> {{ $t('ersetzt: {p0}', { p0: c.between.join(' ↔ ') }) }}
             </div>
-            <label class="flex items-center gap-2 text-gray-300"><input v-model="form.force" type="checkbox" /> Bestehende Verbindungen ersetzen</label>
+            <label class="flex items-center gap-2 text-gray-300"><input v-model="form.force" type="checkbox" /> {{ $t('Bestehende Verbindungen ersetzen') }}</label>
           </template>
         </div>
 
         <div class="flex gap-2">
-          <button v-if="plan" type="button" class="btn-secondary flex-1 justify-center py-3" @click="plan = null">Ändern</button>
+          <button v-if="plan" type="button" class="btn-secondary flex-1 justify-center py-3" @click="plan = null">{{ $t('Ändern') }}</button>
           <button class="btn-primary flex-1 justify-center py-3 text-base" :disabled="busy || (plan?.conflicts?.length && !form.force)">
-            {{ plan ? 'Speichern' : 'Prüfen' }}
+            {{ plan ? $t('Speichern') : $t('Prüfen') }}
           </button>
         </div>
       </form>
-      <p class="text-xs text-gray-500">Vor Ort mit LLDP geht es schneller mit dem CLI (<code>pfcli record</code>), das Switch und Port selbst erkennt.</p>
+      <p class="text-xs text-gray-500">{{ $t('Vor Ort mit LLDP geht es schneller mit dem CLI (') }}<code>pfcli record</code>{{ $t('), das Switch und Port selbst erkennt.') }}</p>
     </div>
   </div>
 </template>

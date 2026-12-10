@@ -35,11 +35,11 @@ class SnmpJobs implements SensorJobHandler
         }
         $host = $target->address();
         if (! $host || ! filter_var($host, FILTER_VALIDATE_IP)) {
-            throw new SnmpException("Gerät „{$target->device->name}“: keine Management-IP bzw. SNMP-Adresse hinterlegt.");
+            throw new SnmpException(__('Gerät „:name“: keine Management-IP bzw. SNMP-Adresse hinterlegt.', ['name' => $target->device->name]));
         }
         $sensor = $this->pickSensor($target);
         if (! $sensor) {
-            throw new SnmpException('Kein Sensor mit SNMP verfügbar: Sensor beim Kunden einrichten bzw. aktualisieren oder den lokalen Sensor des Masters aktivieren.');
+            throw new SnmpException(__('Kein Sensor mit SNMP verfügbar: Sensor beim Kunden einrichten bzw. aktualisieren oder den lokalen Sensor des Masters aktivieren.'));
         }
 
         $job = SensorJob::create([
@@ -81,12 +81,12 @@ class SnmpJobs implements SensorJobHandler
         ]);
 
         if ($status === 'done' && ! $target) {
-            [$status, $error] = ['failed', 'SNMP-Zugang wurde inzwischen gelöscht.'];
+            [$status, $error] = ['failed', __('SNMP-Zugang wurde inzwischen gelöscht.')];
         }
         if ($status === 'done') {
             $snapshot = $this->parser->parse(is_array($result['walks'] ?? null) ? $result['walks'] : []);
             if (! $snapshot['interfaces']) {
-                [$status, $error] = ['failed', 'Keine Interfaces gelesen (IF-MIB nicht freigegeben?)'.($errors ? ': '.implode('; ', array_slice($errors, 0, 3)) : '')];
+                [$status, $error] = ['failed', __('Keine Interfaces gelesen (IF-MIB nicht freigegeben?)').($errors ? ': '.implode('; ', array_slice($errors, 0, 3)) : '')];
             } else {
                 foreach ($errors as $walk => $message) {
                     $warnings[] = "{$walk}: {$message}";

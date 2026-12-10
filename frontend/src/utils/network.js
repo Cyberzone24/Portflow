@@ -1,5 +1,7 @@
 import { ref } from 'vue'
 import api from './api'
+import { intlLocale } from '../i18n'
+import { t } from '../i18n'
 
 // Stammdaten der Netzwerkdomäne (Typen, Status, Drift-Klassen), einmal je Sitzung geladen
 const meta = ref(null)
@@ -16,25 +18,25 @@ export function useNetworkMeta() {
 }
 
 export const DRIFT_LABELS = {
-  'speed-mismatch': 'Geschwindigkeit weicht ab',
-  'name-mismatch': 'Name weicht ab',
-  'pvid-mismatch': 'Untagged-VLAN weicht ab',
-  'tagged-vlan-mismatch': 'Tagged-VLANs weichen ab',
-  'ip-missing': 'IP fehlt',
-  'ip-mismatch': 'IP weicht ab',
-  'hostname-mismatch': 'Hostname weicht ab',
-  'dhcp-mismatch': 'DHCP weicht ab',
-  'oper-down': 'Port ist down',
-  'orphaned-port': 'Aktiv, aber nicht dokumentiert',
-  'missing-scan-state': 'Noch nie beobachtet',
-  'neighbor-mismatch': 'Falscher Nachbar',
-  'unexpected-neighbor': 'Unerwarteter Nachbar',
-  'neighbor-missing': 'Nachbar fehlt',
+  'speed-mismatch': t('Geschwindigkeit weicht ab'),
+  'name-mismatch': t('Name weicht ab'),
+  'pvid-mismatch': t('Untagged-VLAN weicht ab'),
+  'tagged-vlan-mismatch': t('Tagged-VLANs weichen ab'),
+  'ip-missing': t('IP fehlt'),
+  'ip-mismatch': t('IP weicht ab'),
+  'hostname-mismatch': t('Hostname weicht ab'),
+  'dhcp-mismatch': t('DHCP weicht ab'),
+  'oper-down': t('Port ist down'),
+  'orphaned-port': t('Aktiv, aber nicht dokumentiert'),
+  'missing-scan-state': t('Noch nie beobachtet'),
+  'neighbor-mismatch': t('Falscher Nachbar'),
+  'unexpected-neighbor': t('Unerwarteter Nachbar'),
+  'neighbor-missing': t('Nachbar fehlt'),
 }
 
-export const STATE_LABELS = { complete: 'vollständig', partial: 'Teilkette', unlinked: 'ohne Verbindung' }
+export const STATE_LABELS = { complete: t('vollständig'), partial: t('Teilkette'), unlinked: t('ohne Verbindung') }
 
-export const SOURCE_LABELS = { manual: 'manuell', cli: 'CLI', unifi: 'UniFi', snmp: 'SNMP', import: 'Import', ui: 'Oberfläche', api: 'API', mobile: 'Mobil', system: 'System', lldp: 'LLDP', fdb: 'FDB' }
+export const SOURCE_LABELS = { manual: t('manuell'), cli: 'CLI', unifi: 'UniFi', snmp: 'SNMP', import: 'Import', ui: t('Oberfläche'), api: 'API', mobile: t('Mobil'), system: 'System', lldp: 'LLDP', fdb: 'FDB' }
 
 export function label(dict, key) {
   return (dict && dict[key]) || key || '–'
@@ -51,8 +53,8 @@ export function formatDate(value, withTime = true) {
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return String(value)
   return withTime
-    ? d.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short', timeZone: displayTimeZone })
-    : d.toLocaleDateString('de-DE', { timeZone: displayTimeZone })
+    ? d.toLocaleString(intlLocale(), { dateStyle: 'short', timeStyle: 'short', timeZone: displayTimeZone })
+    : d.toLocaleDateString(intlLocale(), { timeZone: displayTimeZone })
 }
 
 export function formatSpeed(mbit) {
@@ -73,14 +75,14 @@ export function pageInfo(body) {
 }
 
 export const SEVERITY = {
-  critical: { label: 'Kritisch', class: 'bg-red-600 text-white' },
-  high: { label: 'Hoch', class: 'bg-red-900/70 text-red-200' },
-  medium: { label: 'Mittel', class: 'bg-amber-900/70 text-amber-200' },
-  low: { label: 'Niedrig', class: 'bg-sky-900/60 text-sky-200' },
-  info: { label: 'Info', class: 'bg-gray-800 text-gray-300' },
+  critical: { label: t('Kritisch'), class: 'bg-red-600 text-white' },
+  high: { label: t('Hoch'), class: 'bg-red-900/70 text-red-200' },
+  medium: { label: t('Mittel'), class: 'bg-amber-900/70 text-amber-200' },
+  low: { label: t('Niedrig'), class: 'bg-sky-900/60 text-sky-200' },
+  info: { label: t('Info'), class: 'bg-gray-800 text-gray-300' },
 }
 
-export const FINDING_STATUS = { open: 'Offen', accepted: 'Akzeptiert', fixed: 'Behoben' }
+export const FINDING_STATUS = { open: t('Offen'), accepted: t('Akzeptiert'), fixed: t('Behoben') }
 
 // VLAN-Farben: eigene Farbe aus „Netze“, sonst fest aus der VLAN-ID abgeleitet (gleiches VLAN = gleiche Farbe)
 const VLAN_PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6', '#ef4444', '#84cc16', '#f97316', '#06b6d4', '#6366f1', '#eab308']

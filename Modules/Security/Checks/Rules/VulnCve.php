@@ -30,13 +30,12 @@ class VulnCve extends BaseRule
 
     public function name(): string
     {
-        return 'Bekannte Schwachstellen (CVE)';
+        return __('Bekannte Schwachstellen (CVE)');
     }
 
     public function description(): string
     {
-        return 'Erkannte Softwareversionen mit veröffentlichten Schwachstellen laut NVD. Versionsbasiert: Distributionen spielen Korrekturen oft zurück, '
-            .'dann ist der Dienst trotz alter Versionsnummer abgesichert – prüfen und ggf. begründet akzeptieren.';
+        return __('Erkannte Softwareversionen mit veröffentlichten Schwachstellen laut NVD. Versionsbasiert: Distributionen spielen Korrekturen oft zurück, dann ist der Dienst trotz alter Versionsnummer abgesichert – prüfen und ggf. begründet akzeptieren.');
     }
 
     public function defaults(): array
@@ -79,8 +78,8 @@ class VulnCve extends BaseRule
                 'severity' => $severity,
                 'title' => "{$label}: {$software} – {$cves->count()} bekannte Schwachstelle".($cves->count() === 1 ? '' : 'n'),
                 'details' => self::list($top, 5).($cves->count() > 5 ? ' … (+'.($cves->count() - 5).')' : '')
-                    .($kev ? ". {$kev} davon im CISA-Katalog aktiv ausgenutzter Lücken" : '')
-                    .($backport ? '. Distributionspaket: Korrekturen sind evtl. zurückportiert' : ''),
+                    .($kev ? __('. :kev davon im CISA-Katalog aktiv ausgenutzter Lücken', ['kev' => $kev]) : '')
+                    .($backport ? __('. Distributionspaket: Korrekturen sind evtl. zurückportiert') : ''),
                 'subject' => $device,
                 'subject_type' => $device ? null : ($host ? 'ScanHost' : null),
                 'subject_id' => $device ? null : ($host ? (string) $host->id : null),

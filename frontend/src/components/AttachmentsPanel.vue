@@ -15,6 +15,7 @@ import {
 import api, { errorMessage } from "../utils/api";
 import { formatDate } from "../utils/network";
 import ErrorBox from "./ErrorBox.vue";
+import { t } from '../i18n'
 
 /** Anhänge (Fotos, Dokumente) an einem Gerät oder Ort: Liste, Vorschau, Upload per Auswahl, Kamera oder Ziehen */
 const props = defineProps({
@@ -76,7 +77,7 @@ async function upload(list) {
         uploading.value.name = file.name;
         if (meta.value.max_kb && file.size > meta.value.max_kb * 1024) {
             failed.push(
-                `${file.name}: größer als ${formatSize(meta.value.max_kb * 1024)}`,
+                t('{name}: größer als {p1}', { name: file.name, p1: formatSize(meta.value.max_kb * 1024) }),
             );
         } else {
             const body = new FormData();
@@ -136,7 +137,7 @@ async function save() {
 }
 
 async function remove(a) {
-    if (!confirm(`Anhang „${a.name}“ löschen?`)) return;
+    if (!confirm(t('Anhang „{name}“ löschen?', { name: a.name }))) return;
     try {
         await api.delete(`/api/v1/attachments/${a.id}`);
         items.value = items.value.filter((x) => x.id !== a.id);
@@ -180,7 +181,7 @@ watch(() => props.id, load);
     >
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="flex items-center gap-2 text-lg font-semibold">
-                <Paperclip class="h-4 w-4 text-gray-500" /> Anhänge
+                <Paperclip class="h-4 w-4 text-gray-500" /> {{ $t('Anhänge') }}
                 <span class="text-sm font-normal text-gray-500"
                     >({{ items.length }})</span
                 >
@@ -190,14 +191,14 @@ watch(() => props.id, load);
                     class="btn-secondary sm:hidden"
                     @click="cameraInput.click()"
                 >
-                    <Camera class="h-4 w-4" /> Foto
+                    <Camera class="h-4 w-4" /> {{ $t('Foto') }}
                 </button>
                 <button
                     class="btn-secondary"
                     :disabled="!!uploading"
                     @click="fileInput.click()"
                 >
-                    <Upload class="h-4 w-4" /> Hochladen
+                    <Upload class="h-4 w-4" /> {{ $t('Hochladen') }}
                 </button>
                 <input
                     ref="fileInput"
@@ -220,9 +221,7 @@ watch(() => props.id, load);
         </div>
         <ErrorBox :message="error" />
         <p v-if="uploading" class="text-sm text-blue-400">
-            Lade hoch: {{ uploading.name }} ({{ uploading.done + 1 }}/{{
-                uploading.total
-            }})
+            {{ $t('Lade hoch: {name} ({p1}/{total})', { name: uploading.name, p1: uploading.done + 1, total: uploading.total }) }}
         </p>
 
         <div
@@ -230,10 +229,8 @@ watch(() => props.id, load);
             :class="dragging ? 'ring-2 ring-blue-500' : ''"
         >
             <p v-if="loaded && !items.length" class="text-sm text-gray-500">
-                Keine Anhänge.<template v-if="meta.can_edit">
-                    Dateien hierher ziehen oder „Hochladen“ – Fotos,
-                    Datenblätter, Pläne, Konfigurationen (bis
-                    {{ formatSize(meta.max_kb * 1024) }}).</template
+                {{ $t('Keine Anhänge.') }}<template v-if="meta.can_edit">
+                    {{ $t('Dateien hierher ziehen oder „Hochladen“ – Fotos, Datenblätter, Pläne, Konfigurationen (bis {p0}).', { p0: formatSize(meta.max_kb * 1024) }) }}</template
                 >
             </p>
 
@@ -293,20 +290,20 @@ watch(() => props.id, load);
                     <a
                         :href="a.download_url"
                         class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white"
-                        title="Herunterladen" aria-label="Herunterladen"
+                        :title="$t('Herunterladen')" :aria-label="$t('Herunterladen')"
                         ><Download class="h-4 w-4"
                     /></a>
                     <template v-if="meta.can_edit">
                         <button
                             class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400"
-                            title="Bearbeiten" aria-label="Bearbeiten"
+                            :title="$t('Bearbeiten')" :aria-label="$t('Bearbeiten')"
                             @click="edit(a)"
                         >
                             <Pencil class="h-4 w-4" />
                         </button>
                         <button
                             class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400"
-                            title="Löschen" aria-label="Löschen"
+                            :title="$t('Löschen')" :aria-label="$t('Löschen')"
                             @click="remove(a)"
                         >
                             <Trash2 class="h-4 w-4" />
@@ -321,7 +318,7 @@ watch(() => props.id, load);
                 @submit.prevent="save"
             >
                 <div>
-                    <label class="label">Dateiname</label
+                    <label class="label">{{ $t('Dateiname') }}</label
                     ><input
                         v-model="editing.name"
                         class="input"
@@ -330,7 +327,7 @@ watch(() => props.id, load);
                     />
                 </div>
                 <div class="md:col-span-2">
-                    <label class="label">Beschreibung</label
+                    <label class="label">{{ $t('Beschreibung') }}</label
                     ><input
                         v-model="editing.description"
                         class="input"
@@ -343,9 +340,9 @@ watch(() => props.id, load);
                         class="btn-secondary"
                         @click="editing = null"
                     >
-                        Abbrechen
+                        {{ $t('Abbrechen') }}
                     </button>
-                    <button class="btn-primary">Speichern</button>
+                    <button class="btn-primary">{{ $t('Speichern') }}</button>
                 </div>
             </form>
         </div>
@@ -378,13 +375,13 @@ watch(() => props.id, load);
                     <a
                         :href="images[viewer].download_url"
                         class="rounded p-2 hover:bg-white/10"
-                        title="Herunterladen" aria-label="Herunterladen"
+                        :title="$t('Herunterladen')" :aria-label="$t('Herunterladen')"
                         ><Download class="h-5 w-5"
                     /></a>
                     <template v-if="meta.can_edit">
                         <button
                             class="rounded p-2 hover:bg-white/10"
-                            title="Bearbeiten" aria-label="Bearbeiten"
+                            :title="$t('Bearbeiten')" :aria-label="$t('Bearbeiten')"
                             @click="
                                 edit(images[viewer]);
                                 viewer = null;
@@ -394,7 +391,7 @@ watch(() => props.id, load);
                         </button>
                         <button
                             class="rounded p-2 hover:bg-white/10 hover:text-red-400"
-                            title="Löschen" aria-label="Löschen"
+                            :title="$t('Löschen')" :aria-label="$t('Löschen')"
                             @click="remove(images[viewer])"
                         >
                             <Trash2 class="h-5 w-5" />
@@ -402,7 +399,7 @@ watch(() => props.id, load);
                     </template>
                     <button
                         class="rounded p-2 hover:bg-white/10"
-                        title="Schließen (Esc)" aria-label="Schließen (Esc)"
+                        :title="$t('Schließen (Esc)')" :aria-label="$t('Schließen (Esc)')"
                         @click="viewer = null"
                     >
                         <X class="h-5 w-5" />
@@ -415,7 +412,7 @@ watch(() => props.id, load);
                     <button
                         v-if="images.length > 1"
                         class="absolute left-2 rounded p-2 text-neutral-200 hover:bg-white/10"
-                        title="Vorheriges" aria-label="Vorheriges"
+                        :title="$t('Vorheriges')" :aria-label="$t('Vorheriges')"
                         @click="step(-1)"
                     >
                         <ChevronLeft class="h-7 w-7" />
@@ -428,7 +425,7 @@ watch(() => props.id, load);
                     <button
                         v-if="images.length > 1"
                         class="absolute right-2 rounded p-2 text-neutral-200 hover:bg-white/10"
-                        title="Nächstes" aria-label="Nächstes"
+                        :title="$t('Nächstes')" :aria-label="$t('Nächstes')"
                         @click="step(1)"
                     >
                         <ChevronRight class="h-7 w-7" />

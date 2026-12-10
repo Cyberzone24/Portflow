@@ -3,6 +3,7 @@
 namespace Modules\Automation\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\Labels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -39,10 +40,10 @@ class AutomationController extends Controller
             'data' => $target ? $this->targetJson($target->load('device', 'sensor', 'lastJob')) : null,
             'inherited' => $target && $target->device_id !== $device->id,
             'changes' => $changes->map(fn ($c) => $this->changeJson($c))->values(),
-            'profiles' => collect($this->templates->profiles())->map(fn ($p) => $p['label']),
+            'profiles' => collect($this->templates->profiles())->map(fn ($p) => __($p['label'])),
             'templates' => $this->templates->templates($target?->profile),
-            'strategies' => config('automation.strategies'),
-            'statuses' => AutomationChange::STATUSES,
+            'strategies' => Labels::tr(config('automation.strategies')),
+            'statuses' => Labels::tr(AutomationChange::STATUSES),
             'can' => [
                 'manage' => $request->user()->can(Permissions::INTEGRATIONS_MANAGE),
                 'execute' => $request->user()->can(Permissions::AUTOMATION_EXECUTE),
@@ -74,7 +75,7 @@ class AutomationController extends Controller
             'reset_host_key' => ['sometimes', 'boolean'],
         ]);
         if (! $request->filled('host') && ! $current?->host && ! $device->mgmt_ip) {
-            return response()->json(['message' => 'Das Gerät hat keine Management-IP: Adresse angeben.', 'errors' => ['host' => ['Adresse fehlt.']]], 422);
+            return response()->json(['message' => __('Das Gerät hat keine Management-IP: Adresse angeben.'), 'errors' => ['host' => [__('Adresse fehlt.')]]], 422);
         }
         foreach (AutomationTarget::SECRETS as $secret) {
             if (array_key_exists($secret, $data) && ($data[$secret] === null || $data[$secret] === '')) {
@@ -121,7 +122,7 @@ class AutomationController extends Controller
         [$target, $template, $variables, $port] = $this->input($request, $device, $request->validate($this->inputRules($request, true)));
         $profile = $target?->profile ?? $request->input('profile');
         if (! $profile) {
-            return response()->json(['message' => 'Kein SSH-Zugang und kein Profil angegeben.'], 422);
+            return response()->json(['message' => __('Kein SSH-Zugang und kein Profil angegeben.')], 422);
         }
         try {
             $r = $this->templates->render($profile, $template, $variables, $port);
@@ -139,7 +140,7 @@ class AutomationController extends Controller
         $this->authorize(Permissions::AUTOMATION_EXECUTE);
         [$target, $template, $variables, $port] = $this->input($request, $device, $request->validate($this->inputRules($request)));
         if (! $target) {
-            return response()->json(['message' => 'Für dieses Gerät ist kein SSH-Zugang hinterlegt.'], 422);
+            return response()->json(['message' => __('Für dieses Gerät ist kein SSH-Zugang hinterlegt.')], 422);
         }
         try {
             $r = $this->templates->render($target->profile, $template, $variables, $port);
@@ -156,7 +157,7 @@ class AutomationController extends Controller
             try {
                 $job = $this->jobs->queue($target, collect([$change]), $request->user(), $request->input('strategy'));
             } catch (AutomationException $e) {
-                return response()->json(['message' => $e->getMessage().' Die Änderung bleibt vorgemerkt.', 'data' => $this->changeJson($change->refresh())], 422);
+                return response()->json(['message' => __(':message Die Änderung bleibt vorgemerkt.', ['message' => $e->getMessage()]), 'data' => $this->changeJson($change->refresh())], 422);
             }
         }
 
@@ -169,7 +170,7 @@ class AutomationController extends Controller
         $this->authorize('view', $change->customer);
         $this->authorize(Permissions::AUTOMATION_EXECUTE);
         if ($change->status !== 'pending') {
-            return response()->json(['message' => 'Nur vorgemerkte Änderungen können entfernt werden.'], 422);
+            return response()->json(['message' => __('Nur vorgemerkte Änderungen können entfernt werden.')], 422);
         }
         $change->update(['status' => 'cancelled']);
 
@@ -187,7 +188,7 @@ class AutomationController extends Controller
         ]);
         $target = AutomationJobs::targetFor($device);
         if (! $target) {
-            return response()->json(['message' => 'Für dieses Gerät ist kein SSH-Zugang hinterlegt.'], 422);
+            return response()->json(['message' => __('Für dieses Gerät ist kein SSH-Zugang hinterlegt.')], 422);
         }
         $changes = AutomationChange::query()->where('device_id', $target->device_id)->where('status', 'pending')
             ->when($data['change_ids'] ?? null, fn ($q, $ids) => $q->whereIn('id', $ids), fn ($q) => $q->whereNull('batch_id')) // Rollout-Änderungen laufen über den Rollout
@@ -224,7 +225,7 @@ class AutomationController extends Controller
             'template' => ['required_without:from_expected', 'nullable', 'string', 'max:50'],
             'from_expected' => ['sometimes', 'boolean'],
             'variables' => ['sometimes', 'array'],
-            'variables.*' => ['nullable', fn ($attribute, $value, $fail) => is_scalar($value) && mb_strlen((string) $value) <= 500 ? null : $fail('Ungültiger Wert.')],
+            'variables.*' => ['nullable', fn ($attribute, $value, $fail) => is_scalar($value) && mb_strlen((string) $value) <= 500 ? null : $fail(__('Ungültiger Wert.'))],
             'port_id' => [Rule::requiredIf($request->boolean('from_expected')), 'nullable', 'uuid'],
             'profile' => [$preview ? 'nullable' : 'prohibited', Rule::in(array_keys($this->templates->profiles()))],
         ];
@@ -239,7 +240,7 @@ class AutomationController extends Controller
             $port = DevicePort::query()->whereKey($data['port_id'])->whereHas('device', fn ($q) => $q->where('customer_id', $device->customer_id)
                 ->where(fn ($q) => $q->where('id', $device->id)->when($device->stack_group, fn ($q, $g) => $q->orWhere('stack_group', $g))))->first();
             if (! $port) {
-                abort(response()->json(['message' => 'Port gehört nicht zu diesem Gerät.', 'errors' => ['port_id' => ['Ungültiger Port.']]], 422));
+                abort(response()->json(['message' => __('Port gehört nicht zu diesem Gerät.'), 'errors' => ['port_id' => [__('Ungültiger Port.')]]], 422));
             }
         }
         $template = $data['template'] ?? '';

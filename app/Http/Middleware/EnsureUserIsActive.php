@@ -11,7 +11,7 @@ class EnsureUserIsActive
 {
     public function handle(Request $request, Closure $next): Response
     {
-        abort_if($request->user() && ! $request->user()->is_active, 401, 'Konto gesperrt.');
+        abort_if($request->user() && ! $request->user()->is_active, 401, __('Konto gesperrt.'));
 
         return $next($request);
     }

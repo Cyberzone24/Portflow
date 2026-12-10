@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Search } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import ErrorBox from '../components/ErrorBox.vue'
+import { t } from '../i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -12,7 +13,7 @@ const results = ref([])
 const error = ref('')
 const searched = ref(false)
 
-const KINDS = { device: 'Geräte', port: 'Ports', client: 'Clients (MAC/IP)', connection: 'Kabel', location: 'Orte' }
+const KINDS = { device: t('Geräte'), port: t('Ports'), client: t('Clients (MAC/IP)'), connection: t('Kabel'), location: t('Orte') }
 const grouped = computed(() => Object.entries(KINDS).map(([kind, title]) => ({ kind, title, items: results.value.filter((r) => r.kind === kind) })).filter((g) => g.items.length))
 
 function target(r) {
@@ -46,13 +47,13 @@ run()
 
 <template>
   <div class="space-y-4">
-    <h1 class="text-2xl font-semibold">Suche</h1>
+    <h1 class="text-2xl font-semibold">{{ $t('Suche') }}</h1>
     <div class="relative">
       <Search class="absolute left-3 top-3 h-5 w-5 text-gray-500" />
-      <input v-model="q" class="input py-2.5 pl-10 text-base" placeholder="Gerät, Port, MAC (beliebige Schreibweise), IP, Hostname, Kabel, Raum" autofocus />
+      <input v-model="q" class="input py-2.5 pl-10 text-base" :placeholder="$t('Gerät, Port, MAC (beliebige Schreibweise), IP, Hostname, Kabel, Raum')" autofocus />
     </div>
     <ErrorBox :message="error" />
-    <p v-if="searched && !results.length" class="text-sm text-gray-500">Nichts gefunden.</p>
+    <p v-if="searched && !results.length" class="text-sm text-gray-500">{{ $t('Nichts gefunden.') }}</p>
     <section v-for="g in grouped" :key="g.kind" class="space-y-1">
       <h2 class="label">{{ g.title }}</h2>
       <div class="card divide-y divide-gray-800 p-0">

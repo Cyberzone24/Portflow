@@ -48,7 +48,7 @@ class PortController extends Controller
         $existing = $device->ports()->pluck('name')->map(fn ($n) => PortNames::matchKey($n))->all();
         foreach ($new as $p) {
             if (in_array(PortNames::matchKey($p['name']), $existing, true)) {
-                throw ValidationException::withMessages(['name' => "Port „{$p['name']}“ gibt es am Gerät schon."]);
+                throw ValidationException::withMessages(['name' => __('Port „:name“ gibt es am Gerät schon.', ['name' => $p['name']])]);
             }
             $existing[] = PortNames::matchKey($p['name']);
         }
@@ -80,10 +80,10 @@ class PortController extends Controller
             ...CustomFields::rules('port', $port->device->customer_id, true),
         ]);
         if (isset($data['name']) && $port->device->ports()->whereKeyNot($port->id)->get()->contains(fn ($p) => PortNames::same($p->name, $data['name']))) {
-            throw ValidationException::withMessages(['name' => 'Diesen Portnamen gibt es am Gerät schon.']);
+            throw ValidationException::withMessages(['name' => __('Diesen Portnamen gibt es am Gerät schon.')]);
         }
         if (isset($data['expected_vlans']) && collect($data['expected_vlans'])->where('tagged', false)->count() > 1) {
-            throw ValidationException::withMessages(['expected_vlans' => 'Nur ein untagged VLAN je Port.']);
+            throw ValidationException::withMessages(['expected_vlans' => __('Nur ein untagged VLAN je Port.')]);
         }
 
         if (array_key_exists('custom', $data)) {

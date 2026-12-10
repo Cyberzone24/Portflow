@@ -10,7 +10,7 @@ defineProps({ fields: { type: Array, required: true }, values: { type: Object, r
       <option value="">–</option>
       <option v-for="o in f.options" :key="o" :value="o">{{ o }}</option>
     </select>
-    <label v-else-if="f.type === 'bool'" class="flex h-9 items-center gap-2 text-sm text-gray-300"><input v-model="values[f.key]" type="checkbox" /> ja</label>
+    <label v-else-if="f.type === 'bool'" class="flex h-9 items-center gap-2 text-sm text-gray-300"><input v-model="values[f.key]" type="checkbox" /> {{ $t('ja') }}</label>
     <input v-else v-model="values[f.key]" class="input" :type="{ number: 'text', date: 'date', url: 'url' }[f.type] || 'text'" :inputmode="f.type === 'number' ? 'decimal' : undefined" :required="f.required" :placeholder="f.type === 'url' ? 'https://' : ''" />
   </div>
 </template>

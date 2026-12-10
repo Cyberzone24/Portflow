@@ -140,12 +140,12 @@ onMounted(async () => {
         </button>
         <div class="card flex min-w-60 flex-col justify-between gap-2 px-3 py-2 text-sm">
           <div class="text-gray-400">
-            Letzte Prüfung: {{ summary.last_run ? formatDate(summary.last_run.started_at) : 'noch nie' }}
-            <span v-if="summary.accepted" class="block text-xs">{{ summary.accepted }} akzeptiert</span>
-            <span v-if="summary.last_run?.error" class="block text-xs text-red-400" :title="summary.last_run.error">Regelfehler beim letzten Lauf</span>
+            {{ $t('Letzte Prüfung: {p0}', { p0: summary.last_run ? formatDate(summary.last_run.started_at) : $t('noch nie') }) }}
+            <span v-if="summary.accepted" class="block text-xs">{{ $t('{accepted} akzeptiert', { accepted: summary.accepted }) }}</span>
+            <span v-if="summary.last_run?.error" class="block text-xs text-red-400" :title="summary.last_run.error">{{ $t('Regelfehler beim letzten Lauf') }}</span>
           </div>
           <button v-if="summary.can_manage" class="btn-secondary justify-center" :disabled="busy" @click="runChecks">
-            <RefreshCw class="h-4 w-4" :class="busy && 'animate-spin'" /> Jetzt prüfen
+            <RefreshCw class="h-4 w-4" :class="busy && 'animate-spin'" /> {{ $t('Jetzt prüfen') }}
           </button>
         </div>
       </div>
@@ -153,17 +153,17 @@ onMounted(async () => {
       <div class="flex flex-wrap items-center gap-2">
         <div class="relative min-w-48 flex-1">
           <Search class="absolute left-3 top-2.5 h-4 w-4 text-gray-500" />
-          <input v-model="filter.search" class="input pl-9" placeholder="Titel, Gerät, SSID, IP" />
+          <input v-model="filter.search" class="input pl-9" :placeholder="$t('Titel, Gerät, SSID, IP')" />
         </div>
         <select v-model="filter.status" class="input w-auto">
           <option v-for="(t, k) in FINDING_STATUS" :key="k" :value="k">{{ t }}</option>
-          <option value="all">Alle</option>
+          <option value="all">{{ $t('Alle') }}</option>
         </select>
         <select v-model="filter.rule" class="input w-auto max-w-64">
-          <option value="">Alle Regeln</option>
+          <option value="">{{ $t('Alle Regeln') }}</option>
           <option v-for="r in summary?.rules" :key="r.key" :value="r.key">{{ r.name }}</option>
         </select>
-        <button class="btn-secondary" @click="showRules = !showRules">Regeln</button>
+        <button class="btn-secondary" @click="showRules = !showRules">{{ $t('Regeln') }}</button>
       </div>
 
       <div v-if="showRules && summary" class="card divide-y divide-gray-800 p-0">
@@ -173,37 +173,37 @@ onMounted(async () => {
               <span class="font-medium">{{ r.name }}</span>
               <span class="rounded px-1.5 py-0.5 text-xs" :class="SEVERITY[r.severity]?.class">{{ SEVERITY[r.severity]?.label }}</span>
               <code class="text-xs text-gray-500">{{ r.key }} v{{ r.version }}</code>
-              <span v-if="r.open" class="text-xs text-gray-400">{{ r.open }} offen</span>
+              <span v-if="r.open" class="text-xs text-gray-400">{{ $t('{open} offen', { open: r.open }) }}</span>
             </div>
             <p class="mt-1 text-sm text-gray-400">{{ r.description }}</p>
           </div>
           <label v-if="summary.can_manage" class="flex shrink-0 items-center gap-2 text-sm text-gray-300">
-            <input type="checkbox" :checked="r.enabled" @change="toggleRule(r)" /> aktiv
+            <input type="checkbox" :checked="r.enabled" @change="toggleRule(r)" /> {{ $t('aktiv') }}
           </label>
-          <span v-else class="shrink-0 text-sm text-gray-500">{{ r.enabled ? 'aktiv' : 'aus' }}</span>
+          <span v-else class="shrink-0 text-sm text-gray-500">{{ r.enabled ? $t('aktiv') : $t('aus') }}</span>
         </div>
       </div>
 
       <form v-if="accepting" class="card space-y-3" @submit.prevent="accept">
-        <div class="font-medium">Befund akzeptieren: {{ accepting.finding.title }}</div>
-        <p class="text-sm text-gray-400">Das Risiko wird bewusst getragen. Begründung und Ablaufdatum stehen im Journal; nach Ablauf öffnet die nächste Prüfung den Befund wieder.</p>
-        <textarea v-model="accepting.reason" class="input" rows="2" placeholder="Begründung, z. B. „Gast-Hotspot mit Captive Portal, mit Kunde abgestimmt“" required />
+        <div class="font-medium">{{ $t('Befund akzeptieren: {title}', { title: accepting.finding.title }) }}</div>
+        <p class="text-sm text-gray-400">{{ $t('Das Risiko wird bewusst getragen. Begründung und Ablaufdatum stehen im Journal; nach Ablauf öffnet die nächste Prüfung den Befund wieder.') }}</p>
+        <textarea v-model="accepting.reason" class="input" rows="2" :placeholder="$t('Begründung, z. B. „Gast-Hotspot mit Captive Portal, mit Kunde abgestimmt“')" required />
         <div class="flex flex-wrap items-center gap-2 text-sm">
-          <label class="text-gray-400">gültig bis</label>
+          <label class="text-gray-400">{{ $t('gültig bis') }}</label>
           <input v-model="accepting.until" type="date" class="input w-auto" :min="inDays(1)" />
-          <button v-for="d in [30, 90, 365]" :key="d" type="button" class="btn-secondary px-2 py-1 text-xs" @click="accepting.until = inDays(d)">{{ d }} Tage</button>
-          <button type="button" class="btn-secondary px-2 py-1 text-xs" @click="accepting.until = ''">unbefristet</button>
+          <button v-for="d in [30, 90, 365]" :key="d" type="button" class="btn-secondary px-2 py-1 text-xs" @click="accepting.until = inDays(d)">{{ $t('{d} Tage', { d }) }}</button>
+          <button type="button" class="btn-secondary px-2 py-1 text-xs" @click="accepting.until = ''">{{ $t('unbefristet') }}</button>
         </div>
         <div class="flex justify-end gap-2">
-          <button type="button" class="btn-secondary" @click="accepting = null">Abbrechen</button>
-          <button class="btn-primary">Akzeptieren</button>
+          <button type="button" class="btn-secondary" @click="accepting = null">{{ $t('Abbrechen') }}</button>
+          <button class="btn-primary">{{ $t('Akzeptieren') }}</button>
         </div>
       </form>
 
       <div class="card overflow-x-auto p-0">
         <table class="w-full text-sm">
           <thead class="table-head">
-            <tr><th class="px-4 py-2">Schwere</th><th class="px-4 py-2">Befund</th><th class="px-4 py-2">Betrifft</th><th class="px-4 py-2">Gesehen</th><th /></tr>
+            <tr><th class="px-4 py-2">{{ $t('Schwere') }}</th><th class="px-4 py-2">{{ $t('Befund') }}</th><th class="px-4 py-2">{{ $t('Betrifft') }}</th><th class="px-4 py-2">{{ $t('Gesehen') }}</th><th /></tr>
           </thead>
           <tbody class="divide-y divide-gray-800">
             <tr v-for="f in findings" :key="f.id" class="align-top">
@@ -215,42 +215,42 @@ onMounted(async () => {
                   {{ f.rule_name }}
                   <a v-if="f.cve" :href="nvd(f.cve)" target="_blank" rel="noopener noreferrer" class="font-mono text-blue-400 hover:underline">{{ f.cve }}</a>
                   <button v-if="f.data?.cves?.length > 1" class="flex items-center text-blue-400 hover:underline" @click="toggle(f)">
-                    <component :is="expanded.has(f.id) ? ChevronDown : ChevronRight" class="h-3 w-3" /> alle {{ f.data.total }} CVEs
+                    <component :is="expanded.has(f.id) ? ChevronDown : ChevronRight" class="h-3 w-3" /> {{ $t('alle {total} CVEs', { total: f.data.total }) }}
                   </button>
                 </div>
                 <table v-if="expanded.has(f.id)" class="mt-2 w-full text-xs">
                   <tr v-for="c in f.data.cves" :key="c.id" class="border-t border-gray-800 align-top">
                     <td class="whitespace-nowrap py-1 pr-2"><a :href="nvd(c.id)" target="_blank" rel="noopener noreferrer" class="font-mono text-blue-400 hover:underline">{{ c.id }}</a></td>
                     <td class="whitespace-nowrap py-1 pr-2"><span class="rounded px-1" :class="SEVERITY[c.severity]?.class">{{ c.score ?? '–' }}</span></td>
-                    <td class="py-1 pr-2 text-gray-400"><span v-if="c.kev" class="mr-1 rounded bg-red-900/70 px-1 text-red-200" title="CISA: Known Exploited Vulnerabilities">aktiv ausgenutzt</span>{{ c.summary }}</td>
+                    <td class="py-1 pr-2 text-gray-400"><span v-if="c.kev" class="mr-1 rounded bg-red-900/70 px-1 text-red-200" :title="$t('CISA: Known Exploited Vulnerabilities')">{{ $t('aktiv ausgenutzt') }}</span>{{ c.summary }}</td>
                     <td class="whitespace-nowrap py-1 text-gray-500">{{ c.published }}</td>
                   </tr>
-                  <tr v-if="f.data.total > f.data.cves.length"><td colspan="4" class="py-1 text-gray-500">… und {{ f.data.total - f.data.cves.length }} weitere</td></tr>
+                  <tr v-if="f.data.total > f.data.cves.length"><td colspan="4" class="py-1 text-gray-500">{{ $t('… und {p0} weitere', { p0: f.data.total - f.data.cves.length }) }}</td></tr>
                 </table>
                 <div v-if="f.status === 'accepted'" class="mt-1 text-xs text-sky-300">
-                  Akzeptiert von {{ f.accepted_by || '–' }}{{ f.accepted_until ? ` bis ${formatDate(f.accepted_until, false)}` : ' (unbefristet)' }}: {{ f.accepted_reason }}
+                  {{ $t('Akzeptiert von {p0}{p1}: {accepted_reason}', { p0: f.accepted_by || '–', p1: f.accepted_until ? $t(' bis {date}', { date: formatDate(f.accepted_until, false) }) : $t(' (unbefristet)'), accepted_reason: f.accepted_reason }) }}
                 </div>
-                <div v-if="f.status === 'fixed'" class="mt-1 text-xs text-green-400">Behoben {{ formatDate(f.fixed_at) }}</div>
+                <div v-if="f.status === 'fixed'" class="mt-1 text-xs text-green-400">{{ $t('Behoben {p0}', { p0: formatDate(f.fixed_at) }) }}</div>
               </td>
               <td class="px-4 py-2 text-gray-400">
-                <RouterLink v-if="subjectLink(f)" :to="subjectLink(f)" class="hover:text-blue-400">{{ f.subject_label || 'öffnen' }}</RouterLink>
+                <RouterLink v-if="subjectLink(f)" :to="subjectLink(f)" class="hover:text-blue-400">{{ f.subject_label || $t('öffnen') }}</RouterLink>
                 <span v-else>{{ f.subject_label || '–' }}</span>
                 <div v-if="f.host" class="font-mono text-xs">{{ f.host }}<span v-if="f.service" class="ml-1 text-gray-500">{{ f.service }}</span></div>
               </td>
               <td class="whitespace-nowrap px-4 py-2 text-xs text-gray-400">
-                seit {{ formatDate(f.first_seen_at, false) }}<br />zuletzt {{ formatDate(f.last_seen_at) }}
+                {{ $t('seit {p0}', { p0: formatDate(f.first_seen_at, false) }) }}<br />{{ $t('zuletzt {p0}', { p0: formatDate(f.last_seen_at) }) }}
               </td>
               <td class="whitespace-nowrap px-2 py-2 text-right">
                 <template v-if="summary?.can_manage">
-                  <button v-if="f.status === 'open'" class="btn-secondary px-2 py-1 text-xs" title="Risiko bewusst tragen" @click="accepting = { finding: f, reason: '', until: inDays(90) }">
-                    <ShieldCheck class="h-3.5 w-3.5" /> Akzeptieren
+                  <button v-if="f.status === 'open'" class="btn-secondary px-2 py-1 text-xs" :title="$t('Risiko bewusst tragen')" @click="accepting = { finding: f, reason: '', until: inDays(90) }">
+                    <ShieldCheck class="h-3.5 w-3.5" /> {{ $t('Akzeptieren') }}
                   </button>
-                  <button v-else-if="f.status === 'accepted'" class="btn-secondary px-2 py-1 text-xs" @click="reopen(f)"><Undo2 class="h-3.5 w-3.5" /> Zurücknehmen</button>
+                  <button v-else-if="f.status === 'accepted'" class="btn-secondary px-2 py-1 text-xs" @click="reopen(f)"><Undo2 class="h-3.5 w-3.5" /> {{ $t('Zurücknehmen') }}</button>
                 </template>
               </td>
             </tr>
             <tr v-if="!findings.length">
-              <td colspan="5" class="px-4 py-3 text-gray-500">{{ filter.status === 'open' && !filter.severity && !filter.rule && !filter.search ? 'Keine offenen Befunde.' : 'Keine Befunde für diesen Filter.' }}</td>
+              <td colspan="5" class="px-4 py-3 text-gray-500">{{ filter.status === 'open' && !filter.severity && !filter.rule && !filter.search ? $t('Keine offenen Befunde.') : $t('Keine Befunde für diesen Filter.') }}</td>
             </tr>
           </tbody>
         </table>

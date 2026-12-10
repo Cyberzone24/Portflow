@@ -14,6 +14,7 @@ import RackElevation from '../components/RackElevation.vue'
 import CustomFieldInputs from '../components/CustomFieldInputs.vue'
 import { customForm, customPayload, fieldsFor, formatCustom } from '../utils/customFields'
 import { useExpert } from '../utils/expert'
+import { t } from '../i18n'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
@@ -30,23 +31,23 @@ const canEdit = computed(() => auth.can('network.write'))
 const customFields = computed(() => fieldsFor(props.id, 'device'))
 const expert = useExpert()
 const columns = useColumns('devices', () => [
-  { key: 'name', label: 'Name', fixed: true },
-  { key: 'type', label: 'Typ' },
-  { key: 'location', label: 'Ort' },
-  { key: 'manufacturer', label: 'Hersteller', default: false },
-  { key: 'serial', label: 'Seriennummer', default: false },
-  { key: 'mgmt_ip', label: 'Management-IP', default: false },
+  { key: 'name', label: t('Name'), fixed: true },
+  { key: 'type', label: t('Typ') },
+  { key: 'location', label: t('Ort') },
+  { key: 'manufacturer', label: t('Hersteller'), default: false },
+  { key: 'serial', label: t('Seriennummer'), default: false },
+  { key: 'mgmt_ip', label: t('Management-IP'), default: false },
   { key: 'mac', label: 'MAC', default: false },
-  { key: 'firmware', label: 'Firmware', default: false },
-  { key: 'ports', label: 'Ports' },
-  { key: 'source', label: 'Quelle' },
-  { key: 'last_observed', label: 'Zuletzt gesehen' },
+  { key: 'firmware', label: t('Firmware'), default: false },
+  { key: 'ports', label: t('Ports') },
+  { key: 'source', label: t('Quelle') },
+  { key: 'last_observed', label: t('Zuletzt gesehen') },
   // Expertenmodus (#39): technische Spalten, anfangs ausgeblendet
   ...(expert.value
     ? [
         { key: 'id', label: 'ID', default: false },
-        { key: 'external_id', label: 'Externe ID', default: false },
-        { key: 'updated', label: 'Geändert', default: false },
+        { key: 'external_id', label: t('Externe ID'), default: false },
+        { key: 'updated', label: t('Geändert'), default: false },
       ]
     : []),
   // Eigene Felder (#59): „In der Liste zeigen“ = anfangs sichtbar
@@ -132,68 +133,68 @@ onMounted(async () => {
       <div class="flex flex-wrap items-center gap-2">
         <div class="relative min-w-48 flex-1">
           <Search class="absolute left-3 top-2.5 h-4 w-4 text-gray-500" />
-          <input v-model="filter.search" class="input pl-9" placeholder="Name, Modell, Seriennummer, MAC, IP, eigene Felder" />
+          <input v-model="filter.search" class="input pl-9" :placeholder="$t('Name, Modell, Seriennummer, MAC, IP, eigene Felder')" />
         </div>
         <select v-model="filter.type" class="input w-auto">
-          <option value="">Alle Typen</option>
+          <option value="">{{ $t('Alle Typen') }}</option>
           <option v-for="(text, key) in meta?.device_types" :key="key" :value="key">{{ text }}</option>
         </select>
         <select v-model="filter.location_id" class="input w-auto max-w-72">
-          <option value="">Alle Orte</option>
+          <option value="">{{ $t('Alle Orte') }}</option>
           <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.path }}</option>
         </select>
-        <button class="btn-secondary" :class="filter.unplaced && 'border-blue-500 text-white'" title="Geräte ohne Ort, z. B. neu aus UniFi" @click="filter.unplaced = !filter.unplaced">
-          <Inbox class="h-4 w-4" /> Eingangskorb
+        <button class="btn-secondary" :class="filter.unplaced && 'border-blue-500 text-white'" :title="$t('Geräte ohne Ort, z. B. neu aus UniFi')" @click="filter.unplaced = !filter.unplaced">
+          <Inbox class="h-4 w-4" /> {{ $t('Eingangskorb') }}
         </button>
         <div class="hidden md:block"><ColumnPicker :columns="columns" /></div>
-        <button v-if="canEdit" class="btn-primary" @click="create"><Plus class="h-4 w-4" /> Gerät</button>
+        <button v-if="canEdit" class="btn-primary" @click="create"><Plus class="h-4 w-4" /> {{ $t('Gerät') }}</button>
       </div>
 
       <form v-if="form" class="card flex flex-col gap-4 lg:flex-row" @submit.prevent="save">
         <div class="min-w-0 flex-1 space-y-3">
           <div v-if="templates.length" class="md:w-1/2">
-            <label class="label">Vorlage</label>
+            <label class="label">{{ $t('Vorlage') }}</label>
             <select v-model="form.template_id" class="input">
-              <option value="">– ohne Vorlage –</option>
-              <option v-for="t in templates" :key="t.id" :value="t.id">{{ t.name }} ({{ meta?.device_types?.[t.type] || t.type }}, {{ t.ports_count }} Ports)</option>
+              <option value="">{{ $t('– ohne Vorlage –') }}</option>
+              <option v-for="t in templates" :key="t.id" :value="t.id">{{ $t('{name} ({p1}, {ports_count} Ports)', { name: t.name, p1: meta?.device_types?.[t.type] || t.type, ports_count: t.ports_count }) }}</option>
             </select>
           </div>
           <div class="grid gap-3 md:grid-cols-4">
-            <div><label class="label">Name</label><input v-model="form.name" class="input" required placeholder="z. B. SW-EG-01" /></div>
+            <div><label class="label">{{ $t('Name') }}</label><input v-model="form.name" class="input" required :placeholder="$t('z. B. SW-EG-01')" /></div>
             <div>
-              <label class="label">Typ</label>
+              <label class="label">{{ $t('Typ') }}</label>
               <select v-model="form.type" class="input"><option v-for="(text, key) in meta?.device_types" :key="key" :value="key">{{ text }}</option></select>
             </div>
             <div class="md:col-span-2">
-              <label class="label">Ort</label>
+              <label class="label">{{ $t('Ort') }}</label>
               <select v-model="form.location_id" class="input">
-                <option :value="null">– ohne Ort –</option>
+                <option :value="null">{{ $t('– ohne Ort –') }}</option>
                 <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.path }}</option>
               </select>
             </div>
-            <div><label class="label">Modell</label><input v-model="form.model" class="input" /></div>
-            <div><label class="label">MAC</label><input v-model="form.mac_address" class="input" placeholder="optional" /></div>
-            <div><label class="label">Rack: unterste HE</label><input v-model.number="form.rack_position" type="number" min="1" max="60" class="input" /></div>
-            <div><label class="label">Höhe (HE)</label><input v-model.number="form.rack_units" type="number" min="1" max="60" class="input" /></div>
+            <div><label class="label">{{ $t('Modell') }}</label><input v-model="form.model" class="input" /></div>
+            <div><label class="label">{{ $t('MAC') }}</label><input v-model="form.mac_address" class="input" :placeholder="$t('optional')" /></div>
+            <div><label class="label">{{ $t('Rack: unterste HE') }}</label><input v-model.number="form.rack_position" type="number" min="1" max="60" class="input" /></div>
+            <div><label class="label">{{ $t('Höhe (HE)') }}</label><input v-model.number="form.rack_units" type="number" min="1" max="60" class="input" /></div>
             <CustomFieldInputs :fields="customFields" :values="form.custom" />
           </div>
-          <p v-if="template" class="text-sm text-gray-400">Ports aus der Vorlage: {{ template.ports.map((p) => p.name).slice(0, 6).join(', ') }}{{ template.ports_count > 6 ? ` … (${template.ports_count})` : '' }}</p>
+          <p v-if="template" class="text-sm text-gray-400">{{ $t('Ports aus der Vorlage: {p0}{p1}', { p0: template.ports.map((p) => p.name).slice(0, 6).join(', '), p1: template.ports_count > 6 ? ` … (${template.ports_count})` : '' }) }}</p>
           <div v-else>
-            <label class="label">Ports</label>
+            <label class="label">{{ $t('Ports') }}</label>
             <div v-for="(g, i) in form.groups" :key="i" class="mb-2 flex flex-wrap items-center gap-2 text-sm">
-              <input v-model.number="g.count" type="number" min="0" max="512" class="input w-20" title="Anzahl" />
-              <span class="text-gray-500">× Präfix</span><input v-model="g.prefix" class="input w-32" placeholder="z. B. 1.4/G." />
-              <span class="text-gray-500">ab</span><input v-model.number="g.start" type="number" min="0" class="input w-20" />
-              <span class="text-gray-500">Stellen</span><input v-model.number="g.pad" type="number" min="0" max="4" class="input w-16" />
+              <input v-model.number="g.count" type="number" min="0" max="512" class="input w-20" :title="$t('Anzahl')" />
+              <span class="text-gray-500">{{ $t('× Präfix') }}</span><input v-model="g.prefix" class="input w-32" :placeholder="$t('z. B. 1.4/G.')" />
+              <span class="text-gray-500">{{ $t('ab') }}</span><input v-model.number="g.start" type="number" min="0" class="input w-20" />
+              <span class="text-gray-500">{{ $t('Stellen') }}</span><input v-model.number="g.pad" type="number" min="0" max="4" class="input w-16" />
               <select v-model="g.type" class="input w-auto"><option v-for="(text, key) in meta?.port_types" :key="key" :value="key">{{ text }}</option></select>
               <span class="text-xs text-gray-500">→ {{ g.prefix }}{{ String(g.start).padStart(g.pad || 0, '0') }} …</span>
-              <button type="button" class="text-xs text-gray-500 hover:text-red-400" @click="form.groups.splice(i, 1)">entfernen</button>
+              <button type="button" class="text-xs text-gray-500 hover:text-red-400" @click="form.groups.splice(i, 1)">{{ $t('entfernen') }}</button>
             </div>
-            <button type="button" class="text-sm text-blue-400 hover:text-blue-300" @click="form.groups.push({ count: 2, prefix: 'SFP ', start: 1, pad: 0, type: 'sfp' })">+ weitere Portgruppe (z. B. SFP)</button>
+            <button type="button" class="text-sm text-blue-400 hover:text-blue-300" @click="form.groups.push({ count: 2, prefix: 'SFP ', start: 1, pad: 0, type: 'sfp' })">{{ $t('+ weitere Portgruppe (z. B. SFP)') }}</button>
           </div>
           <div class="flex justify-end gap-2">
-            <button type="button" class="btn-secondary" @click="form = null">Abbrechen</button>
-            <button class="btn-primary">Anlegen</button>
+            <button type="button" class="btn-secondary" @click="form = null">{{ $t('Abbrechen') }}</button>
+            <button class="btn-primary">{{ $t('Anlegen') }}</button>
           </div>
         </div>
         <div v-if="formRack" class="shrink-0 lg:w-80">
@@ -208,17 +209,17 @@ onMounted(async () => {
             <span class="min-w-0 truncate font-medium text-white">{{ d.name }}</span>
             <span class="shrink-0 text-xs text-gray-500">{{ label(meta?.device_types, d.type) }}</span>
           </div>
-          <div class="mt-1 text-xs text-gray-400">{{ d.location?.path || '– ohne Ort –' }}<template v-if="d.rack_position"> · HE {{ d.rack_position }}</template></div>
+          <div class="mt-1 text-xs text-gray-400">{{ d.location?.path || $t('– ohne Ort –') }}<template v-if="d.rack_position"> {{ $t('· HE {rack_position}', { rack_position: d.rack_position }) }}</template></div>
           <div class="mt-1 flex flex-wrap gap-x-3 text-xs text-gray-500">
             <span v-if="d.model">{{ d.model }}</span>
             <span v-if="d.mgmt_ip" class="font-mono">{{ d.mgmt_ip }}</span>
-            <span>{{ d.ports_count }} Ports</span>
+            <span>{{ $t('{ports_count} Ports', { ports_count: d.ports_count }) }}</span>
             <template v-for="f in customFields.filter((f) => f.show_in_list)" :key="f.key">
               <span v-if="formatCustom(f, d.custom?.[f.key]) !== null">{{ f.label }}: {{ formatCustom(f, d.custom[f.key]) }}</span>
             </template>
           </div>
         </RouterLink>
-        <p v-if="!devices.length" class="py-6 text-center text-sm text-gray-500">Keine Geräte.</p>
+        <p v-if="!devices.length" class="py-6 text-center text-sm text-gray-500">{{ $t('Keine Geräte.') }}</p>
       </div>
 
       <div class="card hidden overflow-x-auto p-0 md:block">
@@ -230,7 +231,7 @@ onMounted(async () => {
             <tr v-for="d in devices" :key="d.id" class="cursor-pointer hover:bg-gray-900/50" @click="router.push({ name: 'device', params: { id: d.id } })">
               <td class="px-4 py-2 font-medium">{{ d.name }}<div v-if="d.model" class="text-xs font-normal text-gray-500">{{ d.model }}</div></td>
               <td v-if="columns.show('type')" class="px-4 py-2 text-gray-400">{{ label(meta?.device_types, d.type) }}</td>
-              <td v-if="columns.show('location')" class="px-4 py-2 text-gray-400">{{ d.location?.path || '– ohne Ort –' }}<span v-if="d.rack_position" class="text-xs"> · HE {{ d.rack_position }}</span></td>
+              <td v-if="columns.show('location')" class="px-4 py-2 text-gray-400">{{ d.location?.path || $t('– ohne Ort –') }}<span v-if="d.rack_position" class="text-xs"> {{ $t('· HE {rack_position}', { rack_position: d.rack_position }) }}</span></td>
               <td v-if="columns.show('manufacturer')" class="px-4 py-2 text-gray-400">{{ d.manufacturer || '–' }}</td>
               <td v-if="columns.show('serial')" class="px-4 py-2 font-mono text-xs text-gray-400">{{ d.serial || '–' }}</td>
               <td v-if="columns.show('mgmt_ip')" class="px-4 py-2 font-mono text-xs text-gray-400">{{ d.mgmt_ip || '–' }}</td>
@@ -246,7 +247,7 @@ onMounted(async () => {
                 <td class="px-4 py-2 text-gray-400">{{ formatCustom(c.field, d.custom?.[c.field.key]) ?? '–' }}</td>
               </template>
             </tr>
-            <tr v-if="!devices.length"><td :colspan="columns.count.value" class="px-4 py-3 text-gray-500">Keine Geräte.</td></tr>
+            <tr v-if="!devices.length"><td :colspan="columns.count.value" class="px-4 py-3 text-gray-500">{{ $t('Keine Geräte.') }}</td></tr>
           </tbody>
         </table>
       </div>

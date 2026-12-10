@@ -38,20 +38,20 @@ class SpaLoginController extends Controller
         $maxAttempts = (int) config('usermanagement.login.max_attempts', 5);
         if (RateLimiter::tooManyAttempts($throttleKey, $maxAttempts)) {
             return response()->json([
-                'message' => 'Zu viele Anmeldeversuche. Bitte in '.RateLimiter::availableIn($throttleKey).' Sekunden erneut versuchen.',
+                'message' => __('Zu viele Anmeldeversuche. Bitte in :seconds Sekunden erneut versuchen.', ['seconds' => RateLimiter::availableIn($throttleKey)]),
             ], 429);
         }
 
         $user = $this->authenticate($login, $data['password']);
         if (! $user) {
             RateLimiter::hit($throttleKey, (int) config('usermanagement.login.decay_seconds', 60));
-            activity('auth')->event('login_failed')->withProperties(['login' => $login, 'ip' => $request->ip()])->log('Fehlgeschlagene Anmeldung');
+            activity('auth')->event('login_failed')->withProperties(['login' => $login, 'ip' => $request->ip()])->log(__('Fehlgeschlagene Anmeldung'));
             // Ereignis für Benachrichtigungen an den Kontoinhaber (falls das Konto existiert)
             event(new Failed('web', User::query()->where('username', $login)->orWhere('email', $login)->first(), ['login' => $login, 'ip' => $request->ip()]));
             // eine Zeile je Fehlversuch mit IP (für fail2ban)
             Log::warning('Portflow login failed for '.preg_replace('/[^\w@.\-]/', '_', mb_substr($login, 0, 60)).' from '.$request->ip());
 
-            return response()->json(['message' => 'Ungültige Zugangsdaten.'], 401);
+            return response()->json(['message' => __('Ungültige Zugangsdaten.')], 401);
         }
 
         RateLimiter::clear($throttleKey);
@@ -69,7 +69,7 @@ class SpaLoginController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return response()->json(['message' => 'Abgemeldet.']);
+        return response()->json(['message' => __('Abgemeldet.')]);
     }
 
     protected function authenticate(string $login, string $password): ?User

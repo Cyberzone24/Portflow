@@ -3,6 +3,7 @@
 namespace Modules\Notifications\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\Labels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -35,7 +36,7 @@ class NotificationController extends Controller
             'customer_ids.*' => ['uuid', Rule::exists('customers', 'id')],
         ]);
         if (! empty($data['telegram']) && empty($data['telegram_chat_id'])) {
-            return response()->json(['message' => 'Für Telegram ist eine Chat-ID nötig.', 'errors' => ['telegram_chat_id' => ['Chat-ID fehlt.']]], 422);
+            return response()->json(['message' => __('Für Telegram ist eine Chat-ID nötig.'), 'errors' => ['telegram_chat_id' => [__('Chat-ID fehlt.')]]], 422);
         }
         // Nur Kunden, die der Benutzer sehen darf
         if (! empty($data['customer_ids']) && ! $user->seesAllCustomers()) {
@@ -53,24 +54,24 @@ class NotificationController extends Controller
         $channel = $request->validate(['channel' => ['required', Rule::in(['mail', 'telegram'])]])['channel'];
         $user = $request->user();
         $prefs = NotificationPreference::for($user);
-        $notification = PortflowAlert::from(new Alert('test', 'minimal', 'Testnachricht von Portflow', ['Die Benachrichtigung über diesen Kanal funktioniert.'], url: '/customers'));
+        $notification = PortflowAlert::from(new Alert('test', 'minimal', __('Testnachricht von Portflow'), [__('Die Benachrichtigung über diesen Kanal funktioniert.')], url: '/customers'));
         try {
             if ($channel === 'mail') {
                 if (! $user->email) {
-                    return response()->json(['message' => 'Für dein Konto ist keine Mailadresse hinterlegt.'], 422);
+                    return response()->json(['message' => __('Für dein Konto ist keine Mailadresse hinterlegt.')], 422);
                 }
                 $user->notifyNow($notification, ['mail']);
             } else {
                 if (! config('notifications.telegram_bot_token') || ! $prefs->telegram_chat_id) {
-                    return response()->json(['message' => config('notifications.telegram_bot_token') ? 'Keine Telegram-Chat-ID gespeichert.' : 'Telegram ist auf diesem Server nicht eingerichtet (TELEGRAM_BOT_TOKEN).'], 422);
+                    return response()->json(['message' => config('notifications.telegram_bot_token') ? __('Keine Telegram-Chat-ID gespeichert.') : __('Telegram ist auf diesem Server nicht eingerichtet (TELEGRAM_BOT_TOKEN).')], 422);
                 }
                 $user->notifyNow($notification, [TelegramChannel::class]);
             }
         } catch (Throwable $e) {
-            return response()->json(['message' => 'Versand fehlgeschlagen: '.$e->getMessage()], 502);
+            return response()->json(['message' => __('Versand fehlgeschlagen: :message', ['message' => $e->getMessage()])], 502);
         }
 
-        return response()->json(['message' => 'Testnachricht gesendet.']);
+        return response()->json(['message' => __('Testnachricht gesendet.')]);
     }
 
     public function index(Request $request): JsonResponse
@@ -108,7 +109,7 @@ class NotificationController extends Controller
         return [
             'level' => $p->level, 'mail' => $p->mail, 'telegram' => $p->telegram, 'telegram_chat_id' => $p->telegram_chat_id,
             'daily_summary' => $p->daily_summary, 'customer_ids' => $p->customer_ids ?? [],
-            'levels' => NotificationPreference::LEVELS,
+            'levels' => Labels::tr(NotificationPreference::LEVELS),
             'email' => $user->email,
             'channels' => ['mail' => (bool) config('notifications.mail'), 'telegram' => (bool) config('notifications.telegram_bot_token')],
             'daily_at' => config('notifications.daily_at'),

@@ -19,12 +19,12 @@ class UnusedPortActive extends BaseRule
 
     public function name(): string
     {
-        return 'Ungenutzte Ports aktiv';
+        return __('Ungenutzte Ports aktiv');
     }
 
     public function description(): string
     {
-        return 'Switch-Ports sind eingeschaltet, haben keinen Link und keine dokumentierte Verbindung. Abschalten oder einem isolierten VLAN zuweisen.';
+        return __('Switch-Ports sind eingeschaltet, haben keinen Link und keine dokumentierte Verbindung. Abschalten oder einem isolierten VLAN zuweisen.');
     }
 
     public function defaults(): array
@@ -58,8 +58,8 @@ class UnusedPortActive extends BaseRule
             $names = $hits->pluck('name')->all();
             yield [
                 'fingerprint' => $device->id,
-                'title' => "{$device->name}: ".count($names).' ungenutzte Ports aktiv',
-                'details' => 'Ohne Link und ohne dokumentierte Verbindung: '.self::list($names, 20),
+                'title' => __(':name: :count ungenutzte Ports aktiv', ['name' => $device->name, 'count' => count($names)]),
+                'details' => __('Ohne Link und ohne dokumentierte Verbindung: :ports', ['ports' => self::list($names, 20)]),
                 'subject' => $device,
                 'site_id' => $device->site_id,
                 'data' => ['ports' => $hits->map(fn ($p) => ['id' => $p->id, 'name' => $p->name])->values()->all()],

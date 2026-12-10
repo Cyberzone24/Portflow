@@ -20,12 +20,12 @@ class VulnNuclei extends BaseRule
 
     public function name(): string
     {
-        return 'Schwachstelle im Web-Dienst (Nuclei)';
+        return __('Schwachstelle im Web-Dienst (Nuclei)');
     }
 
     public function description(): string
     {
-        return 'Nuclei hat auf einem Web-Dienst eine Schwachstelle, Fehlkonfiguration oder offen liegende Datei gefunden (nicht-invasive Templates).';
+        return __('Nuclei hat auf einem Web-Dienst eine Schwachstelle, Fehlkonfiguration oder offen liegende Datei gefunden (nicht-invasive Templates).');
     }
 
     public function defaults(): array

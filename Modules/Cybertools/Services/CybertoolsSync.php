@@ -89,7 +89,7 @@ class CybertoolsSync
                 'cursor' => $stats['errors'] === 0 ? ($meta['server_time'] ?? $state->cursor) : $state->cursor,
                 'last_finished_at' => now(),
                 'last_success_at' => $stats['errors'] === 0 ? now() : $state->last_success_at,
-                'last_error' => $stats['errors'] ? "{$stats['errors']} Einträge konnten nicht übernommen werden (siehe Log)." : null,
+                'last_error' => $stats['errors'] ? __(':errors Einträge konnten nicht übernommen werden (siehe Log).', ['errors' => $stats['errors']]) : null,
                 'stats' => $stats,
             ])->save();
 

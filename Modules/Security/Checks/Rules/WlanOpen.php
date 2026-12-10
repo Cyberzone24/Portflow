@@ -19,12 +19,12 @@ class WlanOpen extends BaseRule
 
     public function name(): string
     {
-        return 'Offenes WLAN';
+        return __('Offenes WLAN');
     }
 
     public function description(): string
     {
-        return 'WLAN ohne Verschlüsselung. Bei Gast-WLANs mit Captive Portal niedrig bewertet, sonst hoch.';
+        return __('WLAN ohne Verschlüsselung. Bei Gast-WLANs mit Captive Portal niedrig bewertet, sonst hoch.');
     }
 
     public function evaluate(CheckContext $context, array $options): iterable
@@ -34,10 +34,10 @@ class WlanOpen extends BaseRule
             yield [
                 'fingerprint' => $wlan->id,
                 'severity' => $wlan->is_guest ? 'low' : 'high',
-                'title' => "WLAN „{$wlan->ssid}“ ist unverschlüsselt",
+                'title' => __('WLAN „:ssid“ ist unverschlüsselt', ['ssid' => $wlan->ssid]),
                 'details' => $wlan->is_guest
-                    ? 'Gast-WLAN ohne Verschlüsselung: Datenverkehr der Gäste ist mitlesbar. Besser WPA2/WPA3 mit Gast-Passwort oder OWE.'
-                    : 'Firmen-WLAN ohne Verschlüsselung: jeder in Funkreichweite ist im Netz.',
+                    ? __('Gast-WLAN ohne Verschlüsselung: Datenverkehr der Gäste ist mitlesbar. Besser WPA2/WPA3 mit Gast-Passwort oder OWE.')
+                    : __('Firmen-WLAN ohne Verschlüsselung: jeder in Funkreichweite ist im Netz.'),
                 'subject' => $wlan,
                 'subject_label' => $wlan->ssid,
                 'site_id' => $wlan->site_id,

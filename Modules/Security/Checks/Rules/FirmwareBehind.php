@@ -23,12 +23,12 @@ class FirmwareBehind extends BaseRule
 
     public function name(): string
     {
-        return 'Firmware veraltet';
+        return __('Firmware veraltet');
     }
 
     public function description(): string
     {
-        return 'Infrastrukturgerät hat eine ältere Firmware als andere Geräte desselben Modells (kundenübergreifend).';
+        return __('Infrastrukturgerät hat eine ältere Firmware als andere Geräte desselben Modells (kundenübergreifend).');
     }
 
     public function evaluate(CheckContext $context, array $options): iterable
@@ -43,7 +43,7 @@ class FirmwareBehind extends BaseRule
             yield [
                 'fingerprint' => $device->id,
                 'title' => "{$device->name}: Firmware {$device->firmware} veraltet",
-                'details' => "Für {$device->model} ist Firmware {$newest[$key]} bekannt.",
+                'details' => __('Für :model ist Firmware :key bekannt.', ['model' => $device->model, 'key' => $newest[$key]]),
                 'subject' => $device,
                 'site_id' => $device->site_id,
                 'host' => $device->mgmt_ip,

@@ -48,7 +48,7 @@ class Wlan extends Model
     public function securityLabel(): string
     {
         if ($this->security === 'open' || $this->security === 'wep') {
-            return self::SECURITY[$this->security];
+            return __(self::SECURITY[$this->security]);
         }
         $label = trim((self::PROTOCOLS[$this->protocol] ?? '').' '.str_replace('WPA ', '', self::SECURITY[$this->security] ?? $this->security));
 

@@ -20,12 +20,12 @@ class GuestWlanNotIsolated extends BaseRule
 
     public function name(): string
     {
-        return 'Gast-WLAN nicht getrennt';
+        return __('Gast-WLAN nicht getrennt');
     }
 
     public function description(): string
     {
-        return 'Gäste sehen sich gegenseitig (keine Client-Isolation) oder landen im selben VLAN wie Firmengeräte.';
+        return __('Gäste sehen sich gegenseitig (keine Client-Isolation) oder landen im selben VLAN wie Firmengeräte.');
     }
 
     public function evaluate(CheckContext $context, array $options): iterable
@@ -36,20 +36,20 @@ class GuestWlanNotIsolated extends BaseRule
         foreach ($wlans->where('is_guest', true) as $wlan) {
             $problems = [];
             if ($wlan->client_isolation === false) {
-                $problems[] = 'keine Client-Isolation';
+                $problems[] = __('keine Client-Isolation');
             }
             $vid = $wlan->vlan?->vid ?? 1;
             if (in_array($vid, $corporateVids, true)) {
-                $problems[] = "gleiches VLAN ({$vid}) wie ein Firmen-WLAN";
+                $problems[] = __('gleiches VLAN (:vid) wie ein Firmen-WLAN', ['vid' => $vid]);
             } elseif (! $wlan->vlan_id) {
-                $problems[] = 'kein eigenes VLAN';
+                $problems[] = __('kein eigenes VLAN');
             }
             if (! $problems) {
                 continue;
             }
             yield [
                 'fingerprint' => $wlan->id,
-                'title' => "Gast-WLAN „{$wlan->ssid}“: ".implode(', ', $problems),
+                'title' => __('Gast-WLAN „:ssid“: :problems', ['ssid' => $wlan->ssid, 'problems' => implode(', ', $problems)]),
                 'subject' => $wlan,
                 'subject_label' => $wlan->ssid,
                 'site_id' => $wlan->site_id,

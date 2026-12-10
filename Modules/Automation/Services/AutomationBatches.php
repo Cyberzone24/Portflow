@@ -51,7 +51,7 @@ class AutomationBatches
                 $groups[$key] ??= [
                     'device' => ($target?->device ?? $device)->only(['id', 'name']), 'target_id' => $target?->id, 'profile' => $target?->profile,
                     'profile_label' => $target ? config("automation.profiles.{$target->profile}.label", $target->profile) : null,
-                    'save' => $target?->save ?? true, 'error' => $target ? null : "Für „{$device->name}“ ist kein SSH-Zugang hinterlegt.", 'items' => [],
+                    'save' => $target?->save ?? true, 'error' => $target ? null : __('Für „:name“ ist kein SSH-Zugang hinterlegt.', ['name' => $device->name]), 'items' => [],
                 ];
                 if (! $target) {
                     continue;
@@ -75,7 +75,7 @@ class AutomationBatches
 
                 $portIds = array_values(array_unique($t['port_ids'] ?? []));
                 if (! $portIds) {
-                    $groups[$key]['items'][] = $item(null, [], "{$device->name}: keine Ports gewählt.");
+                    $groups[$key]['items'][] = $item(null, [], __(':name: keine Ports gewählt.', ['name' => $device->name]));
 
                     continue;
                 }
@@ -84,7 +84,7 @@ class AutomationBatches
                     $port = $ports->get($portId);
                     $groups[$key]['items'][] = $port
                         ? $this->render($target, $template, $variables, $port, $item)
-                        : $item(null, [], "{$device->name}: Port gehört nicht zu diesem Gerät.");
+                        : $item(null, [], __(':name: Port gehört nicht zu diesem Gerät.', ['name' => $device->name]));
                 }
             }
         }
@@ -113,7 +113,7 @@ class AutomationBatches
     {
         $plan = $this->plan($customer, $steps);
         if ($plan['errors'] > 0 || $plan['changes'] === 0) {
-            throw ValidationException::withMessages(['steps' => [$plan['changes'] === 0 ? 'Der Rollout enthält keine Änderungen.' : "Der Rollout enthält {$plan['errors']} Fehler (siehe Vorschau)."]]);
+            throw ValidationException::withMessages(['steps' => [$plan['changes'] === 0 ? __('Der Rollout enthält keine Änderungen.') : __('Der Rollout enthält :errors Fehler (siehe Vorschau).', ['errors' => $plan['errors']])]]);
         }
 
         return DB::transaction(function () use ($customer, $name, $steps, $strategy, $stopOnError, $user, $plan) {
@@ -141,11 +141,11 @@ class AutomationBatches
     public function start(AutomationBatch $batch, User $user): AutomationBatch
     {
         if (! in_array($batch->status, ['pending', 'stopped', 'partial'], true)) {
-            throw new AutomationException('Dieser Rollout kann nicht gestartet werden.');
+            throw new AutomationException(__('Dieser Rollout kann nicht gestartet werden.'));
         }
         $batch->changes()->where('status', 'skipped')->whereNull('executed_at')->update(['status' => 'pending', 'updated_at' => now()]);
         if (! $batch->changes()->where('status', 'pending')->exists()) {
-            throw new AutomationException('Keine vorgemerkten Änderungen mehr in diesem Rollout.');
+            throw new AutomationException(__('Keine vorgemerkten Änderungen mehr in diesem Rollout.'));
         }
         $batch->update(['status' => 'running', 'started_by' => $user->id, 'started_at' => now(), 'finished_at' => null]);
         $this->advance($batch);
@@ -157,7 +157,7 @@ class AutomationBatches
     public function cancel(AutomationBatch $batch): AutomationBatch
     {
         if (in_array($batch->status, ['done', 'cancelled'], true)) {
-            throw new AutomationException('Dieser Rollout ist bereits beendet.');
+            throw new AutomationException(__('Dieser Rollout ist bereits beendet.'));
         }
         $batch->changes()->where('status', 'pending')->update(['status' => 'cancelled', 'updated_at' => now()]);
         $batch->update(['status' => 'cancelled', 'finished_at' => now()]);
@@ -205,7 +205,7 @@ class AutomationBatches
                 $target = AutomationTarget::query()->where('device_id', $next->device_id)->first();
                 try {
                     if (! $target) {
-                        throw new AutomationException('Der SSH-Zugang des Geräts wurde entfernt.');
+                        throw new AutomationException(__('Der SSH-Zugang des Geräts wurde entfernt.'));
                     }
                     $this->jobs->queue($target, $changes, $batch->starter, $batch->strategy);
 
@@ -215,7 +215,7 @@ class AutomationBatches
                         return; // anderes Gerät-Job läuft noch: der Zeitplan versucht es erneut
                     }
                     AutomationChange::query()->whereIn('id', $changes->pluck('id'))
-                        ->update(['status' => 'skipped', 'error' => mb_substr('Nicht ausgeführt: '.$e->getMessage(), 0, 2000), 'updated_at' => now()]);
+                        ->update(['status' => 'skipped', 'error' => mb_substr(__('Nicht ausgeführt: :message', ['message' => $e->getMessage()]), 0, 2000), 'updated_at' => now()]);
                     if ($batch->stop_on_error) {
                         $batch->update(['status' => 'stopped']);
 

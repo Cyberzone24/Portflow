@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\CustomerStats;
+use App\Support\Labels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Customers\Models\Customer;
@@ -27,7 +28,7 @@ class StatsController extends Controller
         return response()->json([
             'data' => $stats,
             'history' => $history,
-            'series' => CustomerStats::SERIES,
+            'series' => Labels::tr(CustomerStats::SERIES),
         ]);
     }
 }

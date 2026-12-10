@@ -103,7 +103,7 @@ class UnifiClient
         try {
             return $this->request()->get($this->networkBase.$path, $query);
         } catch (ConnectionException $e) {
-            throw new UnifiConnectionException('UniFi-Konsole nicht erreichbar: '.$e->getMessage(), 0, $e);
+            throw new UnifiConnectionException(__('UniFi-Konsole nicht erreichbar: :message', ['message' => $e->getMessage()]), 0, $e);
         }
     }
 

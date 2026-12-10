@@ -3,6 +3,7 @@
 namespace Modules\Sensors\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\Labels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -28,7 +29,7 @@ class ScanController extends Controller
             'data' => collect($page->items())->map(fn ($j) => $this->json($j)),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
             'allowed' => collect(SensorJob::TYPES)->mapWithKeys(fn ($label, $type) => [$type => $customer->hasFeature(SensorJob::REQUIRED_FEATURE[$type])]),
-            'types' => SensorJob::TYPES,
+            'types' => Labels::tr(SensorJob::TYPES),
         ]);
     }
 
@@ -48,7 +49,7 @@ class ScanController extends Controller
                 'duration_s' => $j->claimed_at && $j->finished_at ? $j->claimed_at->diffInSeconds($j->finished_at) : null,
             ]),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
-            'types' => $types, 'statuses' => SensorJob::STATUSES,
+            'types' => $types, 'statuses' => Labels::tr(SensorJob::STATUSES),
         ]);
     }
 

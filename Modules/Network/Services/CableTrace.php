@@ -23,7 +23,7 @@ class CableTrace
     {
         $start = $this->graph->port($portId);
         if (! $start) {
-            return ['start' => null, 'branches' => [], 'notes' => ['Port nicht gefunden']];
+            return ['start' => null, 'branches' => [], 'notes' => [__('Port nicht gefunden')]];
         }
         $branches = [];
         foreach ($this->graph->connectionsOf($portId, $this->preferExpected) as $connection) {
@@ -38,7 +38,7 @@ class CableTrace
         return [
             'start' => $this->graph->portNode($start),
             'branches' => $branches,
-            'notes' => $branches ? [] : ['Port hat keine Verbindungen'],
+            'notes' => $branches ? [] : [__('Port hat keine Verbindungen')],
         ];
     }
 

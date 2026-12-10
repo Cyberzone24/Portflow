@@ -56,10 +56,10 @@ class PortflowAlert extends Notification implements ShouldQueue
             $mail->line($line);
         }
         if ($a['url']) {
-            $mail->action('In Portflow öffnen', self::absolute($a['url']));
+            $mail->action(__('In Portflow öffnen'), self::absolute($a['url']));
         }
 
-        return $mail->salutation('Einstellungen: Portflow → Konto → Benachrichtigungen');
+        return $mail->salutation(__('Einstellungen: Portflow → Konto → Benachrichtigungen'));
     }
 
     public function toTelegram(object $notifiable): string
@@ -71,7 +71,7 @@ class PortflowAlert extends Notification implements ShouldQueue
             $text .= "\n".$e($line);
         }
         if ($a['url']) {
-            $text .= "\n".'<a href="'.$e(self::absolute($a['url'])).'">In Portflow öffnen</a>';
+            $text .= "\n".'<a href="'.$e(self::absolute($a['url'])).'">'.$e(__('In Portflow öffnen')).'</a>';
         }
 
         return $text;

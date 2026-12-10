@@ -27,7 +27,7 @@ class CustomFields
         $rules = ['custom' => ['sometimes', 'nullable', 'array', function (string $attribute, mixed $value, Closure $fail) use ($defs) {
             $unknown = array_diff(array_keys((array) $value), $defs->pluck('key')->all());
             if ($unknown) {
-                $fail('Unbekannte Felder: '.implode(', ', $unknown).'.');
+                $fail(__('Unbekannte Felder: :fields.', ['fields' => implode(', ', $unknown)]));
             }
         }]];
         foreach ($defs as $field) {
@@ -73,18 +73,18 @@ class CustomFields
     public static function problem(CustomField $field, mixed $value): ?string
     {
         if (! is_scalar($value)) {
-            return "{$field->label}: ungültiger Wert.";
+            return __(':label: ungültiger Wert.', ['label' => $field->label]);
         }
         $text = trim((string) $value);
 
         return match ($field->type) {
-            'text' => mb_strlen($text) > 1000 ? "{$field->label}: höchstens 1000 Zeichen." : null,
-            'number' => is_numeric(str_replace(',', '.', $text)) ? null : "{$field->label}: keine Zahl.",
+            'text' => mb_strlen($text) > 1000 ? __(':label: höchstens 1000 Zeichen.', ['label' => $field->label]) : null,
+            'number' => is_numeric(str_replace(',', '.', $text)) ? null : __(':label: keine Zahl.', ['label' => $field->label]),
             'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $text) && checkdate((int) substr($text, 5, 2), (int) substr($text, 8, 2), (int) substr($text, 0, 4))
                 ? null : "{$field->label}: Datum im Format JJJJ-MM-TT.",
-            'select' => in_array($text, $field->options ?? [], true) ? null : "{$field->label}: nur ".implode(', ', $field->options ?? []).'.',
-            'url' => filter_var($text, FILTER_VALIDATE_URL) && preg_match('#^https?://#i', $text) && mb_strlen($text) <= 2000 ? null : "{$field->label}: keine gültige http(s)-Adresse.",
-            'bool' => is_bool($value) || in_array(mb_strtolower($text), ['1', '0', 'true', 'false', 'ja', 'nein', 'j', 'n', 'yes', 'no', 'x'], true) ? null : "{$field->label}: ja oder nein.",
+            'select' => in_array($text, $field->options ?? [], true) ? null : __(':label: nur :options.', ['label' => $field->label, 'options' => implode(', ', $field->options ?? [])]),
+            'url' => filter_var($text, FILTER_VALIDATE_URL) && preg_match('#^https?://#i', $text) && mb_strlen($text) <= 2000 ? null : __(':label: keine gültige http(s)-Adresse.', ['label' => $field->label]),
+            'bool' => is_bool($value) || in_array(mb_strtolower($text), ['1', '0', 'true', 'false', 'ja', 'nein', 'j', 'n', 'yes', 'no', 'x'], true) ? null : __(':label: ja oder nein.', ['label' => $field->label]),
             default => null,
         };
     }

@@ -3,6 +3,7 @@
 namespace Modules\Automation\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\Labels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -72,7 +73,7 @@ class AutomationBatchController extends Controller
         return response()->json([
             'data' => collect($page->items())->map(fn ($b) => $this->batchJson($b)),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
-            'statuses' => AutomationBatch::STATUSES,
+            'statuses' => Labels::tr(AutomationBatch::STATUSES),
         ]);
     }
 
@@ -125,8 +126,8 @@ class AutomationBatchController extends Controller
                     ])->values(),
                 ])->values(),
             ],
-            'statuses' => AutomationBatch::STATUSES,
-            'change_statuses' => AutomationChange::STATUSES,
+            'statuses' => Labels::tr(AutomationBatch::STATUSES),
+            'change_statuses' => Labels::tr(AutomationChange::STATUSES),
         ]);
     }
 
@@ -166,7 +167,7 @@ class AutomationBatchController extends Controller
             'steps' => ['required', 'array', 'min:1', 'max:20'],
             'steps.*.template' => ['required', 'string', Rule::in(array_keys(config('automation.templates')))],
             'steps.*.variables' => ['sometimes', 'array'],
-            'steps.*.variables.*' => ['nullable', fn ($attribute, $value, $fail) => is_scalar($value) && mb_strlen((string) $value) <= 500 ? null : $fail('Ungültiger Wert.')],
+            'steps.*.variables.*' => ['nullable', fn ($attribute, $value, $fail) => is_scalar($value) && mb_strlen((string) $value) <= 500 ? null : $fail(__('Ungültiger Wert.'))],
             'steps.*.targets' => ['required', 'array', 'min:1', 'max:200'],
             'steps.*.targets.*.device_id' => ['required', 'uuid', Rule::exists('devices', 'id')->where('customer_id', $customer->id)],
             'steps.*.targets.*.port_ids' => ['sometimes', 'array', 'max:500'],
@@ -177,7 +178,7 @@ class AutomationBatchController extends Controller
     private function batchJson(AutomationBatch $b): array
     {
         return [
-            'id' => $b->id, 'name' => $b->name, 'status' => $b->status, 'status_label' => AutomationBatch::STATUSES[$b->status] ?? $b->status,
+            'id' => $b->id, 'name' => $b->name, 'status' => $b->status, 'status_label' => __(AutomationBatch::STATUSES[$b->status] ?? $b->status),
             'strategy' => $b->strategy, 'stop_on_error' => $b->stop_on_error,
             'steps' => collect($b->steps)->map(fn ($s) => [
                 'template' => $s['template'], 'template_label' => config("automation.templates.{$s['template']}.label", $s['template']),

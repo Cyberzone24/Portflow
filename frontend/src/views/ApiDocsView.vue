@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { BookOpen, ChevronDown, ChevronRight, Download, Search } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
+import { t } from '../i18n'
 
 const spec = ref(null)
 const error = ref('')
@@ -40,7 +41,7 @@ const operations = computed(() => {
   for (const [path, ops] of Object.entries(spec.value.paths)) {
     for (const [method, op] of Object.entries(ops)) {
       if (!METHOD_COLORS[method]) continue
-      rows.push({ key: `${method} ${path}`, method, path: basePath.value + path, tag: op.tags?.[0] ?? 'Sonstiges', op })
+      rows.push({ key: `${method} ${path}`, method, path: basePath.value + path, tag: op.tags?.[0] ?? t('Sonstiges'), op })
     }
   }
   return rows
@@ -89,8 +90,8 @@ function constraints(schema) {
   if (s.maximum !== undefined) parts.push(`≤ ${s.maximum}`)
   if (s.minLength !== undefined) parts.push(`min. ${s.minLength} Zeichen`)
   if (s.maxLength !== undefined) parts.push(`max. ${s.maxLength} Zeichen`)
-  if (s.maxItems !== undefined) parts.push(`max. ${s.maxItems} Einträge`)
-  if (s.pattern) parts.push(`Muster ${s.pattern}`)
+  if (s.maxItems !== undefined) parts.push(t('max. {maxItems} Einträge', { maxItems: s.maxItems }))
+  if (s.pattern) parts.push(t('Muster {pattern}', { pattern: s.pattern }))
   return parts.join(' · ')
 }
 
@@ -125,20 +126,18 @@ onMounted(load)
 <template>
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="flex items-center gap-2 text-2xl font-semibold"><BookOpen class="h-6 w-6 text-blue-500" /> API-Dokumentation</h1>
-      <button v-if="spec" class="btn-secondary" @click="download"><Download class="h-4 w-4" /> openapi.json</button>
+      <h1 class="flex items-center gap-2 text-2xl font-semibold"><BookOpen class="h-6 w-6 text-blue-500" /> {{ $t('API-Dokumentation') }}</h1>
+      <button v-if="spec" class="btn-secondary" @click="download"><Download class="h-4 w-4" /> {{ $t('openapi.json') }}</button>
     </div>
     <p class="text-sm text-gray-400">
-      OpenAPI {{ spec?.openapi }} · Version {{ spec?.info?.version }} · {{ operations.length }} Endpunkte.
-      Aufrufe mit <code class="text-gray-300">Authorization: Bearer &lt;Token&gt;</code>, Tokens unter
-      <RouterLink to="/settings/tokens" class="text-blue-400 hover:underline">API-Tokens</RouterLink>. Die JSON-Datei lässt sich in Postman, Bruno oder Swagger
-      Editor importieren.
+      {{ $t('OpenAPI {openapi} · Version {version} · {length} Endpunkte. Aufrufe mit', { openapi: spec?.openapi, version: spec?.info?.version, length: operations.length }) }} <code class="text-gray-300">Authorization: Bearer &lt;Token&gt;</code>{{ $t(', Tokens unter') }}
+      <RouterLink to="/settings/tokens" class="text-blue-400 hover:underline">{{ $t('API-Tokens') }}</RouterLink>{{ $t('. Die JSON-Datei lässt sich in Postman, Bruno oder Swagger Editor importieren.') }}
     </p>
     <p v-if="error" class="text-sm text-red-400">{{ error }}</p>
 
     <div class="relative max-w-md">
       <Search class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-gray-500" />
-      <input v-model="query" class="input pl-9" placeholder="Filtern, z. B. „post devices“ oder „scene“" />
+      <input v-model="query" class="input pl-9" :placeholder="$t('Filtern, z. B. „post devices“ oder „scene“')" />
     </div>
 
     <section v-for="[tag, rows] in groups" :key="tag" class="card p-0">
@@ -154,7 +153,7 @@ onMounted(load)
           <p v-if="row.op.summary || row.op.description" class="whitespace-pre-line text-gray-400">{{ [row.op.summary, row.op.description].filter(Boolean).join('\n\n') }}</p>
 
           <div v-if="row.op.parameters?.length">
-            <h3 class="mb-1 text-xs font-semibold uppercase text-gray-500">Parameter</h3>
+            <h3 class="mb-1 text-xs font-semibold uppercase text-gray-500">{{ $t('Parameter') }}</h3>
             <table class="w-full text-xs">
               <tbody>
                 <tr v-for="p in row.op.parameters" :key="p.in + p.name" class="border-b border-gray-900">
@@ -168,7 +167,7 @@ onMounted(load)
           </div>
 
           <div v-if="body(row.op)">
-            <h3 class="mb-1 text-xs font-semibold uppercase text-gray-500">Body ({{ body(row.op).mime }})</h3>
+            <h3 class="mb-1 text-xs font-semibold uppercase text-gray-500">{{ $t('Body ({p0})', { p0: body(row.op).mime }) }}</h3>
             <table v-if="body(row.op).fields.length" class="w-full text-xs">
               <tbody>
                 <tr v-for="f in body(row.op).fields" :key="f.name" class="border-b border-gray-900">
@@ -178,11 +177,11 @@ onMounted(load)
                 </tr>
               </tbody>
             </table>
-            <p v-else class="text-xs text-gray-500">Keine Felder.</p>
+            <p v-else class="text-xs text-gray-500">{{ $t('Keine Felder.') }}</p>
           </div>
 
           <div>
-            <h3 class="mb-1 text-xs font-semibold uppercase text-gray-500">Antworten</h3>
+            <h3 class="mb-1 text-xs font-semibold uppercase text-gray-500">{{ $t('Antworten') }}</h3>
             <div class="flex flex-wrap gap-2">
               <span v-for="(r, code) in row.op.responses" :key="code" class="rounded bg-gray-900 px-2 py-0.5 text-xs text-gray-400" :title="resolve(r).description">
                 <span :class="String(code).startsWith('2') ? 'text-green-400' : 'text-amber-400'">{{ code }}</span>
@@ -193,6 +192,6 @@ onMounted(load)
         </div>
       </div>
     </section>
-    <p v-if="spec && !groups.length" class="text-sm text-gray-500">Kein Endpunkt passt zum Filter.</p>
+    <p v-if="spec && !groups.length" class="text-sm text-gray-500">{{ $t('Kein Endpunkt passt zum Filter.') }}</p>
   </div>
 </template>

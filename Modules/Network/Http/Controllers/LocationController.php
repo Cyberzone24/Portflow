@@ -52,7 +52,7 @@ class LocationController extends Controller
     public function rack(Location $location): JsonResponse
     {
         $this->authorize('view', $location);
-        abort_unless($location->type === Location::RACK, 422, 'Nur Racks haben eine Belegung.');
+        abort_unless($location->type === Location::RACK, 422, __('Nur Racks haben eine Belegung.'));
         $devices = Device::query()->where('location_id', $location->id)
             ->orderByDesc('rack_position')->orderBy('name')
             ->get(['id', 'name', 'type', 'status', 'manufacturer', 'model', 'rack_position', 'rack_units', 'weight_kg', 'stack_group', 'stack_unit']);
@@ -79,7 +79,7 @@ class LocationController extends Controller
     public function scene(Location $location): JsonResponse
     {
         $this->authorize('view', $location);
-        abort_unless(in_array($location->type, [Location::ROOM, Location::RACK], true), 422, 'Die 3D-Ansicht gibt es für Räume und Racks.');
+        abort_unless(in_array($location->type, [Location::ROOM, Location::RACK], true), 422, __('Die 3D-Ansicht gibt es für Räume und Racks.'));
 
         return response()->json(['data' => (new Scene3D)->build($location) + ['can_edit' => request()->user()->can('update', $location)]]);
     }
@@ -114,7 +114,7 @@ class LocationController extends Controller
     public function destroy(Location $location): JsonResponse
     {
         $this->authorize('delete', $location);
-        abort_if($location->children()->exists() || $location->devices()->exists(), 409, 'Der Ort enthält noch Unterorte oder Geräte.');
+        abort_if($location->children()->exists() || $location->devices()->exists(), 409, __('Der Ort enthält noch Unterorte oder Geräte.'));
         Attachment::query()->where('location_id', $location->id)->get()->each->delete();
         $location->delete();
 
@@ -155,13 +155,13 @@ class LocationController extends Controller
 
         $errors = [];
         if (! in_array($parent?->type, Location::ALLOWED_PARENTS[$type], true)) {
-            $errors['parent_id'] = sprintf('%s kann nicht unter %s liegen.', Location::TYPES[$type], $parent ? Location::TYPES[$parent->type] : 'dem Standort');
+            $errors['parent_id'] = __(':type kann nicht unter :parent liegen.', ['type' => __(Location::TYPES[$type]), 'parent' => $parent ? __(Location::TYPES[$parent->type]) : __('dem Standort')]);
         }
         if ($parent && $parent->site_id !== $siteId) {
-            $errors['parent_id'] = 'Der übergeordnete Ort gehört zu einem anderen Standort.';
+            $errors['parent_id'] = __('Der übergeordnete Ort gehört zu einem anderen Standort.');
         }
         if ($current && $parent && in_array($current->id, array_map(fn ($l) => $l->id, $parent->ancestry()), true)) {
-            $errors['parent_id'] = 'Ein Ort kann nicht unter sich selbst liegen.';
+            $errors['parent_id'] = __('Ein Ort kann nicht unter sich selbst liegen.');
         }
         $name = $data['name'] ?? $current?->name;
         $duplicate = Location::query()->where('site_id', $siteId)->where('type', $type)
@@ -169,7 +169,7 @@ class LocationController extends Controller
             ->whereRaw('LOWER(name) = ?', [mb_strtolower((string) $name)])
             ->when($current, fn ($q) => $q->whereKeyNot($current->id))->exists();
         if ($duplicate) {
-            $errors['name'] = 'Diesen Namen gibt es an dieser Stelle schon.';
+            $errors['name'] = __('Diesen Namen gibt es an dieser Stelle schon.');
         }
         if ($errors) {
             throw ValidationException::withMessages($errors);

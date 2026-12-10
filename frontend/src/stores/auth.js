@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import api from '../utils/api'
 import { applyPreferences } from '../utils/preferences'
+import { applyLocale } from '../i18n'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({ user: null, checked: false }),
@@ -13,6 +14,8 @@ export const useAuthStore = defineStore('auth', {
       try {
         const { data } = await api.get('/api/user')
         this.user = data.data
+        // Sprache des Kontos; weicht sie ab, lädt die Seite neu
+        if (applyLocale(this.user?.preferences?.locale ?? null)) return new Promise(() => {})
         applyPreferences(this.user?.preferences)
       } catch {
         this.user = null
@@ -40,6 +43,8 @@ export const useAuthStore = defineStore('auth', {
       try {
         const { data } = await api.patch('/api/v1/me/preferences', patch)
         this.user.preferences = data.data
+        // Sprache erst nach dem Speichern wechseln (Neuladen)
+        if ('locale' in patch) applyLocale(data.data.locale ?? null)
       } catch (e) {
         this.user.preferences = prev
         applyPreferences(prev)

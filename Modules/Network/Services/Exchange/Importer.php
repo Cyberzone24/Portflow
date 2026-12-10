@@ -83,11 +83,11 @@ class Importer
         $applied = false;
         $total = array_sum(array_map('count', $sections));
         if ($total > self::MAX_ROWS) {
-            throw new InvalidArgumentException('Zu viele Zeilen (höchstens '.self::MAX_ROWS.').');
+            throw new InvalidArgumentException(__('Zu viele Zeilen (höchstens :max).', ['max' => self::MAX_ROWS]));
         }
         foreach (array_keys($sections) as $entity) {
             if (! isset(Schema::ENTITIES[$entity])) {
-                throw new InvalidArgumentException("Unbekannter Bereich „{$entity}“.");
+                throw new InvalidArgumentException(__('Unbekannter Bereich „:entity“.', ['entity' => $entity]));
             }
         }
 
@@ -102,7 +102,7 @@ class Importer
                     $unknown = collect($sections[$entity])->flatMap(fn ($row) => array_keys($row))->unique()
                         ->diff(Schema::columns($entity, $this->customer->id))->values();
                     if ($unknown->isNotEmpty()) {
-                        $this->result($entity, 1, 'error', null, [], ['Unbekannte Spalten: '.$unknown->implode(', ')]);
+                        $this->result($entity, 1, 'error', null, [], [__('Unbekannte Spalten: :columns', ['columns' => $unknown->implode(', ')])]);
 
                         continue;
                     }
@@ -114,7 +114,7 @@ class Importer
                     throw new DryRunRollback;
                 }
                 JournalEntry::record($this->customer, $this->customer->id, $this->source, 'import',
-                    'Import: '.$this->describe(), ['summary' => $this->summary]);
+                    __('Import: :summary', ['summary' => $this->describe()]), ['summary' => $this->summary]);
             });
             $applied = true;
         } catch (DryRunRollback) {
@@ -147,7 +147,7 @@ class Importer
                 'connections' => $this->connection($row),
             };
             if (isset($this->touched[$entity][$model->getKey()])) {
-                throw new InvalidArgumentException('Doppelt in der Datei (wie Zeile '.$this->touched[$entity][$model->getKey()].').');
+                throw new InvalidArgumentException(__('Doppelt in der Datei (wie Zeile :row).', ['row' => $this->touched[$entity][$model->getKey()]]));
             }
             $this->touched[$entity][$model->getKey()] = $line;
             $action = $model->wasRecentlyCreated ? 'created' : ($changes ? 'updated' : 'unchanged');
@@ -185,17 +185,17 @@ class Importer
         $parent = null;
         if ($segments) {
             $parent = $this->locations[$siteId.'|'.$this->key(implode(' / ', $segments))]
-                ?? throw new InvalidArgumentException('Übergeordneter Ort „'.implode(' / ', $segments).'“ fehlt (weiter oben in der Datei anlegen).');
+                ?? throw new InvalidArgumentException(__('Übergeordneter Ort „:path“ fehlt (weiter oben in der Datei anlegen).', ['path' => implode(' / ', $segments)]));
         }
         if (! in_array($parent?->type, Location::ALLOWED_PARENTS[$data['type']], true)) {
-            throw new InvalidArgumentException(Location::TYPES[$data['type']].' kann nicht unter '.($parent ? Location::TYPES[$parent->type] : 'dem Standort').' liegen.');
+            throw new InvalidArgumentException(__(':type kann nicht unter :parent liegen.', ['type' => __(Location::TYPES[$data['type']]), 'parent' => $parent ? __(Location::TYPES[$parent->type]) : __('dem Standort')]));
         }
 
         $location = $this->byId(Location::class, $data['id'] ?? null)
             ?? $this->locations[$siteId.'|'.$this->key(implode(' / ', [...$segments, $name]))]
             ?? new Location(['customer_id' => $this->customer->id]);
         if ($location->exists && $parent && in_array($location->id, $this->ancestorIds($parent), true)) {
-            throw new InvalidArgumentException('Ein Ort kann nicht unter sich selbst liegen.');
+            throw new InvalidArgumentException(__('Ein Ort kann nicht unter sich selbst liegen.'));
         }
         $location->fill(['site_id' => $siteId, 'parent_id' => $parent?->id, 'name' => $name, 'type' => $data['type']]);
         $location->fill($this->present($data, ['status', 'rack_units', 'max_load_kg', 'floor_area_m2', 'width_cm', 'depth_cm', 'pos_x_cm', 'pos_y_cm', 'rotation', 'description'], required: ['status']));
@@ -221,7 +221,7 @@ class Importer
         $existing = Vlan::query()->where('customer_id', $this->customer->id)->where('site_id', $siteId)->where('vid', $data['vid'])->first();
         $vlan = $this->byId(Vlan::class, $data['id'] ?? null) ?? $existing ?? new Vlan(['customer_id' => $this->customer->id, 'source' => $this->source]);
         if ($existing && ! $existing->is($vlan)) {
-            throw new InvalidArgumentException("VLAN {$data['vid']} gibt es am Standort schon.");
+            throw new InvalidArgumentException(__('VLAN :vid gibt es am Standort schon.', ['vid' => $data['vid']]));
         }
         $vlan->fill(['site_id' => $siteId, 'vid' => (int) $data['vid'], 'name' => $data['name']] + $this->present($data, ['description', 'color']));
 
@@ -235,7 +235,7 @@ class Importer
             'site' => ['nullable', 'string', 'max:255'],
             'vlan' => ['nullable', 'integer', 'between:1,4094'],
             'name' => ['nullable', 'string', 'max:255'],
-            'cidr' => ['required', 'string', 'max:49', fn ($a, $v, $fail) => AddressingController::validCidr($v) ? null : $fail('Ungültiges Netz (z. B. 192.168.10.0/24).')],
+            'cidr' => ['required', 'string', 'max:49', fn ($a, $v, $fail) => AddressingController::validCidr($v) ? null : $fail(__('Ungültiges Netz (z. B. 192.168.10.0/24).'))],
             'gateway' => ['nullable', 'ip'],
             'dns_servers' => ['nullable', 'string', 'max:255'],
             'dns_zone' => ['nullable', 'string', 'max:255'],
@@ -304,7 +304,7 @@ class Importer
             'model' => ['nullable', 'string', 'max:255'],
             'serial' => ['nullable', 'string', 'max:255'],
             'asset_tag' => ['nullable', 'string', 'max:255'],
-            'mac_address' => ['nullable', 'string', 'max:20', fn ($a, $v, $fail) => $v && ! Mac::normalize($v) ? $fail('Ungültige MAC-Adresse.') : null],
+            'mac_address' => ['nullable', 'string', 'max:20', fn ($a, $v, $fail) => $v && ! Mac::normalize($v) ? $fail(__('Ungültige MAC-Adresse.')) : null],
             'mgmt_ip' => ['nullable', 'ip'],
             'firmware' => ['nullable', 'string', 'max:255'],
             'rack_position' => ['nullable', 'integer', 'min:1', 'max:60'],
@@ -321,7 +321,7 @@ class Importer
         if (! $device->exists || $device->name !== $data['name']) {
             $clash = $this->devices[$this->key($data['name'])] ?? [];
             if (array_filter($clash, fn (Device $d) => ! $d->is($device))) {
-                throw new InvalidArgumentException("Ein Gerät „{$data['name']}“ gibt es schon.");
+                throw new InvalidArgumentException(__('Ein Gerät „:name“ gibt es schon.', ['name' => $data['name']]));
             }
         }
         $device->fill(['name' => $data['name'], 'type' => $data['type']]);
@@ -376,7 +376,7 @@ class Importer
         if ($port) {
             $device = $this->devicesById[$port->device_id];
             if ($this->key($device->name) !== $this->key($data['device'])) {
-                throw new InvalidArgumentException("Der Port gehört zu {$device->name}, nicht zu {$data['device']}.");
+                throw new InvalidArgumentException(__('Der Port gehört zu :name, nicht zu :device.', ['name' => $device->name, 'device' => $data['device']]));
             }
         } else {
             $device = $this->deviceByName($data['device']);
@@ -384,7 +384,7 @@ class Importer
         }
         $clash = $this->ports[$device->id][PortNames::matchKey($data['name'])] ?? null;
         if ($port && $clash && ! $clash->is($port)) {
-            throw new InvalidArgumentException("Den Port „{$data['name']}“ gibt es an {$device->name} schon.");
+            throw new InvalidArgumentException(__('Den Port „:name“ gibt es an :name2 schon.', ['name' => $data['name'], 'name2' => $device->name]));
         }
         $port ??= new DevicePort([
             'device_id' => $device->id,
@@ -443,10 +443,10 @@ class Importer
         $actual = array_filter([$a, $b]);
         $expected = array_filter([$ea, $eb]);
         if (count($actual) === 1 || count($expected) === 1 || (! $actual && ! $expected)) {
-            throw new InvalidArgumentException('Eine Verbindung braucht zwei Enden (Ist und/oder Soll).');
+            throw new InvalidArgumentException(__('Eine Verbindung braucht zwei Enden (Ist und/oder Soll).'));
         }
         if (($a && $b && $a->is($b)) || ($ea && $eb && $ea->is($eb))) {
-            throw new InvalidArgumentException('Ein Port kann nicht mit sich selbst verbunden werden.');
+            throw new InvalidArgumentException(__('Ein Port kann nicht mit sich selbst verbunden werden.'));
         }
 
         $connection = $known
@@ -463,7 +463,7 @@ class Importer
                 ->where(fn ($q) => $q->where('port_a_id', $port->id)->orWhere('port_b_id', $port->id))
                 ->when($connection->exists, fn ($q) => $q->whereKeyNot($connection->id))->first();
             if ($other) {
-                throw new InvalidArgumentException("{$port->device->name} · {$port->name} ist schon verbunden. Bestehende Verbindung erst entfernen.");
+                throw new InvalidArgumentException(__(':name · :name2 ist schon verbunden. Bestehende Verbindung erst entfernen.', ['name' => $port->device->name, 'name2' => $port->name]));
             }
         }
 
@@ -523,14 +523,14 @@ class Importer
     {
         $key = $this->key(implode(' / ', $this->segments($path)));
         if ($site) {
-            return $this->locations[$this->siteFor(['site' => $site]).'|'.$key] ?? throw new InvalidArgumentException("Ort „{$path}“ gibt es am Standort nicht.");
+            return $this->locations[$this->siteFor(['site' => $site]).'|'.$key] ?? throw new InvalidArgumentException(__('Ort „:path“ gibt es am Standort nicht.', ['path' => $path]));
         }
         $hits = array_values(array_filter($this->locations, fn ($l, $k) => str_ends_with($k, '|'.$key), ARRAY_FILTER_USE_BOTH));
 
         return match (count($hits)) {
             1 => $hits[0],
-            0 => throw new InvalidArgumentException("Ort „{$path}“ gibt es nicht."),
-            default => throw new InvalidArgumentException("Ort „{$path}“ gibt es an mehreren Standorten; Spalte site angeben."),
+            0 => throw new InvalidArgumentException(__('Ort „:path“ gibt es nicht.', ['path' => $path])),
+            default => throw new InvalidArgumentException(__('Ort „:path“ gibt es an mehreren Standorten; Spalte site angeben.', ['path' => $path])),
         };
     }
 
@@ -540,8 +540,8 @@ class Importer
 
         return match (count($hits)) {
             1 => $hits[0],
-            0 => $allowMissing ? null : throw new InvalidArgumentException("Gerät „{$name}“ gibt es nicht."),
-            default => throw new InvalidArgumentException("Gerät „{$name}“ ist nicht eindeutig; Spalte id verwenden."),
+            0 => $allowMissing ? null : throw new InvalidArgumentException(__('Gerät „:name“ gibt es nicht.', ['name' => $name])),
+            default => throw new InvalidArgumentException(__('Gerät „:name“ ist nicht eindeutig; Spalte id verwenden.', ['name' => $name])),
         };
     }
 
@@ -553,7 +553,7 @@ class Importer
             return null;
         }
         if (! $device || ! $port) {
-            throw new InvalidArgumentException("{$deviceField} und {$portField} gehören zusammen.");
+            throw new InvalidArgumentException(__(':device_field und :port_field gehören zusammen.', ['device_field' => $deviceField, 'port_field' => $portField]));
         }
         // Gleichnamige Geräte: den Port nehmen, den die Verbindung schon hat
         $candidates = $this->devices[$this->key($device)] ?? [];
@@ -566,7 +566,7 @@ class Importer
             }
         }
         $d = $this->deviceByName($device);
-        $p = $this->ports[$d->id][PortNames::matchKey($port)] ?? throw new InvalidArgumentException("Port „{$port}“ an {$d->name} gibt es nicht (erst im Bereich Ports anlegen).");
+        $p = $this->ports[$d->id][PortNames::matchKey($port)] ?? throw new InvalidArgumentException(__('Port „:port“ an :name gibt es nicht (erst im Bereich Ports anlegen).', ['port' => $port, 'name' => $d->name]));
 
         return $p->setRelation('device', $d);
     }
@@ -587,7 +587,7 @@ class Importer
         $candidates = Vlan::query()->where('customer_id', $this->customer->id)->where('vid', $vid)->get();
         $vlan = $candidates->firstWhere('site_id', $siteId) ?? $candidates->firstWhere('site_id', null) ?? ($candidates->count() === 1 ? $candidates->first() : null);
 
-        return $vlan?->id ?? throw new InvalidArgumentException("VLAN {$vid} gibt es nicht (erst im Bereich VLANs anlegen).");
+        return $vlan?->id ?? throw new InvalidArgumentException(__('VLAN :vid gibt es nicht (erst im Bereich VLANs anlegen).', ['vid' => $vid]));
     }
 
     /** Standort aus der Spalte site; leer = Hauptstandort (required) bzw. kundenweit */
@@ -595,10 +595,10 @@ class Importer
     {
         $name = $data['site'] ?? null;
         if ($name) {
-            return $this->sites[$this->key($name)] ?? throw new InvalidArgumentException("Standort „{$name}“ gibt es nicht.");
+            return $this->sites[$this->key($name)] ?? throw new InvalidArgumentException(__('Standort „:name“ gibt es nicht.', ['name' => $name]));
         }
         if ($required && ! $this->primarySite) {
-            throw new InvalidArgumentException('Der Kunde hat keinen Standort.');
+            throw new InvalidArgumentException(__('Der Kunde hat keinen Standort.'));
         }
 
         return $required ? $this->primarySite : null;
@@ -614,7 +614,7 @@ class Importer
             ? DevicePort::query()->whereKey($id)->whereHas('device', fn ($q) => $q->where('customer_id', $this->customer->id))->first()
             : $class::query()->whereKey($id)->where('customer_id', $this->customer->id)->first();
 
-        return $model ?? throw new InvalidArgumentException('Die id gehört nicht zu diesem Kunden.');
+        return $model ?? throw new InvalidArgumentException(__('Die id gehört nicht zu diesem Kunden.'));
     }
 
     /** Werte vorhandener Spalten; leere Pflichtfelder bleiben unverändert */
@@ -698,7 +698,7 @@ class Importer
     {
         $segments = array_values(array_filter(array_map('trim', explode('/', $path)), fn ($s) => $s !== ''));
         if (! $segments) {
-            throw new InvalidArgumentException('Leerer Pfad.');
+            throw new InvalidArgumentException(__('Leerer Pfad.'));
         }
 
         return $segments;
@@ -735,6 +735,6 @@ class Importer
 
     private function describe(): string
     {
-        return collect($this->summary)->map(fn ($s, $e) => Schema::ENTITIES[$e]['label'].' '.$s['created'].' neu, '.$s['updated'].' geändert')->implode('; ');
+        return collect($this->summary)->map(fn ($s, $e) => __(':label :created neu, :updated geändert', ['label' => __(Schema::ENTITIES[$e]['label']), 'created' => $s['created'], 'updated' => $s['updated']]))->implode('; ');
     }
 }

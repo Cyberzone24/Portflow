@@ -20,12 +20,12 @@ class UnknownClient extends BaseRule
 
     public function name(): string
     {
-        return 'Unbekanntes Gerät im Netz';
+        return __('Unbekanntes Gerät im Netz');
     }
 
     public function description(): string
     {
-        return 'Eine im Netz gesehene MAC-Adresse gehört zu keinem dokumentierten Gerät (Portflow oder Cybertools-Inventar). Gast-VLANs sind ausgenommen.';
+        return __('Eine im Netz gesehene MAC-Adresse gehört zu keinem dokumentierten Gerät (Portflow oder Cybertools-Inventar). Gast-VLANs sind ausgenommen.');
     }
 
     public function defaults(): array
@@ -47,8 +47,8 @@ class UnknownClient extends BaseRule
             $label = $node->hostname ?: $mac;
             yield [
                 'fingerprint' => $mac,
-                'title' => "Unbekanntes Gerät {$label}",
-                'details' => "Gesehen an {$node->device_name} · {$node->port_name}".($node->ip ? ", IP {$node->ip}" : '').($node->vlan ? ", VLAN {$node->vlan}" : '').'.',
+                'title' => __('Unbekanntes Gerät :label', ['label' => $label]),
+                'details' => __('Gesehen an :device · :port', ['device' => $node->device_name, 'port' => $node->port_name]).($node->ip ? ", IP {$node->ip}" : '').($node->vlan ? ", VLAN {$node->vlan}" : '').'.',
                 'subject_type' => 'DevicePort',
                 'subject_id' => $node->device_port_id,
                 'subject_label' => "{$node->device_name} · {$node->port_name}",

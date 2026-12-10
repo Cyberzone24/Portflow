@@ -1,16 +1,17 @@
 <script setup>
+import { t } from '../i18n'
 // Leistungsmerkmale aus aktiven Cybertools-Verträgen
 defineProps({ features: { type: Array, default: () => [] } })
 
 const labels = {
-  monitoring: 'Monitoring',
-  network_scan: 'Netzwerk-Scan',
-  vulnerability_scan: 'Schwachstellen-Scan',
-  network_documentation: 'Netzwerkdoku',
+  monitoring: t('Monitoring'),
+  network_scan: t('Netzwerk-Scan'),
+  vulnerability_scan: t('Schwachstellen-Scan'),
+  network_documentation: t('Netzwerkdoku'),
   backup: 'Backup',
-  patch_management: 'Patch-Mgmt',
-  remote_support: 'Fernwartung',
-  onsite_support: 'Vor-Ort',
+  patch_management: t('Patch-Mgmt'),
+  remote_support: t('Fernwartung'),
+  onsite_support: t('Vor-Ort'),
 }
 </script>
 

@@ -179,8 +179,8 @@ final class Schema
     {
         return collect(self::ENTITIES)->map(fn ($e, $key) => [
             'entity' => $key,
-            'label' => $e['label'],
-            'columns' => collect($e['columns'])->map(fn ($text, $name) => ['name' => $name, 'description' => $text])->values(),
+            'label' => __($e['label']),
+            'columns' => collect($e['columns'])->map(fn ($text, $name) => ['name' => $name, 'description' => __($text)])->values(),
             'example' => array_combine(array_keys($e['columns']), $e['example']),
         ])->values()->all();
     }

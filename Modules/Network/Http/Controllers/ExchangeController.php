@@ -66,7 +66,7 @@ class ExchangeController extends Controller
 
         if ($result['applied']) {
             activity('network')->causedBy($request->user())->performedOn($customer)->event('import')
-                ->withProperties(['summary' => $result['summary']])->log('Import der Netzwerkdoku');
+                ->withProperties(['summary' => $result['summary']])->log(__('Import der Netzwerkdoku'));
         }
 
         return response()->json(['data' => $result], $request->boolean('apply') && ! $result['applied'] ? 422 : 200);
@@ -77,11 +77,11 @@ class ExchangeController extends Controller
     {
         $trimmed = ltrim(preg_replace('/^\x{FEFF}/u', '', $content));
         if ($trimmed === '') {
-            throw new InvalidArgumentException('Die Datei ist leer.');
+            throw new InvalidArgumentException(__('Die Datei ist leer.'));
         }
         if (! str_starts_with($trimmed, '{') && ! str_starts_with($trimmed, '[')) {
             if (! $entity) {
-                throw new InvalidArgumentException('Für CSV bitte den Bereich wählen (z. B. Geräte).');
+                throw new InvalidArgumentException(__('Für CSV bitte den Bereich wählen (z. B. Geräte).'));
             }
 
             return [$entity => Csv::read($content)];
@@ -89,15 +89,15 @@ class ExchangeController extends Controller
 
         $json = json_decode($trimmed, true);
         if (! is_array($json)) {
-            throw new InvalidArgumentException('Ungültiges JSON: '.json_last_error_msg());
+            throw new InvalidArgumentException(__('Ungültiges JSON: :message', ['message' => json_last_error_msg()]));
         }
         if (array_is_list($json)) {
             if (! $entity) {
-                throw new InvalidArgumentException('Für eine JSON-Liste bitte den Bereich wählen.');
+                throw new InvalidArgumentException(__('Für eine JSON-Liste bitte den Bereich wählen.'));
             }
             $json = [$entity => $json];
         } elseif (($json['format'] ?? Schema::FORMAT) !== Schema::FORMAT) {
-            throw new InvalidArgumentException('Unbekanntes Format „'.$json['format'].'“.');
+            throw new InvalidArgumentException(__('Unbekanntes Format „:format“.', ['format' => $json['format']]));
         }
 
         $sections = [];
@@ -109,7 +109,7 @@ class ExchangeController extends Controller
                 continue;
             }
             if (! is_array($json[$name]) || ! array_is_list($json[$name])) {
-                throw new InvalidArgumentException("„{$name}“ muss eine Liste sein.");
+                throw new InvalidArgumentException(__('„:name“ muss eine Liste sein.', ['name' => $name]));
             }
             foreach ($json[$name] as $i => $row) {
                 if (! is_array($row) || array_is_list($row)) {
@@ -119,7 +119,7 @@ class ExchangeController extends Controller
             }
         }
         if (! $sections) {
-            throw new InvalidArgumentException('Keine importierbaren Bereiche gefunden.');
+            throw new InvalidArgumentException(__('Keine importierbaren Bereiche gefunden.'));
         }
 
         return $sections;

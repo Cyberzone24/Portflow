@@ -43,7 +43,7 @@ final class Csv
         rewind($in);
         $header = fgetcsv($in, null, $delimiter, '"', '');
         if (! $header || count(array_filter($header, fn ($h) => trim((string) $h) !== '')) === 0) {
-            throw new InvalidArgumentException('Die Datei hat keine Kopfzeile.');
+            throw new InvalidArgumentException(__('Die Datei hat keine Kopfzeile.'));
         }
         $header = array_map(fn ($h) => mb_strtolower(trim((string) $h)), $header);
 

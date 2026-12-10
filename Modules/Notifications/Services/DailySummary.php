@@ -40,13 +40,13 @@ class DailySummary
             $logins = Activity::query()->where('log_name', 'auth')->where('event', 'login_failed')->where('created_at', '>=', now()->subDay())
                 ->where(fn ($q) => $q->where('properties->login', $user->username)->when($user->email, fn ($q, $e) => $q->orWhere('properties->login', $e)))->count();
             if ($logins) {
-                array_unshift($lines, "Fehlgeschlagene Anmeldungen an deinem Konto (24 h): {$logins}");
+                array_unshift($lines, __('Fehlgeschlagene Anmeldungen an deinem Konto (24 h): :logins', ['logins' => $logins]));
             }
             if (! $lines && config('notifications.daily_skip_empty') && ! $only) {
                 continue;
             }
-            $alert = new Alert('daily_summary', 'progress', 'Tageszusammenfassung '.now()->timezone(config('portflow.timezone'))->format('d.m.Y'),
-                $lines ?: ['Keine Auffälligkeiten.'], url: '/customers');
+            $alert = new Alert('daily_summary', 'progress', __('Tageszusammenfassung :date', ['date' => now()->timezone(config('portflow.timezone'))->format('d.m.Y')]),
+                $lines ?: [__('Keine Auffälligkeiten.')], url: '/customers');
             Notification::send($user, PortflowAlert::from($alert));
             $sent++;
         }
@@ -78,10 +78,10 @@ class DailySummary
                 $sev->get('high') ? self::n($sev['high'], 'hoher Befund', 'hohe Befunde') : null,
                 $new->get($c->id) ? self::n($new[$c->id], 'neuer Befund', 'neue Befunde').' (24 h)' : null,
                 ($d->sum() - $orphaned) > 0 ? self::n($d->sum() - $orphaned, 'Abweichung', 'Abweichungen') : null,
-                $orphaned ? self::n($orphaned, 'verwaister Port', 'verwaiste Ports') : null,
-                $failedJobs->get($c->id) ? self::n($failedJobs[$c->id], 'fehlgeschlagener Sensor-Auftrag', 'fehlgeschlagene Sensor-Aufträge') : null,
-                $failedChanges->get($c->id) ? self::n($failedChanges[$c->id], 'fehlgeschlagene Änderung', 'fehlgeschlagene Änderungen') : null,
-                $pending->get($c->id) ? self::n($pending[$c->id], 'vorgemerkte Änderung', 'vorgemerkte Änderungen') : null,
+                $orphaned ? self::n($orphaned, __('verwaister Port'), 'verwaiste Ports') : null,
+                $failedJobs->get($c->id) ? self::n($failedJobs[$c->id], 'fehlgeschlagener Sensor-Auftrag', __('fehlgeschlagene Sensor-Aufträge')) : null,
+                $failedChanges->get($c->id) ? self::n($failedChanges[$c->id], __('fehlgeschlagene Änderung'), __('fehlgeschlagene Änderungen')) : null,
+                $pending->get($c->id) ? self::n($pending[$c->id], __('vorgemerkte Änderung'), __('vorgemerkte Änderungen')) : null,
             ]));
 
             return $items ? [$c->id => ['name' => $c->name, 'items' => $items]] : [];

@@ -27,12 +27,12 @@ class UnifiCollector
 
         $devices = $this->legacy("s/{$ref}/stat/device");
         if ($devices !== null) {
-            $networks = UnifiMapper::legacyNetworks($this->legacy("s/{$ref}/rest/networkconf") ?? $this->warn($warnings, 'Netze (networkconf) nicht lesbar'));
-            $portconf = $this->legacy("s/{$ref}/rest/portconf") ?? $this->warn($warnings, 'Port-Profile (portconf) nicht lesbar, VLANs nur aus Port-Overrides');
-            $clients = $this->legacy("s/{$ref}/stat/sta") ?? $this->warn($warnings, 'Clients (stat/sta) nicht lesbar');
+            $networks = UnifiMapper::legacyNetworks($this->legacy("s/{$ref}/rest/networkconf") ?? $this->warn($warnings, __('Netze (networkconf) nicht lesbar')));
+            $portconf = $this->legacy("s/{$ref}/rest/portconf") ?? $this->warn($warnings, __('Port-Profile (portconf) nicht lesbar, VLANs nur aus Port-Overrides'));
+            $clients = $this->legacy("s/{$ref}/stat/sta") ?? $this->warn($warnings, __('Clients (stat/sta) nicht lesbar'));
             $wlanconf = $this->legacy("s/{$ref}/rest/wlanconf");
             if ($wlanconf === null) {
-                $warnings[] = 'WLANs (wlanconf) nicht lesbar';
+                $warnings[] = __('WLANs (wlanconf) nicht lesbar');
             }
 
             return [
@@ -47,11 +47,11 @@ class UnifiCollector
         }
 
         // Offizielle API: Geräteliste + Details je Gerät (Ports), keine VLANs/LLDP/Client-Ports
-        $warnings[] = 'Controller-API nicht verfügbar: nur Geräte, Ports und Status (keine VLANs, LLDP, Clients am Port).';
+        $warnings[] = __('Controller-API nicht verfügbar: nur Geräte, Ports und Status (keine VLANs, LLDP, Clients am Port).');
         $siteId = (string) $resolved['id'];
         $list = $this->client->integrationList("v1/sites/{$siteId}/devices");
         if ($list['error']) {
-            throw new UnifiSyncException('Geräte nicht lesbar: '.$list['error']);
+            throw new UnifiSyncException(__('Geräte nicht lesbar: :error', ['error' => $list['error']]));
         }
         $details = [];
         foreach (array_slice($list['items'], 0, $this->maxDetails) as $device) {
@@ -62,7 +62,7 @@ class UnifiCollector
             }
         }
         if (count($list['items']) > $this->maxDetails) {
-            $warnings[] = "Nur {$this->maxDetails} von ".count($list['items']).' Geräten mit Port-Details.';
+            $warnings[] = __('Nur :max von :count Geräten mit Port-Details.', ['max' => $this->maxDetails, 'count' => count($list['items'])]);
         }
         $networks = $this->client->integrationList("v1/sites/{$siteId}/networks");
 
@@ -82,7 +82,7 @@ class UnifiCollector
     {
         $sites = $this->client->integrationList('v1/sites');
         if ($sites['error']) {
-            throw new UnifiSyncException('Sites nicht lesbar: '.$sites['error']);
+            throw new UnifiSyncException(__('Sites nicht lesbar: :error', ['error' => $sites['error']]));
         }
         $items = collect($sites['items']);
         $site = $wanted
@@ -90,8 +90,8 @@ class UnifiCollector
             : ($items->count() === 1 ? $items->first() : $items->firstWhere('internalReference', 'default'));
         if (! $site) {
             throw new UnifiSyncException($wanted
-                ? "UniFi-Site „{$wanted}“ nicht gefunden (vorhanden: ".$items->pluck('name')->implode(', ').').'
-                : 'Mehrere UniFi-Sites vorhanden, bitte an der Konsole die Site angeben: '.$items->pluck('name')->implode(', '));
+                ? __('UniFi-Site „:site“ nicht gefunden (vorhanden: :sites).', ['site' => $wanted, 'sites' => $items->pluck('name')->implode(', ')])
+                : __('Mehrere UniFi-Sites vorhanden, bitte an der Konsole die Site angeben: :sites', ['sites' => $items->pluck('name')->implode(', ')]));
         }
 
         return ['id' => $site['id'] ?? null, 'internalReference' => $site['internalReference'] ?? 'default', 'name' => $site['name'] ?? null];

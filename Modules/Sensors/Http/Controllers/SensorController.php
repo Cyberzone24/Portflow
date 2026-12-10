@@ -66,7 +66,7 @@ class SensorController extends Controller
         $this->authorizeSensor($sensor);
         $sensor->revoke();
         $sensor->hasMany(SensorJob::class)->whereIn('status', ['queued', 'running'])
-            ->update(['status' => 'cancelled', 'finished_at' => now(), 'error' => 'Sensor gesperrt.']);
+            ->update(['status' => 'cancelled', 'finished_at' => now(), 'error' => __('Sensor gesperrt.')]);
 
         return response()->json(['data' => $this->json($sensor->load('site'))]);
     }
@@ -95,7 +95,7 @@ class SensorController extends Controller
             'exclusions' => ['nullable', 'array', 'max:500'],
             'exclusions.*' => ['string', 'max:49', function ($a, $v, $fail) {
                 if (! ScanScope::normalize($v)) {
-                    $fail("„{$v}“ ist keine IPv4-Adresse bzw. kein IPv4-Netz.");
+                    $fail(__('„:v“ ist keine IPv4-Adresse bzw. kein IPv4-Netz.', ['v' => $v]));
                 }
             }],
             'window_start' => ['nullable', 'date_format:H:i', 'required_with:window_end'],

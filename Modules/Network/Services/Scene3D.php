@@ -141,7 +141,7 @@ class Scene3D
             'device' => $port->device->name,
             'device_type' => $port->device->type,
             'rack_id' => $inScene ? $port->device->location_id : null,
-            'outside' => $inScene ? null : ($port->device->location?->path() ?? 'ohne Ort'),
+            'outside' => $inScene ? null : ($port->device->location?->path() ?? __('ohne Ort')),
         ];
     }
 

@@ -50,21 +50,21 @@ class ConfigBackups implements SensorJobHandler
         $target->loadMissing('device', 'sensor');
         $family = $this->family($target);
         if (! $family) {
-            throw new AutomationException("Für das Profil „{$target->profile}“ ist keine Sicherung hinterlegt.");
+            throw new AutomationException(__('Für das Profil „:profile“ ist keine Sicherung hinterlegt.', ['profile' => $target->profile]));
         }
         $host = $target->address();
         if (! $host || ! filter_var($host, FILTER_VALIDATE_IP)) {
-            throw new AutomationException("Gerät „{$target->device->name}“: keine Management-IP bzw. SSH-Adresse hinterlegt.");
+            throw new AutomationException(__('Gerät „:name“: keine Management-IP bzw. SSH-Adresse hinterlegt.', ['name' => $target->device->name]));
         }
         $sensor = SensorJobs::pickCapable($target->customer_id, $target->device->site_id, self::TYPE, $target->sensor);
         if (! $sensor) {
-            throw new AutomationException('Kein Sensor mit Konfigurationssicherung verfügbar: Sensor beim Kunden einrichten bzw. aktualisieren.');
+            throw new AutomationException(__('Kein Sensor mit Konfigurationssicherung verfügbar: Sensor beim Kunden einrichten bzw. aktualisieren.'));
         }
 
         return DB::transaction(function () use ($target, $user, $host, $sensor, $family) {
             $locked = AutomationTarget::query()->whereKey($target->id)->lockForUpdate()->first();
             if ($locked->backup_job_id && SensorJob::query()->whereKey($locked->backup_job_id)->whereIn('status', ['queued', 'running'])->exists()) {
-                throw new AutomationException('Für dieses Gerät läuft bereits eine Sicherung.');
+                throw new AutomationException(__('Für dieses Gerät läuft bereits eine Sicherung.'));
             }
             $profile = $this->templates->sessionProfile($target->profile);
             $job = SensorJob::create([
@@ -120,10 +120,10 @@ class ConfigBackups implements SensorJobHandler
         $content = $this->normalize($raw, $family['ignore'] ?? []);
 
         if ($status === 'done' && trim($content) === '') {
-            [$status, $error] = ['failed', $error ?: 'Der Sensor hat keine Konfiguration geliefert.'];
+            [$status, $error] = ['failed', $error ?: __('Der Sensor hat keine Konfiguration geliefert.')];
         }
         if ($status === 'done' && strlen($content) > (int) config('automation.backup.max_bytes', 5 * 1024 * 1024)) {
-            [$status, $error] = ['failed', 'Konfiguration ist größer als erlaubt (automation.backup.max_bytes).'];
+            [$status, $error] = ['failed', __('Konfiguration ist größer als erlaubt (automation.backup.max_bytes).')];
         }
 
         $summary = ['host_key' => $hostKey, 'scanner' => is_string($result['scanner'] ?? null) ? mb_substr($result['scanner'], 0, 80) : null];
@@ -136,13 +136,13 @@ class ConfigBackups implements SensorJobHandler
         if ($target) {
             if ($hostKey && ! $target->host_key) {
                 $target->host_key = $hostKey; // Trust on first use, wie bei Änderungen
-                JournalEntry::record($target->device, $target->customer_id, 'automation', 'automation_host_key', "SSH-Host-Key von {$target->device->name} gespeichert: {$hostKey}");
+                JournalEntry::record($target->device, $target->customer_id, 'automation', 'automation_host_key', __('SSH-Host-Key von :name gespeichert: :host_key', ['name' => $target->device->name, 'host_key' => $hostKey]));
             }
             $wasOk = $target->backup_status !== 'failed';
             $target->forceFill(['backup_at' => now(), 'backup_status' => $status === 'done' ? 'ok' : 'failed',
                 'backup_error' => $status === 'done' ? null : mb_substr((string) $error, 0, 2000)])->save();
             if ($status !== 'done' && $wasOk) {
-                $this->notify(new Alert('config_backup_failed', 'minimal', "Konfigurationssicherung von {$target->device->name} fehlgeschlagen",
+                $this->notify(new Alert('config_backup_failed', 'minimal', __('Konfigurationssicherung von :name fehlgeschlagen', ['name' => $target->device->name]),
                     [mb_substr((string) $error, 0, 300)], $target->customer_id, $target->customer?->name, "/devices/{$target->device_id}", "config-backup:{$target->id}:failed"));
             }
         }
@@ -169,15 +169,15 @@ class ConfigBackups implements SensorJobHandler
         $name = $target->device->name;
         if ($latest) {
             JournalEntry::record($target->device, $target->customer_id, 'automation', 'config_changed',
-                "Konfiguration von {$name} geändert (+{$added}/−{$removed} Zeilen)", ['config_id' => $version->id, 'previous_id' => $latest->id]);
+                __('Konfiguration von :name geändert (+:added/−:removed Zeilen)', ['name' => $name, 'added' => $added, 'removed' => $removed]), ['config_id' => $version->id, 'previous_id' => $latest->id]);
             // Änderungen über Portflow selbst sind erwartet; alles andere meldet sich
             $viaPortflow = SensorJob::query()->where('type', AutomationJobs::TYPE)->where('params->target_id', $target->id)
                 ->where('finished_at', '>', $latest->last_seen_at)->exists();
-            $this->notify(new Alert('config_changed', $viaPortflow ? 'all' : 'progress', "Konfiguration von {$name} geändert",
-                ["+{$added} / −{$removed} Zeilen".($viaPortflow ? ' (nach Änderung über Portflow)' : '')],
+            $this->notify(new Alert('config_changed', $viaPortflow ? 'all' : 'progress', __('Konfiguration von :name geändert', ['name' => $name]),
+                ["+{$added} / −{$removed} Zeilen".($viaPortflow ? __(' (nach Änderung über Portflow)') : '')],
                 $target->customer_id, $target->customer?->name, "/devices/{$target->device_id}?config={$version->id}", "config:{$version->id}"));
         } else {
-            JournalEntry::record($target->device, $target->customer_id, 'automation', 'config_saved', "Konfiguration von {$name} erstmals gesichert ({$version->lines} Zeilen)",
+            JournalEntry::record($target->device, $target->customer_id, 'automation', 'config_saved', __('Konfiguration von :name erstmals gesichert (:lines Zeilen)', ['name' => $name, 'lines' => $version->lines]),
                 ['config_id' => $version->id]);
         }
 

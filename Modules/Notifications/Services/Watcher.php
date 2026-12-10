@@ -51,7 +51,7 @@ class Watcher
                 $counts = $findings->countBy('severity')->map(fn ($n, $s) => $n.' '.mb_strtolower(Finding::SEVERITIES[$s]))->implode(', ');
                 $lines = $findings->take(5)->map(fn (Finding $f) => '• '.Finding::SEVERITIES[$f->severity].': '.$f->title.($f->subject_label ? " ({$f->subject_label})" : ''))->all();
                 if ($findings->count() > 5) {
-                    $lines[] = '… und '.($findings->count() - 5).' weitere';
+                    $lines[] = __('… und :count weitere', ['count' => $findings->count() - 5]);
                 }
                 $sent += (int) (bool) $this->notifier->send(new Alert('finding_new', 'minimal', ($findings->count() === 1 ? '1 neuer Befund' : "{$findings->count()} neue Befunde")." ({$counts})", $lines,
                     $customer->id, $customer->name, "/customers/{$customer->id}/security", dedupeKey: 'findings:'.md5($findings->pluck('id')->sort()->implode(','))));
@@ -74,15 +74,15 @@ class Watcher
             $customer = $job->customer;
             $failed = $job->status !== 'done' || ($job->type === 'automation' && ($job->result['ok'] ?? true) === false);
             if ($job->type === 'automation') {
-                $device = $job->params['device'] ?? 'Gerät';
-                $title = $failed ? "Änderung auf {$device} fehlgeschlagen" : "Änderung auf {$device} ausgeführt";
+                $device = $job->params['device'] ?? __('Gerät');
+                $title = $failed ? __('Änderung auf :device fehlgeschlagen', ['device' => $device]) : __('Änderung auf :device ausgeführt', ['device' => $device]);
                 $lines = array_filter([$job->error, $job->result['aborted'] ?? null, ...array_slice($job->result['warnings'] ?? [], 0, 3)]);
                 $url = '/devices/'.($job->params['device_id'] ?? '');
             } else {
-                $label = SensorJob::TYPES[$job->type] ?? $job->type;
-                $title = $failed ? "Scan fehlgeschlagen: {$label}" : "Scan abgeschlossen: {$label}";
-                $lines = $failed ? array_filter([$job->error]) : array_filter(['Ziele: '.implode(', ', array_slice($job->params['targets'] ?? [], 0, 5)),
-                    isset($job->result['hosts']) ? "{$job->result['hosts']} Hosts" : null]);
+                $label = __(SensorJob::TYPES[$job->type] ?? $job->type);
+                $title = $failed ? __('Scan fehlgeschlagen: :label', ['label' => $label]) : __('Scan abgeschlossen: :label', ['label' => $label]);
+                $lines = $failed ? array_filter([$job->error]) : array_filter([__('Ziele: :targets', ['targets' => implode(', ', array_slice($job->params['targets'] ?? [], 0, 5))]),
+                    isset($job->result['hosts']) ? __(':count Hosts', ['count' => $job->result['hosts']]) : null]);
                 $url = "/customers/{$job->customer_id}/scans";
             }
             $sent += (int) (bool) $this->notifier->send(new Alert($job->type.($failed ? '_failed' : '_done'), $failed ? 'minimal' : 'all', $title,
@@ -97,7 +97,7 @@ class Watcher
     {
         $sent = 0;
         foreach (UnifiConsole::query()->with('customer:id,name')->whereNotNull('last_sync_at')->get() as $c) {
-            $sent += $this->transition("unifi:{$c->id}", $c->last_sync_status === 'failed', "UniFi-Abgleich „{$c->name}“", $c->last_sync_error,
+            $sent += $this->transition("unifi:{$c->id}", $c->last_sync_status === 'failed', __('UniFi-Abgleich „:name“', ['name' => $c->name]), $c->last_sync_error,
                 $c->customer, '/settings/integrations');
         }
         foreach (SnmpTarget::query()->with('customer:id,name', 'device:id,name')->whereNotNull('last_poll_at')->get() as $t) {
@@ -110,8 +110,8 @@ class Watcher
         }
         foreach (Sensor::query()->whereNull('revoked_at')->whereNotNull('enrolled_at')->with('customer:id,name')->get() as $s) {
             $state = $s->state();
-            $sent += $this->transition("sensor:{$s->id}", $state === 'offline', "Sensor „{$s->name}“", $state === 'offline'
-                ? 'Zuletzt gesehen '.($s->last_seen_at?->timezone(config('portflow.timezone'))->format('d.m.Y H:i') ?? 'nie') : null,
+            $sent += $this->transition("sensor:{$s->id}", $state === 'offline', __('Sensor „:name“', ['name' => $s->name]), $state === 'offline'
+                ? __('Zuletzt gesehen :time', ['time' => $s->last_seen_at?->timezone(config('portflow.timezone'))->format('d.m.Y H:i') ?? __('nie')]) : null,
                 $s->customer, $s->customer_id ? "/customers/{$s->customer_id}/scans" : '/customers', $s->customer_id ? null : Permissions::INTEGRATIONS_MANAGE,
                 failedWord: 'offline', okWord: 'wieder online');
         }
@@ -143,10 +143,10 @@ class Watcher
             $isOrphaned = $orphaned === 0;
             $lines = $group->take(8)->map(fn ($i) => "• {$i['device']['name']} / {$i['port']['name']}: {$i['details']}")->all();
             if ($group->count() > 8) {
-                $lines[] = '… und '.($group->count() - 8).' weitere';
+                $lines[] = __('… und :count weitere', ['count' => $group->count() - 8]);
             }
             $sent += (int) (bool) $this->notifier->send(new Alert($isOrphaned ? 'orphaned_new' : 'drift_new', 'progress',
-                $isOrphaned ? ($group->count() === 1 ? '1 verwaister Port' : "{$group->count()} verwaiste Ports").' (fehlen im Abgleich)'
+                $isOrphaned ? ($group->count() === 1 ? __('1 verwaister Port') : "{$group->count()} verwaiste Ports").' (fehlen im Abgleich)'
                     : ($group->count() === 1 ? '1 neue Abweichung' : "{$group->count()} neue Abweichungen").' Soll/Ist',
                 $lines, $customer->id, $customer->name, "/customers/{$customer->id}/drift"));
         }

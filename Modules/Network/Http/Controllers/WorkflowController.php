@@ -3,6 +3,7 @@
 namespace Modules\Network\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\Labels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -55,7 +56,7 @@ class WorkflowController extends Controller
             'source' => ['nullable', Rule::in(['cli', 'ui', 'mobile', 'api'])],
         ]);
         if (empty($data['outlet_caption']) && empty($data['recorded_port'])) {
-            return response()->json(['message' => 'Dose fehlt.', 'errors' => ['outlet_caption' => ['Dose fehlt.']]], 422);
+            return response()->json(['message' => __('Dose fehlt.'), 'errors' => ['outlet_caption' => [__('Dose fehlt.')]]], 422);
         }
 
         try {
@@ -124,7 +125,7 @@ class WorkflowController extends Controller
             'MAC' => $r['end_device']['mac_address'] ?? $r['clients'][0]['mac_address'] ?? null,
             'IP' => $r['end_device']['ip'] ?? $r['clients'][0]['ip'] ?? null,
             'Clients' => implode(', ', array_map(fn ($c) => $c['hostname'] ?: $c['mac_address'], $r['clients'] ?? [])),
-            'Kette' => ['complete' => 'vollständig', 'partial' => 'Teilkette', 'unlinked' => 'ohne Verbindung'][$r['state']] ?? $r['state'],
+            'Kette' => ['complete' => __('vollständig'), 'partial' => 'Teilkette', 'unlinked' => __('ohne Verbindung')][$r['state']] ?? $r['state'],
             'Kabeltypen' => implode(', ', $r['cable_types']),
         ];
     }
@@ -153,9 +154,9 @@ class WorkflowController extends Controller
         $this->authorize('update', $port);
         $data = $request->validate(['class' => ['required', Rule::in(DriftDetector::ACCEPTABLE)]]);
         DriftDetector::accept($port, $data['class']);
-        JournalEntry::record($port, $port->device->customer_id, 'ui', 'drift_accepted', "Ist als Soll übernommen ({$data['class']}) an {$port->device->name} {$port->name}");
+        JournalEntry::record($port, $port->device->customer_id, 'ui', 'drift_accepted', __('Ist als Soll übernommen (:class) an :name :name2', ['class' => $data['class'], 'name' => $port->device->name, 'name2' => $port->name]));
 
-        return response()->json(['message' => 'Soll übernommen.']);
+        return response()->json(['message' => __('Soll übernommen.')]);
     }
 
     public function journal(Request $request, Customer $customer): JsonResponse
@@ -184,17 +185,17 @@ class WorkflowController extends Controller
     public function meta(): JsonResponse
     {
         return response()->json(['data' => [
-            'device_types' => config('network.device_types'),
-            'port_types' => config('network.port_types'),
-            'statuses' => config('network.statuses'),
-            'location_types' => Location::TYPES,
-            'lifecycle_events' => LifecycleEvent::EVENTS,
+            'device_types' => Labels::tr(config('network.device_types')),
+            'port_types' => Labels::tr(config('network.port_types')),
+            'statuses' => Labels::tr(config('network.statuses')),
+            'location_types' => Labels::tr(Location::TYPES),
+            'lifecycle_events' => Labels::tr(LifecycleEvent::EVENTS),
             'passthrough_types' => config('network.passthrough_types'),
             'infrastructure_types' => config('network.infrastructure_types'),
             'drift_classes' => DriftDetector::CLASSES,
             'default_cable_type' => config('network.default_cable_type'),
             'default_ports' => config('network.default_ports'),
-            'wlan_security' => Wlan::SECURITY,
+            'wlan_security' => Labels::tr(Wlan::SECURITY),
             'wlan_protocols' => Wlan::PROTOCOLS,
         ]]);
     }

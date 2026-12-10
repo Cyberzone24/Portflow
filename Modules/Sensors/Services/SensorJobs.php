@@ -3,6 +3,7 @@
 namespace Modules\Sensors\Services;
 
 use App\Models\User;
+use App\Support\Labels;
 use Illuminate\Support\Facades\DB;
 use Modules\Customers\Models\Customer;
 use Modules\Network\Models\JournalEntry;
@@ -33,7 +34,7 @@ class SensorJobs
     /** Alle Job-Typen mit Anzeigenamen (Scans und registrierte Typen) */
     public static function types(): array
     {
-        return SensorJob::TYPES + array_map(fn ($class) => app($class)->label(), self::$handlers);
+        return Labels::tr(SensorJob::TYPES) + array_map(fn ($class) => app($class)->label(), self::$handlers);
     }
 
     /** Parameter für den Sensor bei der Abholung */
@@ -51,22 +52,22 @@ class SensorJobs
     public function create(string $type, Customer $customer, User $user, array $targets, ?Sensor $sensor = null, array $exclude = []): SensorJob
     {
         if (! isset(SensorJob::TYPES[$type])) {
-            throw new ScanException("Unbekannter Scan-Typ „{$type}“.");
+            throw new ScanException(__('Unbekannter Scan-Typ „:type“.', ['type' => $type]));
         }
         $feature = SensorJob::REQUIRED_FEATURE[$type];
         if (! $customer->hasFeature($feature)) {
-            throw new ScanException('Für diesen Kunden ist kein passender Vertrag hinterlegt (Merkmal „'.$feature.'“ in Cybertools).');
+            throw new ScanException(__('Für diesen Kunden ist kein passender Vertrag hinterlegt (Merkmal „:feature“ in Cybertools).', ['feature' => $feature]));
         }
         $sensor ??= $this->pickSensor($customer);
         if (! $sensor) {
-            throw new ScanException('Kein Sensor verfügbar: beim Kunden einen Sensor einrichten oder den lokalen Sensor des Masters aktivieren.');
+            throw new ScanException(__('Kein Sensor verfügbar: beim Kunden einen Sensor einrichten oder den lokalen Sensor des Masters aktivieren.'));
         }
         if ($sensor->isRevoked() || ! $sensor->enrolled_at || ($sensor->customer_id && $sensor->customer_id !== $customer->id)) {
-            throw new ScanException("Sensor „{$sensor->name}“ ist für diesen Kunden nicht nutzbar.");
+            throw new ScanException(__('Sensor „:name“ ist für diesen Kunden nicht nutzbar.', ['name' => $sensor->name]));
         }
         $capabilities = $sensor->capabilities ?? [];
         if ($type !== 'discovery' && ! in_array($type, $capabilities, true)) {
-            throw new ScanException("Sensor „{$sensor->name}“ kann keine Scans vom Typ „".SensorJob::TYPES[$type].'“ (Sensor aktualisieren).');
+            throw new ScanException(__('Sensor „:name“ kann keine Scans vom Typ „:type“ (Sensor aktualisieren).', ['name' => $sensor->name, 'type' => __(SensorJob::TYPES[$type])]));
         }
 
         $vuln = $type === 'vulnerability';
@@ -88,7 +89,7 @@ class SensorJobs
             'customer_id' => $customer->id, 'site_id' => $sensor->site_id, 'sensor_id' => $sensor->id, 'type' => $type, 'status' => 'queued',
             'requested_by' => $user->id, 'params' => $params,
         ]);
-        JournalEntry::record($job, $customer->id, 'ui', 'scan_requested', SensorJob::TYPES[$type].' beauftragt: '.implode(', ', $targets)." über Sensor „{$sensor->name}“");
+        JournalEntry::record($job, $customer->id, 'ui', 'scan_requested', __(':type beauftragt: :targets über Sensor „:name“', ['type' => __(SensorJob::TYPES[$type]), 'targets' => implode(', ', $targets), 'name' => $sensor->name]));
 
         return $job;
     }
@@ -148,7 +149,7 @@ class SensorJobs
     {
         if ($job->isOpen()) {
             $job->update(['status' => 'cancelled', 'finished_at' => now()]);
-            JournalEntry::record($job, $job->customer_id, 'ui', 'scan_cancelled', 'Scan abgebrochen');
+            JournalEntry::record($job, $job->customer_id, 'ui', 'scan_cancelled', __('Scan abgebrochen'));
         }
     }
 
@@ -156,12 +157,12 @@ class SensorJobs
     public function expire(): int
     {
         $n = SensorJob::query()->where('status', 'queued')->where('created_at', '<', now()->subHours((int) config('sensors.queued_ttl_hours', 24)))
-            ->update(['status' => 'expired', 'finished_at' => now(), 'error' => 'Nicht rechtzeitig vom Sensor abgeholt.']);
+            ->update(['status' => 'expired', 'finished_at' => now(), 'error' => __('Nicht rechtzeitig vom Sensor abgeholt.')]);
 
         foreach (array_keys(self::types()) as $type) {
             $minutes = (int) config("sensors.{$type}.running_timeout_minutes", config('sensors.running_timeout_minutes', 120));
             $n += SensorJob::query()->where('type', $type)->where('status', 'running')->where('claimed_at', '<', now()->subMinutes($minutes))
-                ->update(['status' => 'failed', 'finished_at' => now(), 'error' => 'Kein Ergebnis vom Sensor (Zeitüberschreitung).']);
+                ->update(['status' => 'failed', 'finished_at' => now(), 'error' => __('Kein Ergebnis vom Sensor (Zeitüberschreitung).')]);
         }
 
         return $n;

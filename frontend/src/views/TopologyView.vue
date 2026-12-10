@@ -6,14 +6,15 @@ import api, { errorMessage } from '../utils/api'
 import { formatDate } from '../utils/network'
 import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
+import { t } from '../i18n'
 
 const props = defineProps({ id: { type: String, required: true } })
 const router = useRouter()
 
 // --- Einstellungen (bleiben im Browser gespeichert)
 const LAYERS = [
-  ['state', 'Soll/Ist-Status'], ['ports', 'Portnamen'], ['medium', 'Medium/Kabel'], ['speed', 'Geschwindigkeit'], ['vlans', 'VLANs'],
-  ['path', 'Patchweg'], ['ip', 'IP-Adressen'], ['model', 'Modell'], ['location', 'Standort'], ['endpoints', 'Endgeräte'], ['unknown', 'Unbekannte Nachbarn'],
+  ['state', t('Soll/Ist-Status')], ['ports', t('Portnamen')], ['medium', t('Medium/Kabel')], ['speed', t('Geschwindigkeit')], ['vlans', 'VLANs'],
+  ['path', t('Patchweg')], ['ip', t('IP-Adressen')], ['model', t('Modell')], ['location', t('Standort')], ['endpoints', t('Endgeräte')], ['unknown', t('Unbekannte Nachbarn')],
 ]
 const STORAGE = 'portflow.topology'
 const saved = JSON.parse(localStorage.getItem(STORAGE) || '{}')
@@ -76,10 +77,10 @@ const size = computed(() => {
 
 // --- Kanten: orthogonal, Kinder einer Zeile tiefer über eine gemeinsame Sammelleitung, längere Wege in der Spaltenlücke
 const STATE = {
-  ok: ['#22c55e', 'dokumentiert und gemeldet', null],
-  documented: ['#94a3b8', 'nur dokumentiert (kein LLDP)', null],
-  observed: ['#f59e0b', 'gemeldet, nicht dokumentiert', '6 4'],
-  mismatch: ['#ef4444', 'dokumentiert, aber anderes Gegenüber gemeldet', '6 4'],
+  ok: ['#22c55e', t('dokumentiert und gemeldet'), null],
+  documented: ['#94a3b8', t('nur dokumentiert (kein LLDP)'), null],
+  observed: ['#f59e0b', t('gemeldet, nicht dokumentiert'), '6 4'],
+  mismatch: ['#ef4444', t('dokumentiert, aber anderes Gegenüber gemeldet'), '6 4'],
 }
 const width = (l) => (!show.speed || !l.speed ? 2 : l.speed >= 25000 ? 5 : l.speed >= 10000 ? 4 : l.speed >= 1000 ? 2.5 : 1.5)
 const speedText = (s) => (!s ? '' : s >= 1000 ? `${s / 1000}G` : `${s}M`)
@@ -99,7 +100,7 @@ const vlanText = (p) => {
   if (p.vlans.tagged.length) parts.push(`T${ranges(p.vlans.tagged)}`)
   return parts.join(' ')
 }
-const short = (t, n = 28) => (t && t.length > n ? `${t.slice(0, n - 1)}…` : t || '')
+const short = (s, n = 28) => (s && s.length > n ? `${s.slice(0, n - 1)}…` : s || '')
 
 const links = computed(() => {
   if (!data.value) return []
@@ -127,10 +128,10 @@ function route(l, i, n) {
   const sb = s.y + NODE_H.value
   const tt = t.y
   const info = [
-    [show.speed ? speedText(l.speed) : '', show.medium ? ({ fiber: 'LWL', copper: 'Kupfer' }[l.medium] || '') : '', show.medium && l.cable_types.length ? l.cable_types.join('/') : '', show.medium && l.planned ? 'geplant' : '']
+    [show.speed ? speedText(l.speed) : '', show.medium ? ({ fiber: t('LWL'), copper: t('Kupfer') }[l.medium] || '') : '', show.medium && l.cable_types.length ? l.cable_types.join('/') : '', show.medium && l.planned ? t('geplant') : '']
       .filter(Boolean).join(' · '),
     show.vlans ? short(vlanText(tEnd.port) || vlanText(sEnd.port)) : '',
-    show.path && l.path.length ? short(`über ${l.path.join(' → ')}`, 34) : '',
+    show.path && l.path.length ? short(t('über {p0}', { p0: l.path.join(' → ') }), 34) : '',
   ].filter(Boolean)
   let d
   let bus
@@ -196,7 +197,7 @@ function nodeText(n) {
   return [
     show.model && (n.model || n.manufacturer) ? short([n.manufacturer, n.model].filter(Boolean).join(' '), 24) : n.type_label,
     show.ip ? n.mgmt_ip || '–' : null,
-    show.location ? short(n.location || 'ohne Ort', 24) : null,
+    show.location ? short(n.location || t('ohne Ort'), 24) : null,
   ].filter((x) => x !== null)
 }
 
@@ -291,24 +292,24 @@ function openDevice(n) {
       <div class="card space-y-3 p-3">
         <div class="flex flex-wrap items-center gap-2">
           <select v-model="mode" class="input w-auto text-sm">
-            <option value="tree">Raster nach Uplinks</option>
-            <option value="location">Raster nach Räumen</option>
+            <option value="tree">{{ $t('Raster nach Uplinks') }}</option>
+            <option value="location">{{ $t('Raster nach Räumen') }}</option>
           </select>
           <select v-model="siteId" class="input w-auto text-sm">
-            <option value="">Alle Standorte</option>
+            <option value="">{{ $t('Alle Standorte') }}</option>
             <option v-for="s in sites" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>
-          <input v-model="search" class="input w-56 text-sm" placeholder="Gerät suchen (Name, IP)" @keydown.enter="centerOn" />
-          <label class="flex items-center gap-1.5 text-sm text-gray-400"><input v-model="problemsOnly" type="checkbox" /> Abweichungen hervorheben</label>
+          <input v-model="search" class="input w-56 text-sm" :placeholder="$t('Gerät suchen (Name, IP)')" @keydown.enter="centerOn" />
+          <label class="flex items-center gap-1.5 text-sm text-gray-400"><input v-model="problemsOnly" type="checkbox" /> {{ $t('Abweichungen hervorheben') }}</label>
           <div class="ml-auto flex gap-1">
-            <button class="btn-secondary px-2" title="Verkleinern" aria-label="Verkleinern" @click="zoom(1 / 1.25)"><Minus class="h-4 w-4" /></button>
-            <button class="btn-secondary px-2" title="Vergrößern" aria-label="Vergrößern" @click="zoom(1.25)"><Plus class="h-4 w-4" /></button>
-            <button class="btn-secondary px-2" title="Einpassen" aria-label="Einpassen" @click="fit"><Maximize class="h-4 w-4" /></button>
-            <button class="btn-secondary px-2" title="Als SVG speichern" aria-label="Als SVG speichern" :disabled="!data" @click="exportSvg"><Download class="h-4 w-4" /></button>
+            <button class="btn-secondary px-2" :title="$t('Verkleinern')" :aria-label="$t('Verkleinern')" @click="zoom(1 / 1.25)"><Minus class="h-4 w-4" /></button>
+            <button class="btn-secondary px-2" :title="$t('Vergrößern')" :aria-label="$t('Vergrößern')" @click="zoom(1.25)"><Plus class="h-4 w-4" /></button>
+            <button class="btn-secondary px-2" :title="$t('Einpassen')" :aria-label="$t('Einpassen')" @click="fit"><Maximize class="h-4 w-4" /></button>
+            <button class="btn-secondary px-2" :title="$t('Als SVG speichern')" :aria-label="$t('Als SVG speichern')" :disabled="!data" @click="exportSvg"><Download class="h-4 w-4" /></button>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="mr-1 text-xs uppercase tracking-wide text-gray-500">Ebenen</span>
+          <span class="mr-1 text-xs uppercase tracking-wide text-gray-500">{{ $t('Ebenen') }}</span>
           <button v-for="[key, label] in LAYERS" :key="key" type="button" class="rounded-full border px-2.5 py-0.5 text-xs"
             :class="show[key] ? 'border-blue-500 bg-blue-500/15 text-white' : 'border-gray-800 text-gray-500 hover:text-gray-300'" @click="show[key] = !show[key]">
             {{ label }}
@@ -320,17 +321,17 @@ function openDevice(n) {
             {{ s[1] }} ({{ data.counts.states[k] || 0 }})
           </span>
           <span v-if="show.medium" class="flex items-center gap-1.5">
-            <svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="#94a3b8" stroke-width="4" /><line x1="1" y1="4" x2="25" y2="4" stroke="#030712" stroke-width="1.5" /></svg> LWL
+            <svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="#94a3b8" stroke-width="4" /><line x1="1" y1="4" x2="25" y2="4" stroke="#030712" stroke-width="1.5" /></svg> {{ $t('LWL') }}
           </span>
-          <span class="ml-auto">{{ data.counts.nodes }} Geräte · {{ data.counts.links }} Verbindungen</span>
+          <span class="ml-auto">{{ $t('{nodes} Geräte · {links} Verbindungen', { nodes: data.counts.nodes, links: data.counts.links }) }}</span>
         </div>
       </div>
 
       <div class="flex gap-3">
         <!-- Grafik -->
         <div ref="box" class="card relative h-[calc(100vh-300px)] min-h-[480px] flex-1 touch-none overflow-hidden p-0" @wheel.prevent="onWheel" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointerleave="drag = null">
-          <p v-if="loading" class="absolute left-4 top-3 text-sm text-gray-500">Lade …</p>
-          <p v-else-if="data && !nodes.length" class="absolute left-4 top-3 text-sm text-gray-500">Keine aktiven Geräte (Router, Firewalls, Switches, Access Points) dokumentiert.</p>
+          <p v-if="loading" class="absolute left-4 top-3 text-sm text-gray-500">{{ $t('Lade …') }}</p>
+          <p v-else-if="data && !nodes.length" class="absolute left-4 top-3 text-sm text-gray-500">{{ $t('Keine aktiven Geräte (Router, Firewalls, Switches, Access Points) dokumentiert.') }}</p>
           <svg ref="svg" class="h-full w-full cursor-grab select-none" font-family="ui-sans-serif, system-ui, sans-serif">
             <rect x="0" y="0" width="100%" height="100%" fill="#030712" />
             <g v-if="data" data-viewport :transform="`translate(${view.x},${view.y}) scale(${view.k})`">
@@ -384,22 +385,22 @@ function openDevice(n) {
         <!-- Details -->
         <aside v-if="selectedNode || selectedLink" class="card w-80 shrink-0 space-y-3 overflow-y-auto text-sm" style="max-height: calc(100vh - 300px)">
           <div class="flex items-start justify-between gap-2">
-            <h3 class="font-semibold">{{ selectedNode ? selectedNode.name : 'Verbindung' }}</h3>
-            <button class="text-gray-500 hover:text-white" title="Schließen" aria-label="Schließen" @click="selected = null"><X class="h-4 w-4" /></button>
+            <h3 class="font-semibold">{{ selectedNode ? selectedNode.name : $t('Verbindung') }}</h3>
+            <button class="text-gray-500 hover:text-white" :title="$t('Schließen')" :aria-label="$t('Schließen')" @click="selected = null"><X class="h-4 w-4" /></button>
           </div>
           <template v-if="selectedNode">
             <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-gray-300">
-              <dt class="text-gray-500">Typ</dt><dd>{{ selectedNode.type_label }}</dd>
-              <template v-if="selectedNode.model"><dt class="text-gray-500">Modell</dt><dd>{{ [selectedNode.manufacturer, selectedNode.model].filter(Boolean).join(' ') }}</dd></template>
-              <template v-if="selectedNode.mgmt_ip"><dt class="text-gray-500">IP</dt><dd class="font-mono">{{ selectedNode.mgmt_ip }}</dd></template>
-              <template v-if="selectedNode.location"><dt class="text-gray-500">Ort</dt><dd>{{ selectedNode.location }}</dd></template>
-              <template v-if="selectedNode.endpoints"><dt class="text-gray-500">Endgeräte</dt><dd>{{ selectedNode.endpoints }}</dd></template>
-              <template v-if="selectedNode.outside_site"><dt class="text-gray-500">Standort</dt><dd>anderer Standort</dd></template>
+              <dt class="text-gray-500">{{ $t('Typ') }}</dt><dd>{{ selectedNode.type_label }}</dd>
+              <template v-if="selectedNode.model"><dt class="text-gray-500">{{ $t('Modell') }}</dt><dd>{{ [selectedNode.manufacturer, selectedNode.model].filter(Boolean).join(' ') }}</dd></template>
+              <template v-if="selectedNode.mgmt_ip"><dt class="text-gray-500">{{ $t('IP') }}</dt><dd class="font-mono">{{ selectedNode.mgmt_ip }}</dd></template>
+              <template v-if="selectedNode.location"><dt class="text-gray-500">{{ $t('Ort') }}</dt><dd>{{ selectedNode.location }}</dd></template>
+              <template v-if="selectedNode.endpoints"><dt class="text-gray-500">{{ $t('Endgeräte') }}</dt><dd>{{ selectedNode.endpoints }}</dd></template>
+              <template v-if="selectedNode.outside_site"><dt class="text-gray-500">{{ $t('Standort') }}</dt><dd>{{ $t('anderer Standort') }}</dd></template>
             </dl>
-            <RouterLink v-if="selectedNode.kind !== 'unknown'" :to="{ name: 'device', params: { id: selectedNode.id } }" class="btn-secondary w-full justify-center">Gerät öffnen</RouterLink>
-            <p v-else class="text-xs text-gray-500">Per LLDP gemeldet, aber keinem dokumentierten Gerät zuzuordnen.</p>
+            <RouterLink v-if="selectedNode.kind !== 'unknown'" :to="{ name: 'device', params: { id: selectedNode.id } }" class="btn-secondary w-full justify-center">{{ $t('Gerät öffnen') }}</RouterLink>
+            <p v-else class="text-xs text-gray-500">{{ $t('Per LLDP gemeldet, aber keinem dokumentierten Gerät zuzuordnen.') }}</p>
             <div>
-              <div class="label">Verbindungen</div>
+              <div class="label">{{ $t('Verbindungen') }}</div>
               <button v-for="l in nodeLinks" :key="l.id" class="block w-full rounded px-1 py-0.5 text-left hover:bg-gray-900" @click="selected = { type: 'link', id: l.id }">
                 <span class="mr-1 inline-block h-2 w-2 rounded-full" :style="{ background: STATE[l.state][0] }" />
                 <span class="font-mono text-xs">{{ otherEnd(l, selectedNode.id)[0].port?.name || '?' }}</span>
@@ -412,22 +413,22 @@ function openDevice(n) {
             <p :style="{ color: STATE[selectedLink.state][0] }">{{ STATE[selectedLink.state][1] }}</p>
             <div v-for="end in [selectedLink.a, selectedLink.b]" :key="end.device_id" class="rounded border border-gray-800 p-2">
               <div class="font-medium">{{ byId[end.device_id]?.name }}</div>
-              <div class="font-mono text-xs text-gray-400">{{ end.port?.name || 'Port unbekannt' }}<template v-if="end.port?.observed_name && end.port.observed_name !== end.port.name"> („{{ end.port.observed_name }}“)</template></div>
+              <div class="font-mono text-xs text-gray-400">{{ end.port?.name || $t('Port unbekannt') }}<template v-if="end.port?.observed_name && end.port.observed_name !== end.port.name"> („{{ end.port.observed_name }}“)</template></div>
               <div v-if="end.port?.speed || end.port?.oper_status" class="text-xs text-gray-500">{{ speedText(end.port.speed) }} {{ end.port.oper_status || '' }}</div>
-              <div v-if="vlanText(end.port)" class="text-xs text-gray-500">VLANs {{ vlanText(end.port) }} <span v-if="end.port.vlans.source === 'expected'">(Soll)</span></div>
+              <div v-if="vlanText(end.port)" class="text-xs text-gray-500">{{ $t('VLANs {p0}', { p0: vlanText(end.port) }) }} <span v-if="end.port.vlans.source === 'expected'">{{ $t('(Soll)') }}</span></div>
             </div>
             <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-gray-300">
-              <template v-if="selectedLink.path.length"><dt class="text-gray-500">Weg</dt><dd>{{ selectedLink.path.join(' → ') }}</dd></template>
-              <template v-if="selectedLink.medium"><dt class="text-gray-500">Medium</dt><dd>{{ selectedLink.medium === 'fiber' ? 'LWL' : 'Kupfer' }}<template v-if="selectedLink.cable_types.length"> ({{ selectedLink.cable_types.join(', ') }})</template></dd></template>
-              <template v-if="selectedLink.speed"><dt class="text-gray-500">Speed</dt><dd>{{ speedText(selectedLink.speed) }}</dd></template>
-              <template v-if="selectedLink.sources.length"><dt class="text-gray-500">Gemeldet</dt><dd>{{ selectedLink.sources.map((s) => SOURCE[s] || s).join(', ') }}<template v-if="selectedLink.last_seen_at">, {{ formatDate(selectedLink.last_seen_at) }}</template></dd></template>
-              <template v-if="selectedLink.planned"><dt class="text-gray-500">Hinweis</dt><dd>enthält geplante Kabel</dd></template>
+              <template v-if="selectedLink.path.length"><dt class="text-gray-500">{{ $t('Weg') }}</dt><dd>{{ selectedLink.path.join(' → ') }}</dd></template>
+              <template v-if="selectedLink.medium"><dt class="text-gray-500">{{ $t('Medium') }}</dt><dd>{{ selectedLink.medium === 'fiber' ? 'LWL' : $t('Kupfer') }}<template v-if="selectedLink.cable_types.length"> ({{ selectedLink.cable_types.join(', ') }})</template></dd></template>
+              <template v-if="selectedLink.speed"><dt class="text-gray-500">{{ $t('Speed') }}</dt><dd>{{ speedText(selectedLink.speed) }}</dd></template>
+              <template v-if="selectedLink.sources.length"><dt class="text-gray-500">{{ $t('Gemeldet') }}</dt><dd>{{ selectedLink.sources.map((s) => SOURCE[s] || s).join(', ') }}<template v-if="selectedLink.last_seen_at">, {{ formatDate(selectedLink.last_seen_at) }}</template></dd></template>
+              <template v-if="selectedLink.planned"><dt class="text-gray-500">{{ $t('Hinweis') }}</dt><dd>{{ $t('enthält geplante Kabel') }}</dd></template>
             </dl>
           </template>
         </aside>
       </div>
       <p class="text-xs text-gray-500">
-        Festes Raster: Ebenen ab Router/Firewall, Reihenfolge nach Uplink-Port, gleiche Daten ergeben immer dasselbe Bild. Mausrad zoomt, Ziehen verschiebt, Doppelklick öffnet das Gerät.
+        {{ $t('Festes Raster: Ebenen ab Router/Firewall, Reihenfolge nach Uplink-Port, gleiche Daten ergeben immer dasselbe Bild. Mausrad zoomt, Ziehen verschiebt, Doppelklick öffnet das Gerät.') }}
       </p>
     </div>
   </div>

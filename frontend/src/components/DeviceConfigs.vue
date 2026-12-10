@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { Download, FileCode2, GitCompare, RefreshCw, X } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import { formatDate } from '../utils/network'
+import { t } from '../i18n'
 
 // Konfigurationssicherung (#53): Versionen nur bei Änderung, Vergleich zweier Stände
 const props = defineProps({ deviceId: { type: String, required: true } })
@@ -21,7 +22,7 @@ let timer = null
 const versions = computed(() => state.value?.data || [])
 const target = computed(() => state.value?.target)
 const jobOpen = computed(() => ['queued', 'running'].includes(target.value?.job?.status))
-const JOB = { queued: 'wartet auf Sensor', running: 'läuft' }
+const JOB = { queued: t('wartet auf Sensor'), running: t('läuft') }
 
 async function load() {
   try {
@@ -89,31 +90,31 @@ onBeforeUnmount(() => clearTimeout(timer))
 <template>
   <section v-if="state && !hidden && (target || versions.length)" id="configs" class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="flex items-center gap-2 text-lg font-semibold"><FileCode2 class="h-5 w-5 text-blue-500" /> Konfiguration</h2>
+      <h2 class="flex items-center gap-2 text-lg font-semibold"><FileCode2 class="h-5 w-5 text-blue-500" /> {{ $t('Konfiguration') }}</h2>
       <button v-if="target?.supported" class="btn-secondary" :disabled="busy || jobOpen" @click="fetchNow">
-        <RefreshCw class="h-4 w-4" :class="(busy || jobOpen) && 'animate-spin'" /> Jetzt sichern
+        <RefreshCw class="h-4 w-4" :class="(busy || jobOpen) && 'animate-spin'" /> {{ $t('Jetzt sichern') }}
       </button>
     </div>
     <p v-if="error" class="whitespace-pre-line text-sm text-red-400">{{ error }}</p>
 
     <div v-if="target" class="text-sm text-gray-400">
-      <template v-if="jobOpen">Sicherung {{ JOB[target.job.status] }} …</template>
+      <template v-if="jobOpen">{{ $t('Sicherung {p0} …', { p0: JOB[target.job.status] }) }}</template>
       <template v-else-if="target.backup_at">
-        Letzte Sicherung {{ formatDate(target.backup_at) }}:
-        <span :class="target.backup_status === 'ok' ? 'text-green-400' : 'text-red-400'">{{ target.backup_status === 'ok' ? 'erfolgreich' : 'fehlgeschlagen' }}</span>
+        {{ $t('Letzte Sicherung {p0}:', { p0: formatDate(target.backup_at) }) }}
+        <span :class="target.backup_status === 'ok' ? 'text-green-400' : 'text-red-400'">{{ target.backup_status === 'ok' ? $t('erfolgreich') : $t('fehlgeschlagen') }}</span>
         <span v-if="target.backup_error" class="text-red-400"> – {{ target.backup_error }}</span>
       </template>
-      <template v-else>Noch nicht gesichert.</template>
-      <span v-if="!target.supported" class="text-amber-400"> Für dieses Geräteprofil ist keine Sicherung hinterlegt.</span>
-      <span v-else-if="target.backup && state.schedule"> · nachts um {{ state.schedule }} Uhr</span>
-      <span v-else-if="!target.backup"> · nächtliche Sicherung aus</span>
-      <span v-if="target.inherited"> · über {{ target.device.name }} (Stack)</span>
+      <template v-else>{{ $t('Noch nicht gesichert.') }}</template>
+      <span v-if="!target.supported" class="text-amber-400"> {{ $t('Für dieses Geräteprofil ist keine Sicherung hinterlegt.') }}</span>
+      <span v-else-if="target.backup && state.schedule"> {{ $t('· nachts um {schedule} Uhr', { schedule: state.schedule }) }}</span>
+      <span v-else-if="!target.backup"> {{ $t('· nächtliche Sicherung aus') }}</span>
+      <span v-if="target.inherited"> {{ $t('· über {name} (Stack)', { name: target.device.name }) }}</span>
     </div>
 
     <div v-if="versions.length" class="card overflow-x-auto p-0">
       <table class="w-full text-sm">
         <thead class="table-head">
-          <tr><th class="px-4 py-2">Stand seit</th><th class="px-4 py-2">Zuletzt bestätigt</th><th class="px-4 py-2">Zeilen</th><th class="px-4 py-2">Änderung</th><th></th></tr>
+          <tr><th class="px-4 py-2">{{ $t('Stand seit') }}</th><th class="px-4 py-2">{{ $t('Zuletzt bestätigt') }}</th><th class="px-4 py-2">{{ $t('Zeilen') }}</th><th class="px-4 py-2">{{ $t('Änderung') }}</th><th></th></tr>
         </thead>
         <tbody>
           <tr v-for="(v, i) in versions" :key="v.id" class="border-b border-gray-900">
@@ -122,12 +123,12 @@ onBeforeUnmount(() => clearTimeout(timer))
             <td class="px-4 py-2 text-gray-400">{{ v.lines }}</td>
             <td class="px-4 py-2">
               <template v-if="v.added !== null"><span class="text-green-400">+{{ v.added }}</span> <span class="text-red-400">−{{ v.removed }}</span></template>
-              <span v-else class="text-gray-500">erste Sicherung</span>
+              <span v-else class="text-gray-500">{{ $t('erste Sicherung') }}</span>
             </td>
             <td class="whitespace-nowrap px-4 py-2 text-right">
-              <button v-if="i < versions.length - 1" class="rounded p-1.5 text-gray-400 hover:text-blue-400" title="Mit Vorversion vergleichen" aria-label="Mit Vorversion vergleichen" @click="showDiff(v.id)"><GitCompare class="h-4 w-4" /></button>
-              <button class="rounded p-1.5 text-gray-400 hover:text-blue-400" title="Anzeigen" aria-label="Anzeigen" @click="showConfig(v.id)"><FileCode2 class="h-4 w-4" /></button>
-              <a class="inline-block rounded p-1.5 text-gray-400 hover:text-blue-400" :href="download(v.id, '?download=1')" title="Herunterladen" aria-label="Herunterladen"><Download class="h-4 w-4" /></a>
+              <button v-if="i < versions.length - 1" class="rounded p-1.5 text-gray-400 hover:text-blue-400" :title="$t('Mit Vorversion vergleichen')" :aria-label="$t('Mit Vorversion vergleichen')" @click="showDiff(v.id)"><GitCompare class="h-4 w-4" /></button>
+              <button class="rounded p-1.5 text-gray-400 hover:text-blue-400" :title="$t('Anzeigen')" :aria-label="$t('Anzeigen')" @click="showConfig(v.id)"><FileCode2 class="h-4 w-4" /></button>
+              <a class="inline-block rounded p-1.5 text-gray-400 hover:text-blue-400" :href="download(v.id, '?download=1')" :title="$t('Herunterladen')" :aria-label="$t('Herunterladen')"><Download class="h-4 w-4" /></a>
             </td>
           </tr>
         </tbody>
@@ -142,10 +143,10 @@ onBeforeUnmount(() => clearTimeout(timer))
         <select v-model="compare.to" class="input w-auto py-1 text-xs"><option v-for="v in versions" :key="v.id" :value="v.id">{{ label(v) }}</option></select>
         <span class="ml-2"><span class="text-green-400">+{{ diff.added }}</span> <span class="text-red-400">−{{ diff.removed }}</span></span>
         <span class="flex-1" />
-        <a class="btn-secondary py-1 text-xs" :href="download(diff.to.id, `/diff?format=unified&against=${diff.from.id}`)"><Download class="h-3.5 w-3.5" /> Diff</a>
-        <button class="rounded p-1.5 text-gray-400 hover:text-white" title="Schließen" aria-label="Schließen" @click="diff = null"><X class="h-4 w-4" /></button>
+        <a class="btn-secondary py-1 text-xs" :href="download(diff.to.id, `/diff?format=unified&against=${diff.from.id}`)"><Download class="h-3.5 w-3.5" /> {{ $t('Diff') }}</a>
+        <button class="rounded p-1.5 text-gray-400 hover:text-white" :title="$t('Schließen')" :aria-label="$t('Schließen')" @click="diff = null"><X class="h-4 w-4" /></button>
       </div>
-      <p v-if="!diff.hunks.length" class="px-4 pb-3 text-sm text-gray-500">Keine Unterschiede.</p>
+      <p v-if="!diff.hunks.length" class="px-4 pb-3 text-sm text-gray-500">{{ $t('Keine Unterschiede.') }}</p>
       <div v-for="(hunk, h) in diff.hunks" :key="h" class="overflow-x-auto border-b border-gray-900 pb-1 last:border-0">
         <table class="w-full font-mono text-xs">
           <tbody>
@@ -163,8 +164,8 @@ onBeforeUnmount(() => clearTimeout(timer))
     <!-- Einzelner Stand -->
     <div v-if="view" class="card p-0">
       <div class="flex items-center justify-between border-b border-gray-800 px-4 py-2 text-sm">
-        <span>Stand seit {{ formatDate(view.fetched_at) }} · {{ view.lines }} Zeilen</span>
-        <button class="rounded p-1.5 text-gray-400 hover:text-white" title="Schließen" aria-label="Schließen" @click="view = null"><X class="h-4 w-4" /></button>
+        <span>{{ $t('Stand seit {p0} · {lines} Zeilen', { p0: formatDate(view.fetched_at), lines: view.lines }) }}</span>
+        <button class="rounded p-1.5 text-gray-400 hover:text-white" :title="$t('Schließen')" :aria-label="$t('Schließen')" @click="view = null"><X class="h-4 w-4" /></button>
       </div>
       <pre class="max-h-[32rem] overflow-auto px-4 py-3 text-xs text-gray-300">{{ view.content }}</pre>
     </div>

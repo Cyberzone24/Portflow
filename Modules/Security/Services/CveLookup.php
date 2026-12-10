@@ -156,7 +156,7 @@ class CveLookup
                 $response = Http::timeout(60)->acceptJson()->withHeaders($key ? ['apiKey' => $key] : [])
                     ->get((string) config('security.cve.url'), $query);
             } catch (\Throwable $e) {
-                throw new RuntimeException('NVD nicht erreichbar: '.$e->getMessage(), 0, $e);
+                throw new RuntimeException(__('NVD nicht erreichbar: :message', ['message' => $e->getMessage()]), 0, $e);
             }
             // Ratenlimit (403/429) bzw. Überlast (503): warten und erneut versuchen
             if (in_array($response->status(), [403, 429, 503], true) && $attempt < 3) {
@@ -165,7 +165,7 @@ class CveLookup
                 continue;
             }
             if (! $response->successful()) {
-                throw new RuntimeException("NVD antwortet mit HTTP {$response->status()}: ".mb_substr((string) ($response->header('message') ?: $response->body()), 0, 200));
+                throw new RuntimeException(__('NVD antwortet mit HTTP :status: :message', ['status' => $response->status(), 'message' => mb_substr((string) ($response->header('message') ?: $response->body()), 0, 200)]));
             }
 
             return (array) $response->json();

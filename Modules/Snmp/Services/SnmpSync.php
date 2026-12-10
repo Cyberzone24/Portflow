@@ -127,7 +127,7 @@ class SnmpSync
                 $deviceByIf[$idx] = $member;
             }
             foreach (array_keys($missingUnits) as $unit) {
-                $warnings[] = "Stack-Mitglied {$unit} ist nicht dokumentiert (Gerät mit Stack-Gruppe „{$device->stack_group}“ und Stack-Unit {$unit} anlegen).";
+                $warnings[] = __('Stack-Mitglied :unit ist nicht dokumentiert (Gerät mit Stack-Gruppe „:stack_group“ und Stack-Unit :unit anlegen).', ['unit' => $unit, 'stack_group' => $device->stack_group]);
             }
 
             $uplinks = $this->syncNeighbors($members, $snap['neighbors'] ?? [], $portByIf, $now);
@@ -196,7 +196,7 @@ class SnmpSync
                 'firmware' => $firmware,
             ], fn ($v) => $v !== null) + ['last_observed_at' => now()])->save();
             if ($firmware && $old && $old !== $firmware) {
-                JournalEntry::record($member, $member->customer_id, self::SOURCE, 'firmware_changed', "Firmware: {$old} → {$firmware}", ['old' => $old, 'new' => $firmware]);
+                JournalEntry::record($member, $member->customer_id, self::SOURCE, 'firmware_changed', __('Firmware: :old → :firmware', ['old' => $old, 'firmware' => $firmware]), ['old' => $old, 'new' => $firmware]);
             }
         }
     }
@@ -214,7 +214,7 @@ class SnmpSync
 
     private function createPort(Device $member, Collection $ports, array $if, array $snap): DevicePort
     {
-        $name = ctype_digit($if['name']) ? "Port {$if['name']}" : $if['name'];
+        $name = ctype_digit($if['name']) ? __('Port :name', ['name' => $if['name']]) : $if['name'];
         $short = self::key($if['name']);
         $type = match (true) {
             $if['class'] === 'mgmt' => 'mgmt',

@@ -3,12 +3,13 @@ import { formatDate } from '../utils/network'
 import { onMounted, ref } from 'vue'
 import { PlugZap, RefreshCw } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
+import { t } from '../i18n'
 
 const status = ref(null)
 const message = ref('')
 const error = ref('')
 
-const labels = { customers: 'Kunden', contracts: 'Verträge', devices: 'Inventar' }
+const labels = { customers: t('Kunden'), contracts: t('Verträge'), devices: t('Inventar') }
 const fmt = (v) => formatDate(v)
 
 async function load() {
@@ -36,26 +37,26 @@ onMounted(load)
 
 <template>
   <div class="space-y-6">
-    <h1 class="flex items-center gap-2 text-2xl font-semibold"><PlugZap class="h-6 w-6 text-blue-500" /> Integrationen</h1>
+    <h1 class="flex items-center gap-2 text-2xl font-semibold"><PlugZap class="h-6 w-6 text-blue-500" /> {{ $t('Integrationen') }}</h1>
 
     <section v-if="status" class="card space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-lg font-semibold">Cybertools</h2>
+          <h2 class="text-lg font-semibold">{{ $t('Cybertools') }}</h2>
           <p class="text-sm text-gray-400">
-            <template v-if="status.enabled">{{ status.url }} · {{ status.customers }} Kunden übernommen</template>
-            <template v-else>Nicht eingerichtet: CYBERTOOLS_URL und CYBERTOOLS_TOKEN in der .env setzen.</template>
+            <template v-if="status.enabled">{{ $t('{url} · {customers} Kunden übernommen', { url: status.url, customers: status.customers }) }}</template>
+            <template v-else>{{ $t('Nicht eingerichtet: CYBERTOOLS_URL und CYBERTOOLS_TOKEN in der .env setzen.') }}</template>
           </p>
         </div>
         <div v-if="status.enabled" class="flex gap-2">
-          <button class="btn-primary" @click="sync(false)"><RefreshCw class="h-4 w-4" /> Jetzt abgleichen</button>
-          <button class="btn-secondary" @click="sync(true)">Vollständig</button>
+          <button class="btn-primary" @click="sync(false)"><RefreshCw class="h-4 w-4" /> {{ $t('Jetzt abgleichen') }}</button>
+          <button class="btn-secondary" @click="sync(true)">{{ $t('Vollständig') }}</button>
         </div>
       </div>
       <p v-if="message" class="text-sm text-green-400">{{ message }}</p>
       <p v-if="error" class="text-sm text-red-400">{{ error }}</p>
       <table class="w-full text-sm">
-        <thead class="table-head"><tr><th class="py-2">Bereich</th><th class="py-2">Letzter Erfolg</th><th class="py-2">Stand (Cybertools-Zeit)</th><th class="py-2">Letzter Lauf</th><th class="py-2">Fehler</th></tr></thead>
+        <thead class="table-head"><tr><th class="py-2">{{ $t('Bereich') }}</th><th class="py-2">{{ $t('Letzter Erfolg') }}</th><th class="py-2">{{ $t('Stand (Cybertools-Zeit)') }}</th><th class="py-2">{{ $t('Letzter Lauf') }}</th><th class="py-2">{{ $t('Fehler') }}</th></tr></thead>
         <tbody>
           <tr v-for="r in status.resources" :key="r.resource" class="border-b border-gray-900">
             <td class="py-2">{{ labels[r.resource] || r.resource }}</td>

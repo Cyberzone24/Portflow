@@ -2,6 +2,7 @@
 // Verlauf einer Kennzahl (#20): Linie mit Fläche, Fadenkreuz und Tooltip; Pfeiltasten wandern über die Tage
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { formatDay } from '../utils/stats'
+import { intlLocale } from '../i18n'
 
 const props = defineProps({
   points: { type: Array, required: true }, // [{ day: 'YYYY-MM-DD', value: number }]
@@ -52,7 +53,7 @@ const xTicks = computed(() => {
   const mid = c[Math.floor((c.length - 1) / 2)]
   return [c[0], mid, c.at(-1)].filter((t, i, a) => a.findIndex((o) => o.day === t.day) === i)
 })
-const fmt = (n) => new Intl.NumberFormat('de-DE').format(n)
+const fmt = (n) => new Intl.NumberFormat(intlLocale()).format(n)
 
 function pick(event) {
   const rect = event.currentTarget.getBoundingClientRect()
@@ -85,7 +86,7 @@ const tipLeft = computed(() => current.value && Math.min(Math.max(current.value.
       class="block max-w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
       role="img"
       tabindex="0"
-      :aria-label="`${label}: Verlauf über ${points.length} Tage, zuletzt ${fmt(points.at(-1)?.value ?? 0)}`"
+      :aria-label="$t('{label}: Verlauf über {n} Tage, zuletzt {value}', { label, n: points.length, value: fmt(points.at(-1)?.value ?? 0) })"
       @pointermove="pick"
       @pointerleave="active = null"
       @keydown="key"

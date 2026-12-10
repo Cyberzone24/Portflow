@@ -23,7 +23,7 @@ final class VlanList
         $result = [];
         foreach (preg_split('/[\s,;]+/', trim((string) $text), -1, PREG_SPLIT_NO_EMPTY) as $token) {
             if (! preg_match('/^(\d{1,4})([ut]?)$/i', $token, $m) || (int) $m[1] < 1 || (int) $m[1] > 4094) {
-                throw new InvalidArgumentException("Ungültiges VLAN „{$token}“ (Beispiel: 10u 20t).");
+                throw new InvalidArgumentException(__('Ungültiges VLAN „:token“ (Beispiel: 10u 20t).', ['token' => $token]));
             }
             $vid = (int) $m[1];
             if (isset($result[$vid])) {
@@ -32,7 +32,7 @@ final class VlanList
             $result[$vid] = ['vlan' => $vid, 'tagged' => strtolower($m[2]) !== 'u'];
         }
         if (count(array_filter($result, fn ($v) => ! $v['tagged'])) > 1) {
-            throw new InvalidArgumentException('Nur ein untagged VLAN je Port.');
+            throw new InvalidArgumentException(__('Nur ein untagged VLAN je Port.'));
         }
 
         return array_values($result);

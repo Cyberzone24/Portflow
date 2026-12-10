@@ -3,6 +3,7 @@
 namespace Modules\Snmp\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\Labels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -26,7 +27,7 @@ class SnmpTargetController extends Controller
 
         return response()->json([
             'data' => $targets->map(fn ($t) => $this->json($t)),
-            'modules' => SnmpOids::MODULES,
+            'modules' => Labels::tr(SnmpOids::MODULES),
             'auth_protocols' => SnmpTarget::AUTH_PROTOCOLS,
             'priv_protocols' => SnmpTarget::PRIV_PROTOCOLS,
             'interval_minutes' => (int) config('snmp.interval_minutes', 60),
@@ -130,12 +131,12 @@ class SnmpTargetController extends Controller
     {
         $version = $request->input('version', $current?->version ?? '2c');
         if ($version === '3' && ! empty($data['priv_password']) && empty($data['auth_password']) && ! $current?->auth_password) {
-            abort(response()->json(['message' => 'Verschlüsselung (Priv) setzt Authentifizierung voraus.', 'errors' => ['auth_password' => ['Für authPriv ist ein Auth-Passwort nötig.']]], 422));
+            abort(response()->json(['message' => __('Verschlüsselung (Priv) setzt Authentifizierung voraus.'), 'errors' => ['auth_password' => [__('Für authPriv ist ein Auth-Passwort nötig.')]]], 422));
         }
         if (! $request->filled('host') && ! $current?->host) {
             $deviceId = $data['device_id'] ?? $current?->device_id;
             if (! Device::query()->whereKey($deviceId)->value('mgmt_ip')) {
-                abort(response()->json(['message' => 'Das Gerät hat keine Management-IP: Adresse angeben.', 'errors' => ['host' => ['Adresse fehlt.']]], 422));
+                abort(response()->json(['message' => __('Das Gerät hat keine Management-IP: Adresse angeben.'), 'errors' => ['host' => [__('Adresse fehlt.')]]], 422));
             }
         }
 

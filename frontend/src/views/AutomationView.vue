@@ -7,6 +7,7 @@ import { formatDate, pageInfo } from '../utils/network'
 import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
 import Pager from '../components/Pager.vue'
+import { t } from '../i18n'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
@@ -33,10 +34,10 @@ const templates = computed(() => meta.value?.templates || {})
 const can = computed(() => meta.value?.can || {})
 
 const BATCH_CLASS = { pending: 'text-blue-300', running: 'text-blue-400', stopped: 'text-amber-400', done: 'text-green-400', partial: 'text-amber-400', cancelled: 'text-gray-500' }
-const DEVICE_STATUS = { pending: ['wartet', 'text-gray-400'], running: ['läuft', 'text-blue-400'], done: ['fertig', 'text-green-400'], failed: ['Fehler', 'text-red-400'], cancelled: ['abgebrochen', 'text-gray-500'] }
+const DEVICE_STATUS = { pending: [t('wartet'), 'text-gray-400'], running: [t('läuft'), 'text-blue-400'], done: [t('fertig'), 'text-green-400'], failed: [t('Fehler'), 'text-red-400'], cancelled: [t('abgebrochen'), 'text-gray-500'] }
 const CHANGE_LABELS = {
-  pending: 'vorgemerkt', queued: 'beim Sensor', done: 'ausgeführt', failed: 'fehlgeschlagen', skipped: 'übersprungen', discarded: 'verworfen',
-  rolled_back: 'zurückgebaut', rollback_failed: 'Rückbau fehlgeschlagen', cancelled: 'entfernt',
+  pending: t('vorgemerkt'), queued: t('beim Sensor'), done: t('ausgeführt'), failed: t('fehlgeschlagen'), skipped: t('übersprungen'), discarded: t('verworfen'),
+  rolled_back: t('zurückgebaut'), rollback_failed: t('Rückbau fehlgeschlagen'), cancelled: t('entfernt'),
 }
 const CHANGE_CLASS = {
   pending: 'text-blue-300', queued: 'text-blue-400', done: 'text-green-400', failed: 'text-red-400', skipped: 'text-gray-400',
@@ -138,12 +139,12 @@ async function showPreview() {
   }
 }
 async function create(start) {
-  if (start && !confirm(`Rollout „${form.value.name}“ mit ${preview.value.changes} Änderung(en) auf ${preview.value.devices.length} Gerät(en) jetzt starten?`)) return
+  if (start && !confirm(t('Rollout „{name}“ mit {changes} Änderung(en) auf {length} Gerät(en) jetzt starten?', { name: form.value.name, changes: preview.value.changes, length: preview.value.devices.length }))) return
   error.value = ''
   busy.value = true
   try {
     const { data } = await api.post(`/api/v1/customers/${props.id}/automation/batches`, { ...body(), start })
-    notice.value = data.message || (start ? 'Rollout gestartet.' : 'Rollout angelegt.')
+    notice.value = data.message || (start ? t('Rollout gestartet.') : t('Rollout angelegt.'))
     form.value = null
     preview.value = null
     await Promise.all([loadBatches(), loadChanges()])
@@ -176,7 +177,7 @@ function closeBatch() {
 }
 async function control(action) {
   const b = detail.value.data
-  if (action === 'cancel' && !confirm('Rollout abbrechen? Vorgemerkte Änderungen werden entfernt; eine laufende Sitzung läuft zu Ende.')) return
+  if (action === 'cancel' && !confirm(t('Rollout abbrechen? Vorgemerkte Änderungen werden entfernt; eine laufende Sitzung läuft zu Ende.'))) return
   error.value = ''
   try {
     await api.post(`/api/v1/automation-batches/${b.id}/${action}`)
@@ -187,7 +188,7 @@ async function control(action) {
   loadBatches(info.value?.page || 1)
   loadChanges()
 }
-const progress = (b) => `${b.summary.devices_done}/${b.summary.devices} Geräte`
+const progress = (b) => t('{devices_done}/{devices} Geräte', { devices_done: b.summary.devices_done, devices: b.summary.devices })
 
 onMounted(load)
 onBeforeUnmount(() => clearTimeout(timer))
@@ -203,40 +204,40 @@ watch(changeFilter, () => loadChanges())
 
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-sm text-gray-400">
-          Rollouts über mehrere Switches: Schritte aus Vorlagen, je Gerät eine SSH-Sitzung über den Sensor, Gerät für Gerät.
+          {{ $t('Rollouts über mehrere Switches: Schritte aus Vorlagen, je Gerät eine SSH-Sitzung über den Sensor, Gerät für Gerät.') }}
         </p>
-        <button v-if="can.execute && !form" class="btn-primary" :disabled="!devices.length" @click="startForm"><Plus class="h-4 w-4" /> Neuer Rollout</button>
+        <button v-if="can.execute && !form" class="btn-primary" :disabled="!devices.length" @click="startForm"><Plus class="h-4 w-4" /> {{ $t('Neuer Rollout') }}</button>
       </div>
-      <p v-if="meta && !devices.length" class="text-sm text-gray-500">Kein Gerät mit SSH-Zugang. Den Zugang legt man am Gerät unter „SSH-Automation“ an.</p>
+      <p v-if="meta && !devices.length" class="text-sm text-gray-500">{{ $t('Kein Gerät mit SSH-Zugang. Den Zugang legt man am Gerät unter „SSH-Automation“ an.') }}</p>
 
       <!-- Assistent -->
       <form v-if="form" class="card space-y-4" @submit.prevent="showPreview">
         <div class="flex items-center justify-between">
-          <h2 class="flex items-center gap-2 font-semibold"><Layers class="h-5 w-5 text-blue-500" /> Neuer Rollout</h2>
-          <button type="button" class="text-gray-500 hover:text-white" title="Schließen" aria-label="Schließen" @click="form = null"><X class="h-4 w-4" /></button>
+          <h2 class="flex items-center gap-2 font-semibold"><Layers class="h-5 w-5 text-blue-500" /> {{ $t('Neuer Rollout') }}</h2>
+          <button type="button" class="text-gray-500 hover:text-white" :title="$t('Schließen')" :aria-label="$t('Schließen')" @click="form = null"><X class="h-4 w-4" /></button>
         </div>
         <div class="grid gap-3 md:grid-cols-3">
-          <input v-model="form.name" class="input" placeholder="Name, z. B. VLAN 30 Kameras" required maxlength="150" />
+          <input v-model="form.name" class="input" :placeholder="$t('Name, z. B. VLAN 30 Kameras')" required maxlength="150" />
           <select v-model="form.strategy" class="input">
-            <option value="">Fehlerstrategie je Gerät: wie am Zugang</option>
+            <option value="">{{ $t('Fehlerstrategie je Gerät: wie am Zugang') }}</option>
             <option v-for="(l, k) in meta.strategies" :key="k" :value="k">{{ l }}</option>
           </select>
-          <label class="flex items-center gap-2 text-sm text-gray-400"><input v-model="form.stop_on_error" type="checkbox" /> Nach dem ersten Gerät mit Fehler anhalten</label>
+          <label class="flex items-center gap-2 text-sm text-gray-400"><input v-model="form.stop_on_error" type="checkbox" /> {{ $t('Nach dem ersten Gerät mit Fehler anhalten') }}</label>
         </div>
 
         <div v-for="(step, i) in form.steps" :key="i" class="space-y-3 rounded-lg border border-gray-800 p-3">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-sm font-medium text-gray-400">Schritt {{ i + 1 }}</span>
+            <span class="text-sm font-medium text-gray-400">{{ $t('Schritt {p0}', { p0: i + 1 }) }}</span>
             <select v-model="step.template" class="input w-auto">
-              <option v-for="(t, k) in templates" :key="k" :value="k">{{ t.label }}{{ t.scope === 'device' ? ' (ganzes Gerät)' : '' }}</option>
+              <option v-for="(t, k) in templates" :key="k" :value="k">{{ t.label }}{{ t.scope === 'device' ? $t(' (ganzes Gerät)') : '' }}</option>
             </select>
-            <span class="text-xs text-gray-500">{{ selectedCount(step) }} {{ scopeOf(step) === 'device' ? 'Gerät(e)' : 'Port(s)' }}</span>
-            <button v-if="form.steps.length > 1" type="button" class="ml-auto text-gray-500 hover:text-red-400" title="Schritt entfernen" aria-label="Schritt entfernen" @click="form.steps.splice(i, 1)"><Trash2 class="h-4 w-4" /></button>
+            <span class="text-xs text-gray-500">{{ selectedCount(step) }} {{ scopeOf(step) === 'device' ? $t('Gerät(e)') : $t('Port(s)') }}</span>
+            <button v-if="form.steps.length > 1" type="button" class="ml-auto text-gray-500 hover:text-red-400" :title="$t('Schritt entfernen')" :aria-label="$t('Schritt entfernen')" @click="form.steps.splice(i, 1)"><Trash2 class="h-4 w-4" /></button>
           </div>
           <div v-if="varsOf(step).length" class="grid gap-3 md:grid-cols-3">
             <input v-for="[name, v] in varsOf(step)" :key="name" v-model="step.variables[name]" class="input"
               :type="v.type === 'vlan' ? 'number' : 'text'" :min="v.type === 'vlan' ? 1 : undefined" :max="v.type === 'vlan' ? 4094 : undefined"
-              :placeholder="`${v.label}${name === 'description' ? ' (leer = aus dem Kabelweg)' : v.required ? '' : ' (optional)'}${v.type === 'vlan_list' ? ', z. B. 10,20,30-40' : ''}`"
+              :placeholder="`${v.label}${name === 'description' ? $t(' (leer = aus dem Kabelweg)') : v.required ? '' : $t(' (optional)')}${v.type === 'vlan_list' ? $t(', z. B. 10,20,30-40') : ''}`"
               :required="v.required && name !== 'description'" />
           </div>
 
@@ -247,51 +248,51 @@ watch(changeFilter, () => loadChanges())
               @click="toggleDevice(step, d.id)">
               {{ d.name }} <span class="text-xs text-gray-500">{{ d.profile_label }}</span>
             </button>
-            <button type="button" class="text-xs text-gray-500 hover:text-white" @click="step.devices = usable(step).map((d) => d.id)">alle</button>
-            <button type="button" class="text-xs text-gray-500 hover:text-white" @click="step.devices = []">keine</button>
+            <button type="button" class="text-xs text-gray-500 hover:text-white" @click="step.devices = usable(step).map((d) => d.id)">{{ $t('alle') }}</button>
+            <button type="button" class="text-xs text-gray-500 hover:text-white" @click="step.devices = []">{{ $t('keine') }}</button>
           </div>
 
           <!-- Ziele: Ports je Gerät -->
           <div v-else class="space-y-2">
             <div class="flex flex-wrap items-center gap-2">
-              <input v-model="step.filter" class="input w-64" placeholder="Ports filtern (Name, Beschreibung)" />
-              <button type="button" class="btn-secondary text-xs" @click="selectTrunksEverywhere(step)">Alle Trunks wählen</button>
+              <input v-model="step.filter" class="input w-64" :placeholder="$t('Ports filtern (Name, Beschreibung)')" />
+              <button type="button" class="btn-secondary text-xs" @click="selectTrunksEverywhere(step)">{{ $t('Alle Trunks wählen') }}</button>
             </div>
             <div v-for="d in usable(step)" :key="d.id" class="rounded-lg border border-gray-800">
               <div class="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                 <button type="button" class="flex items-center gap-1 font-medium" @click="step.expanded[d.id] = !step.expanded[d.id]">
                   <component :is="step.expanded[d.id] ? ChevronDown : ChevronRight" class="h-4 w-4 text-gray-500" /> {{ d.name }}
                 </button>
-                <span class="text-xs text-gray-500">{{ d.profile_label }}<template v-if="d.target_device_id !== d.id"> · Stack</template><template v-if="d.location"> · {{ d.location }}</template></span>
-                <span v-if="(step.ports[d.id] || []).length" class="text-xs text-blue-400">{{ step.ports[d.id].length }} gewählt</span>
+                <span class="text-xs text-gray-500">{{ d.profile_label }}<template v-if="d.target_device_id !== d.id"> {{ $t('· Stack') }}</template><template v-if="d.location"> · {{ d.location }}</template></span>
+                <span v-if="(step.ports[d.id] || []).length" class="text-xs text-blue-400">{{ $t('{p0} gewählt', { p0: step.ports[d.id].length }) }}</span>
                 <span class="ml-auto flex gap-2 text-xs text-gray-500">
-                  <button type="button" class="hover:text-white" @click="selectPorts(step, d, 'trunk'); step.expanded[d.id] = true">Trunks</button>
-                  <button type="button" class="hover:text-white" @click="selectPorts(step, d, 'all'); step.expanded[d.id] = true">alle</button>
-                  <button type="button" class="hover:text-white" @click="selectPorts(step, d, 'none')">keine</button>
+                  <button type="button" class="hover:text-white" @click="selectPorts(step, d, 'trunk'); step.expanded[d.id] = true">{{ $t('Trunks') }}</button>
+                  <button type="button" class="hover:text-white" @click="selectPorts(step, d, 'all'); step.expanded[d.id] = true">{{ $t('alle') }}</button>
+                  <button type="button" class="hover:text-white" @click="selectPorts(step, d, 'none')">{{ $t('keine') }}</button>
                 </span>
               </div>
               <div v-if="step.expanded[d.id]" class="flex flex-wrap gap-1 border-t border-gray-800 p-2">
                 <button v-for="p in visiblePorts(step, d)" :key="p.id" type="button" class="rounded border px-2 py-0.5 font-mono text-xs"
                   :class="(step.ports[d.id] || []).includes(p.id) ? 'border-blue-500 bg-blue-500/15 text-white' : 'border-gray-800 text-gray-400 hover:text-white'"
-                  :title="[p.observed_name, p.description, p.vlans.map((v) => `${v.vlan}${v.tagged ? 't' : 'u'}${v.expected ? ' (Soll)' : ''}`).join(', ')].filter(Boolean).join(' · ')"
+                  :title="[p.observed_name, p.description, p.vlans.map((v) => `${v.vlan}${v.tagged ? 't' : 'u'}${v.expected ? $t(' (Soll)') : ''}`).join(', ')].filter(Boolean).join(' · ')"
                   @click="togglePort(step, d.id, p.id)">
                   {{ p.name }}<span v-if="p.trunk" class="ml-1 text-amber-400">T</span><span v-if="p.admin_status === 'down'" class="ml-1 text-gray-600">↓</span>
                 </button>
-                <span v-if="!visiblePorts(step, d).length" class="text-xs text-gray-500">keine Ports</span>
+                <span v-if="!visiblePorts(step, d).length" class="text-xs text-gray-500">{{ $t('keine Ports') }}</span>
               </div>
             </div>
           </div>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" class="btn-secondary" :disabled="form.steps.length >= 20" @click="addStep"><Plus class="h-4 w-4" /> Schritt</button>
-          <button class="btn-secondary"><Eye class="h-4 w-4" /> Vorschau</button>
+          <button type="button" class="btn-secondary" :disabled="form.steps.length >= 20" @click="addStep"><Plus class="h-4 w-4" /> {{ $t('Schritt') }}</button>
+          <button class="btn-secondary"><Eye class="h-4 w-4" /> {{ $t('Vorschau') }}</button>
         </div>
 
         <!-- Vorschau -->
         <div v-if="preview" class="space-y-3">
           <p class="text-sm" :class="preview.errors ? 'text-red-400' : 'text-gray-400'">
-            {{ preview.changes }} Änderung(en) auf {{ preview.devices.length }} Gerät(en)<template v-if="preview.errors"> · {{ preview.errors }} Fehler – bitte korrigieren</template>
+            {{ $t('{changes} Änderung(en) auf {length} Gerät(en)', { changes: preview.changes, length: preview.devices.length }) }}<template v-if="preview.errors"> {{ $t('· {errors} Fehler – bitte korrigieren', { errors: preview.errors }) }}</template>
           </p>
           <div class="grid gap-3 lg:grid-cols-2">
             <div v-for="(g, n) in preview.devices" :key="g.device.id" class="rounded-lg border p-3" :class="g.error || g.items.some((x) => x.error) ? 'border-red-900' : 'border-gray-800'">
@@ -304,8 +305,8 @@ watch(changeFilter, () => loadChanges())
             </div>
           </div>
           <div v-if="!preview.errors && preview.changes" class="flex flex-wrap justify-end gap-2">
-            <button type="button" class="btn-secondary" :disabled="busy || !form.name" @click="create(false)">Nur anlegen</button>
-            <button type="button" class="btn-primary" :disabled="busy || !form.name" @click="create(true)"><Play class="h-4 w-4" /> Anlegen und starten</button>
+            <button type="button" class="btn-secondary" :disabled="busy || !form.name" @click="create(false)">{{ $t('Nur anlegen') }}</button>
+            <button type="button" class="btn-primary" :disabled="busy || !form.name" @click="create(true)"><Play class="h-4 w-4" /> {{ $t('Anlegen und starten') }}</button>
           </div>
         </div>
       </form>
@@ -317,9 +318,9 @@ watch(changeFilter, () => loadChanges())
             <h2 class="font-semibold">{{ detail.data.name }}</h2>
             <div class="text-sm">
               <span :class="BATCH_CLASS[detail.data.status]">{{ detail.data.status_label }}</span>
-              <span class="text-gray-500"> · {{ progress(detail.data) }} · {{ detail.data.stop_on_error ? 'hält bei Fehler an' : 'läuft bei Fehler weiter' }}</span>
-              <span class="text-gray-500"> · angelegt von {{ detail.data.requested_by || '–' }}, {{ formatDate(detail.data.created_at) }}</span>
-              <span v-if="detail.data.finished_at" class="text-gray-500"> · beendet {{ formatDate(detail.data.finished_at) }}</span>
+              <span class="text-gray-500"> · {{ progress(detail.data) }} · {{ detail.data.stop_on_error ? $t('hält bei Fehler an') : $t('läuft bei Fehler weiter') }}</span>
+              <span class="text-gray-500"> {{ $t('· angelegt von {p0}, {p1}', { p0: detail.data.requested_by || '–', p1: formatDate(detail.data.created_at) }) }}</span>
+              <span v-if="detail.data.finished_at" class="text-gray-500"> {{ $t('· beendet {p0}', { p0: formatDate(detail.data.finished_at) }) }}</span>
             </div>
             <div class="text-xs text-gray-500">
               <span v-for="(s, k) in detail.data.steps" :key="k">{{ k ? ' → ' : '' }}{{ s.template_label }}<template v-if="Object.keys(s.variables).length"> ({{ Object.values(s.variables).join(', ') }})</template></span>
@@ -327,10 +328,10 @@ watch(changeFilter, () => loadChanges())
           </div>
           <div class="flex gap-2">
             <button v-if="can.execute && ['pending', 'stopped', 'partial'].includes(detail.data.status)" class="btn-primary" @click="control('start')">
-              <Play class="h-4 w-4" /> {{ detail.data.status === 'pending' ? 'Starten' : 'Fortsetzen' }}
+              <Play class="h-4 w-4" /> {{ detail.data.status === 'pending' ? $t('Starten') : $t('Fortsetzen') }}
             </button>
-            <button v-if="can.execute && !['done', 'cancelled'].includes(detail.data.status)" class="btn-secondary" @click="control('cancel')"><Ban class="h-4 w-4" /> Abbrechen</button>
-            <button class="btn-secondary" title="Schließen" aria-label="Schließen" @click="closeBatch"><X class="h-4 w-4" /></button>
+            <button v-if="can.execute && !['done', 'cancelled'].includes(detail.data.status)" class="btn-secondary" @click="control('cancel')"><Ban class="h-4 w-4" /> {{ $t('Abbrechen') }}</button>
+            <button class="btn-secondary" :title="$t('Schließen')" :aria-label="$t('Schließen')" @click="closeBatch"><X class="h-4 w-4" /></button>
           </div>
         </div>
         <div class="divide-y divide-gray-800 rounded-lg border border-gray-800">
@@ -358,13 +359,13 @@ watch(changeFilter, () => loadChanges())
       <!-- Rollouts -->
       <div v-if="batches.length" class="card overflow-x-auto p-0">
         <table class="w-full text-sm">
-          <thead class="table-head"><tr><th class="px-4 py-2">Rollout</th><th class="px-4 py-2">Schritte</th><th class="px-4 py-2">Status</th><th class="px-4 py-2">Fortschritt</th><th class="px-4 py-2">Angelegt</th></tr></thead>
+          <thead class="table-head"><tr><th class="px-4 py-2">{{ $t('Rollout') }}</th><th class="px-4 py-2">{{ $t('Schritte') }}</th><th class="px-4 py-2">{{ $t('Status') }}</th><th class="px-4 py-2">{{ $t('Fortschritt') }}</th><th class="px-4 py-2">{{ $t('Angelegt') }}</th></tr></thead>
           <tbody class="divide-y divide-gray-800">
             <tr v-for="b in batches" :key="b.id" class="cursor-pointer hover:bg-gray-900" :class="{ 'bg-gray-900': detail?.data.id === b.id }" @click="openBatch(b.id)">
               <td class="px-4 py-2 font-medium">{{ b.name }}</td>
               <td class="px-4 py-2 text-gray-400">{{ b.steps.map((s) => s.template_label).join(' → ') }}</td>
               <td class="px-4 py-2" :class="BATCH_CLASS[b.status]">{{ b.status_label }}</td>
-              <td class="px-4 py-2 text-gray-400">{{ progress(b) }}<span v-if="b.summary.devices_failed" class="text-red-400"> · {{ b.summary.devices_failed }} mit Fehler</span></td>
+              <td class="px-4 py-2 text-gray-400">{{ progress(b) }}<span v-if="b.summary.devices_failed" class="text-red-400"> {{ $t('· {devices_failed} mit Fehler', { devices_failed: b.summary.devices_failed }) }}</span></td>
               <td class="px-4 py-2 text-gray-500">{{ b.requested_by }}, {{ formatDate(b.created_at) }}</td>
             </tr>
           </tbody>
@@ -374,17 +375,17 @@ watch(changeFilter, () => loadChanges())
 
       <!-- Alle Änderungen des Kunden -->
       <div class="flex items-center justify-between gap-2 pt-2">
-        <h2 class="font-semibold">Änderungen</h2>
+        <h2 class="font-semibold">{{ $t('Änderungen') }}</h2>
         <select v-model="changeFilter" class="input w-auto text-sm">
-          <option value="open">offen</option>
-          <option value="">alle</option>
-          <option value="failed">fehlgeschlagen</option>
-          <option value="done">ausgeführt</option>
+          <option value="open">{{ $t('offen') }}</option>
+          <option value="">{{ $t('alle') }}</option>
+          <option value="failed">{{ $t('fehlgeschlagen') }}</option>
+          <option value="done">{{ $t('ausgeführt') }}</option>
         </select>
       </div>
       <div v-if="changes.length" class="card overflow-x-auto p-0">
         <table class="w-full text-sm">
-          <thead class="table-head"><tr><th class="px-4 py-2">Gerät</th><th class="px-4 py-2">Änderung</th><th class="px-4 py-2">Status</th><th class="px-4 py-2">Rollout</th><th class="px-4 py-2">Zeit</th></tr></thead>
+          <thead class="table-head"><tr><th class="px-4 py-2">{{ $t('Gerät') }}</th><th class="px-4 py-2">{{ $t('Änderung') }}</th><th class="px-4 py-2">{{ $t('Status') }}</th><th class="px-4 py-2">{{ $t('Rollout') }}</th><th class="px-4 py-2">{{ $t('Zeit') }}</th></tr></thead>
           <tbody class="divide-y divide-gray-800">
             <tr v-for="c in changes" :key="c.id">
               <td class="px-4 py-2"><RouterLink v-if="c.device" :to="{ name: 'device', params: { id: c.device.id }, hash: '#automation' }" class="hover:text-blue-400">{{ c.device.name }}</RouterLink></td>
@@ -396,7 +397,7 @@ watch(changeFilter, () => loadChanges())
           </tbody>
         </table>
       </div>
-      <p v-else class="text-sm text-gray-500">Keine Änderungen.</p>
+      <p v-else class="text-sm text-gray-500">{{ $t('Keine Änderungen.') }}</p>
       <Pager :info="changesInfo" @page="loadChanges" />
     </div>
   </div>

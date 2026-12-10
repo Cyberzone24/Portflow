@@ -35,7 +35,7 @@ class AutomationJobs implements SensorJobHandler
 
     public function label(): string
     {
-        return 'Konfigurationsänderung';
+        return __('Konfigurationsänderung');
     }
 
     /** Zugang des Geräts; bei Stack-Mitgliedern der Zugang eines anderen Geräts im Stack (Stack-Master) */
@@ -61,29 +61,29 @@ class AutomationJobs implements SensorJobHandler
         $this->reconcile($target);
         $changes = $changes->filter(fn (AutomationChange $c) => $c->status === 'pending' && $c->device_id === $target->device_id)->values();
         if ($changes->isEmpty()) {
-            throw new AutomationException('Keine vorgemerkten Änderungen für dieses Gerät.');
+            throw new AutomationException(__('Keine vorgemerkten Änderungen für dieses Gerät.'));
         }
         if ($changes->pluck('profile')->unique()->count() > 1 || $changes->first()->profile !== $target->profile) {
-            throw new AutomationException('Änderungen wurden für ein anderes Geräteprofil erstellt: entfernen und neu anlegen.');
+            throw new AutomationException(__('Änderungen wurden für ein anderes Geräteprofil erstellt: entfernen und neu anlegen.'));
         }
         $host = $target->address();
         if (! $host || ! filter_var($host, FILTER_VALIDATE_IP)) {
-            throw new AutomationException("Gerät „{$target->device->name}“: keine Management-IP bzw. SSH-Adresse hinterlegt.");
+            throw new AutomationException(__('Gerät „:name“: keine Management-IP bzw. SSH-Adresse hinterlegt.', ['name' => $target->device->name]));
         }
         // Pausen und Zwischen-Commits (z. B. PoE-Neustart) versteht erst ein aktueller Sensor
         $directives = $changes->contains(fn (AutomationChange $c) => AutomationTemplates::usesDirectives($c->commands ?? []));
         $sensor = SensorJobs::pickCapable($target->customer_id, $target->device->site_id, $directives ? self::DIRECTIVES : self::TYPE, $target->sensor);
         if (! $sensor) {
             throw new AutomationException($directives
-                ? 'Kein Sensor verfügbar, der Pausen und Zwischen-Commits ausführen kann: Sensor aktualisieren.'
-                : 'Kein Sensor mit SSH-Automation verfügbar: Sensor beim Kunden einrichten bzw. aktualisieren oder den lokalen Sensor des Masters aktivieren.');
+                ? __('Kein Sensor verfügbar, der Pausen und Zwischen-Commits ausführen kann: Sensor aktualisieren.')
+                : __('Kein Sensor mit SSH-Automation verfügbar: Sensor beim Kunden einrichten bzw. aktualisieren oder den lokalen Sensor des Masters aktivieren.'));
         }
 
         return DB::transaction(function () use ($target, $changes, $user, $strategy, $host, $sensor) {
             // Sperre je Gerät: nur ein offener Job
             $locked = AutomationTarget::query()->whereKey($target->id)->lockForUpdate()->first();
             if ($locked->last_job_id && SensorJob::query()->whereKey($locked->last_job_id)->whereIn('status', ['queued', 'running'])->exists()) {
-                throw new AutomationException('Für dieses Gerät läuft bereits eine Ausführung.', AutomationException::LOCKED);
+                throw new AutomationException(__('Für dieses Gerät läuft bereits eine Ausführung.'), AutomationException::LOCKED);
             }
             $job = SensorJob::create([
                 'customer_id' => $target->customer_id, 'site_id' => $sensor->site_id, 'sensor_id' => $sensor->id, 'type' => self::TYPE, 'status' => 'queued',
@@ -101,7 +101,7 @@ class AutomationJobs implements SensorJobHandler
                 ->update(['status' => 'queued', 'sensor_job_id' => $job->id, 'executed_by' => $user?->id, 'error' => null, 'updated_at' => now()]);
             $target->forceFill(['last_job_id' => $job->id])->save();
             JournalEntry::record($target->device, $target->customer_id, 'automation', 'automation_queued',
-                $changes->count()." Änderung(en) für {$target->device->name} an Sensor „{$sensor->name}“ übergeben");
+                __(':count Änderung(en) für :name an Sensor „:sensor“ übergeben', ['count' => $changes->count(), 'name' => $target->device->name, 'sensor' => $sensor->name]));
 
             return $job;
         });
@@ -134,7 +134,7 @@ class AutomationJobs implements SensorJobHandler
                 $change->update([
                     'status' => $changeStatus,
                     'result' => ['commands' => $this->commandResults($r['commands'] ?? []), 'rollback' => $this->commandResults($r['rollback'] ?? [])],
-                    'error' => $r ? ($changeStatus === 'failed' ? $this->firstError($r['commands'] ?? []) ?? $aborted : null) : 'Kein Ergebnis vom Sensor für diese Änderung.',
+                    'error' => $r ? ($changeStatus === 'failed' ? $this->firstError($r['commands'] ?? []) ?? $aborted : null) : __('Kein Ergebnis vom Sensor für diese Änderung.'),
                     'executed_at' => now(),
                 ]);
                 $this->journal($change, $target);
@@ -156,7 +156,7 @@ class AutomationJobs implements SensorJobHandler
         if ($target) {
             if ($hostKey && ! $target->host_key) {
                 $target->host_key = $hostKey; // Trust on first use; Abweichungen lehnt der Sensor danach ab
-                JournalEntry::record($target->device, $target->customer_id, 'automation', 'automation_host_key', "SSH-Host-Key von {$target->device->name} gespeichert: {$hostKey}");
+                JournalEntry::record($target->device, $target->customer_id, 'automation', 'automation_host_key', __('SSH-Host-Key von :name gespeichert: :host_key', ['name' => $target->device->name, 'host_key' => $hostKey]));
             }
             $done = ($counts['done'] ?? 0) > 0;
             $target->forceFill([
@@ -165,7 +165,7 @@ class AutomationJobs implements SensorJobHandler
                 'last_error' => $status !== 'done' ? mb_substr((string) $error, 0, 2000) : ($aborted ?? ($warnings ? implode("\n", $warnings) : null)),
             ])->save();
             if ($status !== 'done') {
-                JournalEntry::record($target->device, $target->customer_id, 'automation', 'automation_failed', "Ausführung auf {$target->device->name} fehlgeschlagen: ".mb_substr((string) $error, 0, 200));
+                JournalEntry::record($target->device, $target->customer_id, 'automation', 'automation_failed', __('Ausführung auf :name fehlgeschlagen: :error', ['name' => $target->device->name, 'error' => mb_substr((string) $error, 0, 200)]));
             }
             if ($status === 'done' && ($done || ($counts['rolled_back'] ?? 0) > 0)) {
                 $this->refreshObserved($target);
@@ -190,8 +190,8 @@ class AutomationJobs implements SensorJobHandler
         foreach ($stuck as $change) {
             $neverRan = in_array($change->job->status, ['expired', 'cancelled'], true) || ! $change->job->claimed_at;
             $change->update($neverRan
-                ? ['status' => 'pending', 'error' => $change->job->error ?: 'Auftrag wurde nicht ausgeführt.']
-                : ['status' => 'failed', 'error' => ($change->job->error ?: 'Kein Ergebnis vom Sensor.').' Zustand am Gerät prüfen.', 'executed_at' => now()]);
+                ? ['status' => 'pending', 'error' => $change->job->error ?: __('Auftrag wurde nicht ausgeführt.')]
+                : ['status' => 'failed', 'error' => __(':error Zustand am Gerät prüfen.', ['error' => $change->job->error ?: __('Kein Ergebnis vom Sensor.')]), 'executed_at' => now()]);
         }
         // Gelöschte Jobs (Aufräumen) wie nie ausgeführt behandeln
         AutomationChange::query()->where('device_id', $target->device_id)->where('status', 'queued')->whereNull('sensor_job_id')
@@ -201,10 +201,10 @@ class AutomationJobs implements SensorJobHandler
     private function journal(AutomationChange $change, ?AutomationTarget $target): void
     {
         $label = config("automation.templates.{$change->template}.label", $change->template);
-        $where = ($target?->device->name ?? 'Gerät').($change->port ? " / {$change->port->name}" : '');
-        $text = AutomationChange::STATUSES[$change->status] ?? $change->status;
+        $where = ($target?->device->name ?? __('Gerät')).($change->port ? " / {$change->port->name}" : '');
+        $text = __(AutomationChange::STATUSES[$change->status] ?? $change->status);
         JournalEntry::record($change->port ?? $change->device, $change->customer_id, 'automation', "automation_{$change->status}",
-            "{$label} auf {$where}: {$text}".($change->error ? ' – '.mb_substr($change->error, 0, 200) : ''), ['change_id' => $change->id]);
+            __(':label auf :where: :status', ['label' => $label, 'where' => $where, 'status' => $text]).($change->error ? ' – '.mb_substr($change->error, 0, 200) : ''), ['change_id' => $change->id]);
     }
 
     /** Nach einer Änderung Ist-Daten neu abfragen (falls das Gerät per SNMP eingebunden ist) */

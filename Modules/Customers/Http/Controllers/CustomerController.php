@@ -59,7 +59,7 @@ class CustomerController extends Controller
         $this->authorize('update', $customer);
 
         // Stammdaten und Archivierung von Cybertools-Kunden pflegt Cybertools
-        abort_if($customer->isFromCybertools(), 422, 'Dieser Kunde wird in Cybertools gepflegt.');
+        abort_if($customer->isFromCybertools(), 422, __('Dieser Kunde wird in Cybertools gepflegt.'));
 
         $data = $request->validate(array_map(fn ($r) => array_merge(['sometimes'], $r), $this->rules()) + [
             'customer_number' => ['sometimes', 'nullable', 'string', 'max:50', 'unique:customers,customer_number,'.$customer->id.',id'],

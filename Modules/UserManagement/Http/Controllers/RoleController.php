@@ -3,6 +3,7 @@
 namespace Modules\UserManagement\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\Labels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ class RoleController extends Controller
 
         return [
             'data' => Role::query()->with('permissions')->orderBy('name')->get()->map(fn (Role $r) => $this->row($r))->values(),
-            'meta' => ['permissions' => Permissions::ALL],
+            'meta' => ['permissions' => Labels::tr(Permissions::ALL)],
         ];
     }
 
@@ -34,7 +35,7 @@ class RoleController extends Controller
 
         $role = Role::create(['name' => $data['name'], 'guard_name' => 'web']);
         $role->syncPermissions($data['permissions'] ?? []);
-        $this->log($request, $role, 'created', 'Rolle angelegt');
+        $this->log($request, $role, 'created', __('Rolle angelegt'));
 
         return response()->json(['data' => $this->row($role->fresh('permissions'))], 201);
     }
@@ -48,7 +49,7 @@ class RoleController extends Controller
         $role->fill(['name' => $data['name']])->save();
         $role->syncPermissions($data['permissions'] ?? []);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $this->log($request, $role, 'updated', 'Rolle geändert');
+        $this->log($request, $role, 'updated', __('Rolle geändert'));
 
         return ['data' => $this->row($role->fresh('permissions'))];
     }
@@ -57,9 +58,9 @@ class RoleController extends Controller
     {
         $this->authorize(Permissions::USERS_MANAGE);
         $role = $this->custom($name);
-        abort_if($this->usersCount($role) > 0, 422, 'Die Rolle ist noch Benutzern zugeordnet.');
+        abort_if($this->usersCount($role) > 0, 422, __('Die Rolle ist noch Benutzern zugeordnet.'));
 
-        $this->log($request, $role, 'deleted', 'Rolle gelöscht');
+        $this->log($request, $role, 'deleted', __('Rolle gelöscht'));
         $role->delete();
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
@@ -79,7 +80,7 @@ class RoleController extends Controller
     protected function custom(string $name): Role
     {
         $role = Role::query()->where('name', $name)->where('guard_name', 'web')->firstOrFail();
-        abort_if(array_key_exists($role->name, Permissions::ROLES), 422, 'Standardrollen können nicht geändert werden.');
+        abort_if(array_key_exists($role->name, Permissions::ROLES), 422, __('Standardrollen können nicht geändert werden.'));
 
         return $role;
     }

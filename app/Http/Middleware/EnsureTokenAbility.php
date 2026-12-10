@@ -17,7 +17,7 @@ class EnsureTokenAbility
         $user = $request->user();
         if ($user && $user->currentAccessToken()) {
             $ability = $request->isMethodSafe() ? 'read' : 'write';
-            abort_unless($user->tokenCan($ability), 403, "Dem Token fehlt die Fähigkeit „{$ability}“.");
+            abort_unless($user->tokenCan($ability), 403, __('Dem Token fehlt die Fähigkeit „:ability“.', ['ability' => $ability]));
         }
 
         return $next($request);

@@ -28,7 +28,7 @@ class SensorApiController extends Controller
         ]);
         $sensor = Sensor::query()->where('enrollment_hash', Sensor::hash($data['token']))
             ->where('enrollment_expires_at', '>', now())->whereNull('revoked_at')->first();
-        abort_unless($sensor, 401, 'Enrollment-Token ungültig oder abgelaufen.');
+        abort_unless($sensor, 401, __('Enrollment-Token ungültig oder abgelaufen.'));
 
         $sensor->fill(collect($data)->only(['hostname', 'version', 'platform', 'capabilities'])->all() + ['last_seen_at' => now(), 'last_ip' => $request->ip()]);
         $sensor->forceFill(['enrolled_at' => now(), 'enrollment_hash' => null, 'enrollment_expires_at' => null])->save();
@@ -86,7 +86,7 @@ class SensorApiController extends Controller
     {
         $sensor = $this->sensor($request);
         abort_unless($job->sensor_id === $sensor->id, 404);
-        abort_unless($job->status === 'running', 409, 'Job ist nicht (mehr) in Arbeit: '.$job->status);
+        abort_unless($job->status === 'running', 409, __('Job ist nicht (mehr) in Arbeit: :status', ['status' => $job->status]));
         $data = $request->validate([
             'status' => ['required', Rule::in(['done', 'failed'])],
             'error' => ['nullable', 'string', 'max:20000'],

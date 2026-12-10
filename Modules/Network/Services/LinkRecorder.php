@@ -51,7 +51,7 @@ class LinkRecorder
             DB::transaction(function () use (&$result, $dryRun, $force) {
                 $result = $this->run();
                 if ($this->conflicts && ! $force && ! $dryRun) {
-                    throw new LinkException('Bestehende Verbindungen würden ersetzt. Mit force=true bestätigen.', 409, [
+                    throw new LinkException(__('Bestehende Verbindungen würden ersetzt. Mit force=true bestätigen.'), 409, [
                         'conflicts' => $this->conflicts,
                         'plan' => $result,
                     ]);
@@ -79,7 +79,7 @@ class LinkRecorder
             (array) ($this->input['outlet_ports'] ?? []),
         );
         if ($outlet['outlet_caption'] === '' || $outlet['recorded_port'] === '') {
-            throw new LinkException('Dose fehlt (outlet_caption oder recorded_port).');
+            throw new LinkException(__('Dose fehlt (outlet_caption oder recorded_port).'));
         }
 
         $this->locations = Location::query()->where('customer_id', $this->customer->id)->get()->keyBy('id')->all();
@@ -93,7 +93,7 @@ class LinkRecorder
         $patchPort = $this->findPatchPanelPort($outlet['recorded_port'], $room?->id, $building)
             ?? ($outlet['outlet_caption'] !== $outlet['recorded_port'] ? $this->findPatchPanelPort($outlet['outlet_caption'], $room?->id, $building) : null);
         if (! $patchPort) {
-            throw new LinkException('Kein Patchpanel-Port zu dieser Dose gefunden.', 404, [
+            throw new LinkException(__('Kein Patchpanel-Port zu dieser Dose gefunden.'), 404, [
                 'outlet_caption' => $outlet['outlet_caption'], 'recorded_port' => $outlet['recorded_port'],
                 'building' => $building ? $this->locations[$building]->name : null,
             ]);
@@ -140,9 +140,9 @@ class LinkRecorder
         $summary = sprintf('%s ↔ %s (%s)%s%s',
             $patchPort->name, $outletPort->name, $this->label($linkAction),
             $switchResult ? sprintf(', Switch %s %s (%s)', $switchResult['switch']['name'], $switchResult['switch_port']['name'], $this->label($switchResult['action'])) : '',
-            $deviceResult ? sprintf(', Endgerät %s', $deviceResult['name']) : '',
+            $deviceResult ? sprintf(__(', Endgerät %s'), $deviceResult['name']) : '',
         );
-        JournalEntry::record($link, $this->customer->id, $this->source, 'link_recorded', 'Erfasst: '.$summary, [
+        JournalEntry::record($link, $this->customer->id, $this->source, 'link_recorded', __('Erfasst: :summary', ['summary' => $summary]), [
             'room' => $room?->name, 'outlet' => $outlet['outlet_caption'], 'lldp' => $this->input['lldp'] ?? null,
         ]);
 
@@ -172,7 +172,7 @@ class LinkRecorder
         if (! empty($this->input['room_id'])) {
             $room = $this->locations[$this->input['room_id']] ?? null;
             if (! $room || $room->type !== Location::ROOM) {
-                throw new LinkException('Raum nicht gefunden.', 404);
+                throw new LinkException(__('Raum nicht gefunden.'), 404);
             }
 
             return $room;
@@ -185,10 +185,10 @@ class LinkRecorder
             && mb_strtolower($l->name) === mb_strtolower($name)
             && (empty($this->input['site_id']) || $l->site_id === $this->input['site_id'])));
         if (! $rooms) {
-            throw new LinkException("Raum „{$name}“ nicht gefunden.", 404, ['room' => $name]);
+            throw new LinkException(__('Raum „:name“ nicht gefunden.', ['name' => $name]), 404, ['room' => $name]);
         }
         if (count($rooms) > 1) {
-            throw new LinkException("Raum „{$name}“ ist nicht eindeutig. Bitte room_id oder site_id angeben.", 409, [
+            throw new LinkException(__('Raum „:name“ ist nicht eindeutig. Bitte room_id oder site_id angeben.', ['name' => $name]), 409, [
                 'candidates' => array_map(fn (Location $l) => ['id' => $l->id, 'path' => $this->path($l->id)], $rooms),
             ]);
         }
@@ -333,7 +333,7 @@ class LinkRecorder
         $created = false;
         if (! $device) {
             if (! $room) {
-                throw new LinkException('Die Dose existiert noch nicht. Bitte den Raum angeben.');
+                throw new LinkException(__('Die Dose existiert noch nicht. Bitte den Raum angeben.'));
             }
             $device = Device::create([
                 'customer_id' => $this->customer->id, 'site_id' => $room->site_id, 'location_id' => $room->id,
@@ -375,10 +375,10 @@ class LinkRecorder
             return null;
         }
         if ($sysName === '' && $mgmt === '' && ! $chassis) {
-            throw new LinkException('LLDP: sys_name, mgmt_address oder chassis_id fehlt.');
+            throw new LinkException(__('LLDP: sys_name, mgmt_address oder chassis_id fehlt.'));
         }
         if ($portId === '' && $portDesc === '') {
-            throw new LinkException('LLDP: port_id oder port_desc fehlt.');
+            throw new LinkException(__('LLDP: port_id oder port_desc fehlt.'));
         }
 
         $switches = Device::query()->where('customer_id', $this->customer->id)->whereIn('type', config('network.lldp_switch_types'));
@@ -412,7 +412,7 @@ class LinkRecorder
             $matchedBy = $switch ? 'mgmt_ip' : null;
         }
         if (! $switch) {
-            throw new LinkException('Switch aus LLDP nicht gefunden.', 404, ['lldp' => $lldp]);
+            throw new LinkException(__('Switch aus LLDP nicht gefunden.'), 404, ['lldp' => $lldp]);
         }
 
         // Stack: Member nach Unit („X/Y/Z“ → Unit X) zuerst durchsuchen
@@ -453,7 +453,7 @@ class LinkRecorder
             }
         }
 
-        throw new LinkException('Switch-Port aus LLDP nicht gefunden.', 404, [
+        throw new LinkException(__('Switch-Port aus LLDP nicht gefunden.'), 404, [
             'switch' => $switch->name, 'searched' => array_map(fn ($d) => $d->name, array_values($search)), 'tried' => $candidates,
         ]);
     }

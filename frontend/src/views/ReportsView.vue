@@ -6,17 +6,18 @@ import { SOURCE_LABELS, formatDate, label, pageInfo } from '../utils/network'
 import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
 import Pager from '../components/Pager.vue'
+import { t } from '../i18n'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
 const router = useRouter()
 
 const REPORTS = {
-  stale: 'Ungenutzte Ports',
-  clients: 'Clients je Port',
-  topology: 'LLDP-Topologie',
-  unknown: 'Unbekannte Interfaces',
-  runs: 'Läufe',
+  stale: t('Ungenutzte Ports'),
+  clients: t('Clients je Port'),
+  topology: t('LLDP-Topologie'),
+  unknown: t('Unbekannte Interfaces'),
+  runs: t('Läufe'),
 }
 const report = computed(() => (REPORTS[route.query.r] ? route.query.r : 'stale'))
 
@@ -31,12 +32,12 @@ const ifClass = ref('')
 const runType = ref('')
 
 const TOPO = {
-  documented: ['dokumentiert', 'text-green-400'],
-  mismatch: ['Kabelweg endet woanders', 'text-red-400'],
-  undocumented: ['nicht dokumentiert', 'text-yellow-400'],
-  unknown_device: ['Gegenüber unbekannt', 'text-gray-400'],
+  documented: [t('dokumentiert'), 'text-green-400'],
+  mismatch: [t('Kabelweg endet woanders'), 'text-red-400'],
+  undocumented: [t('nicht dokumentiert'), 'text-yellow-400'],
+  unknown_device: [t('Gegenüber unbekannt'), 'text-gray-400'],
 }
-const IF_CLASS = { physical: 'Physisch', mgmt: 'Management', virtual: 'Virtuell (VLAN, LAG, Tunnel)', system: 'System (Loopback, NULL, CPU)' }
+const IF_CLASS = { physical: t('Physisch'), mgmt: 'Management', virtual: t('Virtuell (VLAN, LAG, Tunnel)'), system: t('System (Loopback, NULL, CPU)') }
 const RUN_STATUS = { done: 'text-green-400', failed: 'text-red-400', expired: 'text-gray-500', cancelled: 'text-gray-500', queued: 'text-blue-400', running: 'text-blue-400' }
 
 async function load(page = 1) {
@@ -67,8 +68,8 @@ function select(r) {
 }
 function runSummary(j) {
   const r = j.result || {}
-  if (j.type === 'snmp') return [r.ports != null && `${r.ports} Ports`, r.clients && `${r.clients} Clients`, r.neighbors && `${r.neighbors} LLDP`, r.unknown_interfaces && `${r.unknown_interfaces} ohne Port`].filter(Boolean).join(' · ')
-  return [r.hosts != null && `${r.hosts} Hosts`, r.services && `${r.services} Ports`, r.versions && `${r.versions} Versionen`].filter(Boolean).join(' · ')
+  if (j.type === 'snmp') return [r.ports != null && t('{n} Ports', { n: r.ports }), r.clients && t('{n} Clients', { n: r.clients }), r.neighbors && `${r.neighbors} LLDP`, r.unknown_interfaces && t('{n} ohne Port', { n: r.unknown_interfaces })].filter(Boolean).join(' · ')
+  return [r.hosts != null && t('{n} Hosts', { n: r.hosts }), r.services && t('{n} Ports', { n: r.services }), r.versions && t('{n} Versionen', { n: r.versions })].filter(Boolean).join(' · ')
 }
 function runTarget(j) {
   return j.type === 'snmp' ? `${j.params?.device || ''} (${j.params?.host || ''})` : (j.params?.targets || []).join(', ')
@@ -98,34 +99,34 @@ onMounted(() => load())
       <!-- Ungenutzte Ports -->
       <template v-if="report === 'stale'">
         <div class="flex flex-wrap items-center gap-3 text-sm text-gray-400">
-          <span>Ports von Switches, Routern und APs, die beobachtet werden, aber seit mindestens</span>
+          <span>{{ $t('Ports von Switches, Routern und APs, die beobachtet werden, aber seit mindestens') }}</span>
           <input v-model.number="days" type="number" min="1" class="input w-24" @change="load()" />
-          <span>Tagen nicht aktiv waren (Port oben oder Datenverkehr). {{ rows.length }} Ports.</span>
+          <span>{{ $t('Tagen nicht aktiv waren (Port oben oder Datenverkehr). {length} Ports.', { length: rows.length }) }}</span>
         </div>
         <div class="card overflow-x-auto p-0">
           <table class="w-full text-sm">
-            <thead class="table-head"><tr><th class="px-4 py-2">Gerät</th><th class="px-4 py-2">Port</th><th class="px-4 py-2">Zuletzt aktiv</th><th class="px-4 py-2">Status</th><th class="px-4 py-2">Kabel</th><th class="px-4 py-2">Beschreibung</th></tr></thead>
+            <thead class="table-head"><tr><th class="px-4 py-2">{{ $t('Gerät') }}</th><th class="px-4 py-2">{{ $t('Port') }}</th><th class="px-4 py-2">{{ $t('Zuletzt aktiv') }}</th><th class="px-4 py-2">{{ $t('Status') }}</th><th class="px-4 py-2">{{ $t('Kabel') }}</th><th class="px-4 py-2">{{ $t('Beschreibung') }}</th></tr></thead>
             <tbody>
               <tr v-for="p in rows" :key="p.id" class="border-b border-gray-900">
                 <td class="px-4 py-2"><RouterLink :to="{ name: 'device', params: { id: p.device.id } }" class="hover:text-blue-400">{{ p.device.name }}</RouterLink><div v-if="p.device.location" class="text-xs text-gray-500">{{ p.device.location }}</div></td>
                 <td class="px-4 py-2 font-mono">{{ p.name }}</td>
-                <td class="px-4 py-2">{{ p.last_active_on ? `${formatDate(p.last_active_on)} (${p.idle_days} Tage)` : 'nie gesehen' }}</td>
-                <td class="px-4 py-2 text-gray-400">{{ p.admin_status === 'down' ? 'abgeschaltet' : p.oper_status || '–' }}</td>
-                <td class="px-4 py-2">{{ p.connected ? 'dokumentiert' : '–' }}</td>
+                <td class="px-4 py-2">{{ p.last_active_on ? $t('{date} ({n} Tage)', { date: formatDate(p.last_active_on), n: p.idle_days }) : $t('nie gesehen') }}</td>
+                <td class="px-4 py-2 text-gray-400">{{ p.admin_status === 'down' ? $t('abgeschaltet') : p.oper_status || '–' }}</td>
+                <td class="px-4 py-2">{{ p.connected ? $t('dokumentiert') : '–' }}</td>
                 <td class="px-4 py-2 text-gray-400">{{ p.description }}</td>
               </tr>
             </tbody>
           </table>
-          <p v-if="!rows.length && !loading" class="px-4 py-3 text-sm text-gray-500">Keine ungenutzten Ports.</p>
+          <p v-if="!rows.length && !loading" class="px-4 py-3 text-sm text-gray-500">{{ $t('Keine ungenutzten Ports.') }}</p>
         </div>
       </template>
 
       <!-- Clients -->
       <template v-else-if="report === 'clients'">
-        <input v-model="q" class="input max-w-md" placeholder="Suche: MAC (auch Teil), IP, Hostname, VLAN, Gerät" />
+        <input v-model="q" class="input max-w-md" :placeholder="$t('Suche: MAC (auch Teil), IP, Hostname, VLAN, Gerät')" />
         <div class="card overflow-x-auto p-0">
           <table class="w-full text-sm">
-            <thead class="table-head"><tr><th class="px-4 py-2">MAC</th><th class="px-4 py-2">IP</th><th class="px-4 py-2">Hostname</th><th class="px-4 py-2">VLAN</th><th class="px-4 py-2">Gerät · Port</th><th class="px-4 py-2">Quelle</th><th class="px-4 py-2">Zuletzt gesehen</th></tr></thead>
+            <thead class="table-head"><tr><th class="px-4 py-2">{{ $t('MAC') }}</th><th class="px-4 py-2">{{ $t('IP') }}</th><th class="px-4 py-2">{{ $t('Hostname') }}</th><th class="px-4 py-2">{{ $t('VLAN') }}</th><th class="px-4 py-2">{{ $t('Gerät · Port') }}</th><th class="px-4 py-2">{{ $t('Quelle') }}</th><th class="px-4 py-2">{{ $t('Zuletzt gesehen') }}</th></tr></thead>
             <tbody>
               <tr v-for="n in rows" :key="n.id" class="border-b border-gray-900">
                 <td class="px-4 py-2 font-mono">{{ n.mac_address }}</td>
@@ -138,7 +139,7 @@ onMounted(() => load())
               </tr>
             </tbody>
           </table>
-          <p v-if="!rows.length && !loading" class="px-4 py-3 text-sm text-gray-500">Keine Clients gefunden.</p>
+          <p v-if="!rows.length && !loading" class="px-4 py-3 text-sm text-gray-500">{{ $t('Keine Clients gefunden.') }}</p>
         </div>
         <Pager :info="info" @page="load" />
       </template>
@@ -146,12 +147,12 @@ onMounted(() => load())
       <!-- Topologie -->
       <template v-else-if="report === 'topology'">
         <p class="text-sm text-gray-400">
-          LLDP-Nachbarn aus UniFi, SNMP und CLI, verglichen mit der Kabelverfolgung (auch über Patchfelder).
-          <RouterLink :to="{ name: 'customer-topology', params: { id } }" class="text-blue-400 hover:underline">Als Grafik anzeigen</RouterLink>
+          {{ $t('LLDP-Nachbarn aus UniFi, SNMP und CLI, verglichen mit der Kabelverfolgung (auch über Patchfelder).') }}
+          <RouterLink :to="{ name: 'customer-topology', params: { id } }" class="text-blue-400 hover:underline">{{ $t('Als Grafik anzeigen') }}</RouterLink>
         </p>
         <div class="card overflow-x-auto p-0">
           <table class="w-full text-sm">
-            <thead class="table-head"><tr><th class="px-4 py-2">Gerät · Port</th><th class="px-4 py-2">Nachbar</th><th class="px-4 py-2">Nachbar-Port</th><th class="px-4 py-2">Doku</th><th class="px-4 py-2">Quelle</th></tr></thead>
+            <thead class="table-head"><tr><th class="px-4 py-2">{{ $t('Gerät · Port') }}</th><th class="px-4 py-2">{{ $t('Nachbar') }}</th><th class="px-4 py-2">{{ $t('Nachbar-Port') }}</th><th class="px-4 py-2">{{ $t('Doku') }}</th><th class="px-4 py-2">{{ $t('Quelle') }}</th></tr></thead>
             <tbody>
               <tr v-for="n in rows" :key="n.id" class="border-b border-gray-900">
                 <td class="px-4 py-2"><RouterLink :to="{ name: 'device', params: { id: n.local.device.id } }" class="hover:text-blue-400">{{ n.local.device.name }}</RouterLink> · <span class="font-mono">{{ n.local.port.name }}</span></td>
@@ -166,7 +167,7 @@ onMounted(() => load())
               </tr>
             </tbody>
           </table>
-          <p v-if="!rows.length && !loading" class="px-4 py-3 text-sm text-gray-500">Keine LLDP-Nachbarn bekannt.</p>
+          <p v-if="!rows.length && !loading" class="px-4 py-3 text-sm text-gray-500">{{ $t('Keine LLDP-Nachbarn bekannt.') }}</p>
         </div>
       </template>
 
@@ -174,33 +175,33 @@ onMounted(() => load())
       <template v-else-if="report === 'unknown'">
         <div class="flex flex-wrap items-center gap-3">
           <select v-model="ifClass" class="input w-auto" @change="load()">
-            <option value="">Alle Klassen</option>
+            <option value="">{{ $t('Alle Klassen') }}</option>
             <option v-for="(l, key) in IF_CLASS" :key="key" :value="key">{{ l }} ({{ extra.counts?.[key] || 0 }})</option>
           </select>
-          <span class="text-sm text-gray-400">Interfaces aus der letzten SNMP-Abfrage ohne passenden Port. Physische Interfaces sollten als Port angelegt werden.</span>
+          <span class="text-sm text-gray-400">{{ $t('Interfaces aus der letzten SNMP-Abfrage ohne passenden Port. Physische Interfaces sollten als Port angelegt werden.') }}</span>
         </div>
         <div class="card overflow-x-auto p-0">
           <table class="w-full text-sm">
-            <thead class="table-head"><tr><th class="px-4 py-2">Gerät</th><th class="px-4 py-2">Interface</th><th class="px-4 py-2">Beschreibung</th><th class="px-4 py-2">Klasse</th><th class="px-4 py-2">Status</th><th class="px-4 py-2">ifIndex</th></tr></thead>
+            <thead class="table-head"><tr><th class="px-4 py-2">{{ $t('Gerät') }}</th><th class="px-4 py-2">{{ $t('Interface') }}</th><th class="px-4 py-2">{{ $t('Beschreibung') }}</th><th class="px-4 py-2">{{ $t('Klasse') }}</th><th class="px-4 py-2">{{ $t('Status') }}</th><th class="px-4 py-2">{{ $t('ifIndex') }}</th></tr></thead>
             <tbody>
               <tr v-for="i in rows" :key="`${i.target_id}-${i.index}`" class="border-b border-gray-900">
                 <td class="px-4 py-2"><RouterLink v-if="i.device" :to="{ name: 'device', params: { id: i.device.id } }" class="hover:text-blue-400">{{ i.device.name }}</RouterLink></td>
                 <td class="px-4 py-2 font-mono">{{ i.name }}</td>
                 <td class="px-4 py-2 text-gray-400">{{ [i.alias, i.descr].filter(Boolean).join(' · ') }}</td>
                 <td class="px-4 py-2">{{ IF_CLASS[i.class] || i.class }}</td>
-                <td class="px-4 py-2 text-gray-400">{{ i.admin === 'down' ? 'abgeschaltet' : i.oper || '–' }}{{ i.speed ? ` · ${i.speed} Mbit/s` : '' }}</td>
+                <td class="px-4 py-2 text-gray-400">{{ i.admin === 'down' ? $t('abgeschaltet') : i.oper || '–' }}{{ i.speed ? $t(' · {n} Mbit/s', { n: i.speed }) : '' }}</td>
                 <td class="px-4 py-2 text-gray-500">{{ i.index }}</td>
               </tr>
             </tbody>
           </table>
-          <p v-if="!rows.length && !loading" class="px-4 py-3 text-sm text-gray-500">Keine unbekannten Interfaces.</p>
+          <p v-if="!rows.length && !loading" class="px-4 py-3 text-sm text-gray-500">{{ $t('Keine unbekannten Interfaces.') }}</p>
         </div>
       </template>
 
       <!-- Läufe -->
       <template v-else>
         <select v-model="runType" class="input w-auto" @change="load()">
-          <option value="">Alle Typen</option>
+          <option value="">{{ $t('Alle Typen') }}</option>
           <option v-for="(l, key) in extra.types" :key="key" :value="key">{{ l }}</option>
         </select>
         <div class="card divide-y divide-gray-800 p-0">
@@ -211,14 +212,14 @@ onMounted(() => load())
             </summary>
             <div class="mt-2 space-y-1 text-xs text-gray-400">
               <div v-if="j.error" class="whitespace-pre-line text-red-400">{{ j.error }}</div>
-              <div v-if="j.requested_by">Beauftragt von {{ j.requested_by }}</div>
+              <div v-if="j.requested_by">{{ $t('Beauftragt von {requested_by}', { requested_by: j.requested_by }) }}</div>
               <div v-if="j.result?.scanner">{{ j.result.scanner }}<template v-if="j.result.command"> · <span class="font-mono">{{ j.result.command }}</span></template></div>
               <div v-for="(w, i) in j.result?.warnings || []" :key="i" class="text-yellow-400">{{ w }}</div>
               <div v-for="(msg, walk) in j.result?.errors || {}" :key="walk">{{ walk }}: {{ msg }}</div>
               <pre v-if="j.result" class="overflow-x-auto rounded bg-gray-950 p-2">{{ JSON.stringify(j.result, null, 2) }}</pre>
             </div>
           </details>
-          <p v-if="!rows.length && !loading" class="px-4 py-3 text-sm text-gray-500">Noch keine Läufe.</p>
+          <p v-if="!rows.length && !loading" class="px-4 py-3 text-sm text-gray-500">{{ $t('Noch keine Läufe.') }}</p>
         </div>
         <Pager :info="info" @page="load" />
       </template>

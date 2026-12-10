@@ -99,7 +99,7 @@ class CheckRunner
             } elseif ($finding->status === 'accepted' && $finding->accepted_until && $finding->accepted_until->isPast() && ! $finding->accepted_until->isToday()) {
                 $values += ['status' => 'open'];
                 $stats['acceptance_expired']++;
-                JournalEntry::record($finding, $customer->id, 'check', 'finding_reopened', "Akzeptanz abgelaufen: {$finding->title}");
+                JournalEntry::record($finding, $customer->id, 'check', 'finding_reopened', __('Akzeptanz abgelaufen: :title', ['title' => $finding->title]));
             }
             $finding->update($values);
         }

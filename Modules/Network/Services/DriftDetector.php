@@ -70,41 +70,41 @@ class DriftDetector
 
             if ($observed) {
                 if ($port->expected_speed !== null && $port->speed !== $port->expected_speed) {
-                    $add('speed-mismatch', $port->speed, $port->expected_speed, 'Geschwindigkeit weicht vom Soll ab');
+                    $add('speed-mismatch', $port->speed, $port->expected_speed, __('Geschwindigkeit weicht vom Soll ab'));
                 }
                 if (filled($port->observed_name) && mb_strtolower(trim($port->observed_name)) !== mb_strtolower(trim($port->name))) {
-                    $add('name-mismatch', $port->observed_name, $port->name, 'Portname im Gerät weicht von der Doku ab');
+                    $add('name-mismatch', $port->observed_name, $port->name, __('Portname im Gerät weicht von der Doku ab'));
                 }
                 if ($expectedVlans->isNotEmpty()) {
                     $pvid = fn ($set) => $set->firstWhere('tagged', false)?->vlan;
                     $tagged = fn ($set) => $set->where('tagged', true)->pluck('vlan')->sort()->implode(',');
                     if ($pvid($actualVlans) !== $pvid($expectedVlans)) {
-                        $add('pvid-mismatch', $pvid($actualVlans), $pvid($expectedVlans), 'Untagged VLAN weicht vom Soll ab');
+                        $add('pvid-mismatch', $pvid($actualVlans), $pvid($expectedVlans), __('Untagged VLAN weicht vom Soll ab'));
                     }
                     if ($tagged($actualVlans) !== $tagged($expectedVlans)) {
-                        $add('tagged-vlan-mismatch', $tagged($actualVlans), $tagged($expectedVlans), 'Tagged VLANs weichen vom Soll ab');
+                        $add('tagged-vlan-mismatch', $tagged($actualVlans), $tagged($expectedVlans), __('Tagged VLANs weichen vom Soll ab'));
                     }
                 }
                 if (filled($port->expected_ip) && mb_strtolower((string) $port->ip) !== mb_strtolower($port->expected_ip)) {
-                    $add(blank($port->ip) ? 'ip-missing' : 'ip-mismatch', $port->ip, $port->expected_ip, 'IP-Adresse weicht vom Soll ab');
+                    $add(blank($port->ip) ? 'ip-missing' : 'ip-mismatch', $port->ip, $port->expected_ip, __('IP-Adresse weicht vom Soll ab'));
                 }
                 if (filled($port->expected_hostname) && mb_strtolower((string) $port->hostname) !== mb_strtolower($port->expected_hostname)) {
-                    $add('hostname-mismatch', $port->hostname, $port->expected_hostname, 'Hostname weicht vom Soll ab');
+                    $add('hostname-mismatch', $port->hostname, $port->expected_hostname, __('Hostname weicht vom Soll ab'));
                 }
                 if ($port->expected_dhcp !== null && $port->dhcp !== null && $port->dhcp !== $port->expected_dhcp) {
-                    $add('dhcp-mismatch', $port->dhcp ? 'dhcp' : 'statisch', $port->expected_dhcp ? 'dhcp' : 'statisch', 'Adressvergabe weicht vom Soll ab');
+                    $add('dhcp-mismatch', $port->dhcp ? 'dhcp' : 'statisch', $port->expected_dhcp ? 'dhcp' : 'statisch', __('Adressvergabe weicht vom Soll ab'));
                 }
                 if ($port->oper_status === 'down' && ($hasExpected || $connected)) {
-                    $add('oper-down', 'down', 'up', 'Port ist ohne Link, obwohl er dokumentiert ist');
+                    $add('oper-down', 'down', 'up', __('Port ist ohne Link, obwohl er dokumentiert ist'));
                 }
             }
 
             if ($device->last_observed_at && ($hasExpected || $connected)
                 && (! $observed || $port->observed_at->lt($device->last_observed_at->copy()->subMinutes(5)))) {
-                $add('orphaned-port', null, 'im letzten Abgleich', 'Port fehlt im letzten Abgleich des Geräts');
+                $add('orphaned-port', null, 'im letzten Abgleich', __('Port fehlt im letzten Abgleich des Geräts'));
             }
             if (! $device->last_observed_at && ! $observed && $hasExpected && $device->isInfrastructure()) {
-                $add('missing-scan-state', null, 'beobachtet', 'Soll gepflegt, aber das Gerät wurde noch nie abgeglichen');
+                $add('missing-scan-state', null, 'beobachtet', __('Soll gepflegt, aber das Gerät wurde noch nie abgeglichen'));
             }
 
             // LLDP-Nachbar gegen dokumentierten Endpunkt
@@ -120,13 +120,13 @@ class DriftDetector
                 $portDiffers = filled($neighbor->remote_port_id) && ! PortNames::same($neighbor->remote_port_id, $endpoint['name'])
                     && ! (filled($neighbor->remote_port_desc) && PortNames::same($neighbor->remote_port_desc, $endpoint['name']));
                 if ($sysDiffers || $portDiffers) {
-                    $add('neighbor-mismatch', $neighborLabel, $endpointLabel, 'LLDP-Nachbar passt nicht zur dokumentierten Verbindung');
+                    $add('neighbor-mismatch', $neighborLabel, $endpointLabel, __('LLDP-Nachbar passt nicht zur dokumentierten Verbindung'));
                 }
             } elseif ($neighbor && ! $connected && isset($knownNames[mb_strtolower((string) $neighbor->remote_sys_name)])) {
-                $add('unexpected-neighbor', $neighborLabel, null, 'Bekanntes Gerät per LLDP gesehen, aber keine Verbindung dokumentiert');
+                $add('unexpected-neighbor', $neighborLabel, null, __('Bekanntes Gerät per LLDP gesehen, aber keine Verbindung dokumentiert'));
             } elseif (! $neighbor && $endpoint && $observed && $port->oper_status !== 'down'
                 && in_array($endpoint['device']['type'], config('network.infrastructure_types'), true)) {
-                $add('neighbor-missing', null, $endpointLabel, 'Dokumentierte Verbindung zu Infrastruktur, aber kein LLDP-Nachbar');
+                $add('neighbor-missing', null, $endpointLabel, __('Dokumentierte Verbindung zu Infrastruktur, aber kein LLDP-Nachbar'));
             }
         }
 
@@ -143,7 +143,7 @@ class DriftDetector
             'hostname-mismatch' => $port->update(['expected_hostname' => $port->hostname]),
             'dhcp-mismatch' => $port->update(['expected_dhcp' => $port->dhcp]),
             'pvid-mismatch', 'tagged-vlan-mismatch' => self::copyVlans($port),
-            default => throw new \InvalidArgumentException("Drift-Klasse {$class} kann nicht übernommen werden."),
+            default => throw new \InvalidArgumentException(__('Drift-Klasse :class kann nicht übernommen werden.', ['class' => $class])),
         };
     }
 

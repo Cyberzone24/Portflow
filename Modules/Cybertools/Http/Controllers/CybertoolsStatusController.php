@@ -38,11 +38,11 @@ class CybertoolsStatusController extends Controller
     public function sync(): JsonResponse
     {
         $this->authorize(Permissions::INTEGRATIONS_MANAGE);
-        abort_unless(config('cybertools.enabled'), 422, 'Cybertools ist nicht eingerichtet.');
+        abort_unless(config('cybertools.enabled'), 422, __('Cybertools ist nicht eingerichtet.'));
 
         SyncCybertools::dispatch(request()->boolean('full'));
-        activity('integrations')->causedBy(request()->user())->event('sync_requested')->log('Cybertools-Abgleich angestoßen');
+        activity('integrations')->causedBy(request()->user())->event('sync_requested')->log(__('Cybertools-Abgleich angestoßen'));
 
-        return response()->json(['message' => 'Abgleich gestartet.'], 202);
+        return response()->json(['message' => __('Abgleich gestartet.')], 202);
     }
 }

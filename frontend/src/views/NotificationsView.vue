@@ -47,11 +47,11 @@ onMounted(load)
 <template>
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="flex items-center gap-2 text-2xl font-semibold"><Bell class="h-6 w-6 text-blue-500" /> Benachrichtigungen</h1>
+      <h1 class="flex items-center gap-2 text-2xl font-semibold"><Bell class="h-6 w-6 text-blue-500" /> {{ $t('Benachrichtigungen') }}</h1>
       <div class="flex items-center gap-2">
-        <label class="flex items-center gap-2 text-sm text-gray-400"><input v-model="unreadOnly" type="checkbox" @change="page = 1; load()" /> nur ungelesene</label>
-        <button class="btn-secondary" :disabled="!store.unread" @click="readAll"><CheckCheck class="h-4 w-4" /> Alle gelesen</button>
-        <RouterLink :to="{ name: 'account' }" class="btn-secondary"><Settings class="h-4 w-4" /> Einstellungen</RouterLink>
+        <label class="flex items-center gap-2 text-sm text-gray-400"><input v-model="unreadOnly" type="checkbox" @change="page = 1; load()" /> {{ $t('nur ungelesene') }}</label>
+        <button class="btn-secondary" :disabled="!store.unread" @click="readAll"><CheckCheck class="h-4 w-4" /> {{ $t('Alle gelesen') }}</button>
+        <RouterLink :to="{ name: 'account' }" class="btn-secondary"><Settings class="h-4 w-4" /> {{ $t('Einstellungen') }}</RouterLink>
       </div>
     </div>
     <ErrorBox :message="error" />
@@ -62,7 +62,7 @@ onMounted(load)
       </div>
       <div v-for="(l, i) in n.lines" :key="i" class="text-sm text-gray-400">{{ l }}</div>
     </button>
-    <p v-if="meta && !items.length" class="text-sm text-gray-500">Keine Benachrichtigungen.</p>
+    <p v-if="meta && !items.length" class="text-sm text-gray-500">{{ $t('Keine Benachrichtigungen.') }}</p>
     <Pager :info="meta && { page: meta.current_page, last: meta.last_page, total: meta.total }" @page="(p) => { page = p; load() }" />
   </div>
 </template>

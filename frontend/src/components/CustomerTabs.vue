@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
 import api from '../utils/api'
+import { t } from '../i18n'
 
 const props = defineProps({ customerId: { type: String, required: true } })
 const customer = ref(null)
@@ -15,21 +16,21 @@ const current = computed({
 })
 
 const tabs = [
-  { name: 'customer', label: 'Übersicht' },
-  { name: 'customer-stats', label: 'Statistik' },
-  { name: 'customer-locations', label: 'Orte' },
-  { name: 'customer-devices', label: 'Geräte' },
-  { name: 'customer-portview', label: 'Portview' },
-  { name: 'customer-topology', label: 'Topologie' },
-  { name: 'customer-networks', label: 'Netze' },
-  { name: 'customer-security', label: 'Sicherheit' },
-  { name: 'customer-scans', label: 'Scans' },
-  { name: 'customer-drift', label: 'Abweichungen' },
-  { name: 'customer-automation', label: 'Automation' },
-  { name: 'customer-reports', label: 'Berichte' },
-  { name: 'customer-journal', label: 'Journal' },
-  { name: 'customer-exchange', label: 'Import/Export' },
-  { name: 'customer-record', label: 'Dose erfassen' },
+  { name: 'customer', label: t('Übersicht') },
+  { name: 'customer-stats', label: t('Statistik') },
+  { name: 'customer-locations', label: t('Orte') },
+  { name: 'customer-devices', label: t('Geräte') },
+  { name: 'customer-portview', label: t('Portview') },
+  { name: 'customer-topology', label: t('Topologie') },
+  { name: 'customer-networks', label: t('Netze') },
+  { name: 'customer-security', label: t('Sicherheit') },
+  { name: 'customer-scans', label: t('Scans') },
+  { name: 'customer-drift', label: t('Abweichungen') },
+  { name: 'customer-automation', label: t('Automation') },
+  { name: 'customer-reports', label: t('Berichte') },
+  { name: 'customer-journal', label: t('Journal') },
+  { name: 'customer-exchange', label: t('Import/Export') },
+  { name: 'customer-record', label: t('Dose erfassen') },
 ]
 
 // Kundenname je Kunde nur einmal laden
@@ -44,12 +45,12 @@ watch(() => props.customerId, load)
 
 <template>
   <div class="mb-6 space-y-3">
-    <RouterLink to="/customers" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft class="h-4 w-4" /> Kunden</RouterLink>
+    <RouterLink to="/customers" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft class="h-4 w-4" /> {{ $t('Kunden') }}</RouterLink>
     <div v-if="customer" class="flex flex-wrap items-baseline gap-x-3">
       <h1 class="text-2xl font-semibold">{{ customer.name }}</h1>
       <span class="text-sm text-gray-500">{{ customer.customer_number }}</span>
     </div>
-    <select v-model="current" class="input md:hidden" aria-label="Bereich">
+    <select v-model="current" class="input md:hidden" :aria-label="$t('Bereich')">
       <option v-for="t in tabs" :key="t.name" :value="t.name">{{ t.label }}</option>
     </select>
     <nav class="-mx-1 hidden gap-1 overflow-x-auto border-b border-gray-800 pb-px md:flex">

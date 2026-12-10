@@ -95,13 +95,15 @@ class FindingController extends Controller
         $data = $request->validate([
             'reason' => ['required', 'string', 'min:5', 'max:2000'],
             'until' => ['nullable', 'date', 'after:today'],
-        ], ['reason.required' => 'Bitte eine Begründung angeben.', 'until.after' => 'Das Ablaufdatum muss in der Zukunft liegen.']);
-        abort_if($finding->status === 'fixed', 422, 'Behobene Befunde können nicht akzeptiert werden.');
+        ], ['reason.required' => __('Bitte eine Begründung angeben.'), 'until.after' => __('Das Ablaufdatum muss in der Zukunft liegen.')]);
+        abort_if($finding->status === 'fixed', 422, __('Behobene Befunde können nicht akzeptiert werden.'));
 
         $finding->update(['status' => 'accepted', 'accepted_reason' => $data['reason'], 'accepted_until' => $data['until'] ?? null,
             'accepted_by' => $request->user()->id, 'accepted_at' => now()]);
         JournalEntry::record($finding, $finding->customer_id, 'ui', 'finding_accepted',
-            "Befund akzeptiert: {$finding->title}".($finding->accepted_until ? ' (bis '.$finding->accepted_until->format('d.m.Y').')' : '')." – {$data['reason']}");
+            ($finding->accepted_until
+                ? __('Befund akzeptiert: :title (bis :date) – :reason', ['title' => $finding->title, 'date' => $finding->accepted_until->format('d.m.Y'), 'reason' => $data['reason']])
+                : __('Befund akzeptiert: :title – :reason', ['title' => $finding->title, 'reason' => $data['reason']])));
 
         return response()->json(['data' => $this->json($finding->load('acceptedBy:id,name'), $this->registry->all())]);
     }
@@ -109,9 +111,9 @@ class FindingController extends Controller
     public function reopen(Finding $finding): JsonResponse
     {
         $this->authorize('manageSecurity', $finding->customer);
-        abort_unless($finding->status === 'accepted', 422, 'Nur akzeptierte Befunde können wieder geöffnet werden.');
+        abort_unless($finding->status === 'accepted', 422, __('Nur akzeptierte Befunde können wieder geöffnet werden.'));
         $finding->update(['status' => 'open', 'accepted_reason' => null, 'accepted_until' => null, 'accepted_by' => null, 'accepted_at' => null]);
-        JournalEntry::record($finding, $finding->customer_id, 'ui', 'finding_reopened', "Akzeptanz zurückgenommen: {$finding->title}");
+        JournalEntry::record($finding, $finding->customer_id, 'ui', 'finding_reopened', __('Akzeptanz zurückgenommen: :title', ['title' => $finding->title]));
 
         return response()->json(['data' => $this->json($finding, $this->registry->all())]);
     }
@@ -121,7 +123,7 @@ class FindingController extends Controller
     {
         $this->authorize('manageSecurity', $customer);
         $definition = $this->registry->get($rule);
-        abort_unless($definition, 404, 'Unbekannte Regel.');
+        abort_unless($definition, 404, __('Unbekannte Regel.'));
         $data = $request->validate([
             'enabled' => ['sometimes', 'boolean'],
             'options' => ['sometimes', 'nullable', 'array'],
@@ -129,7 +131,7 @@ class FindingController extends Controller
         $options = array_intersect_key($data['options'] ?? [], $definition->defaults());
         foreach ($options as $key => $value) {
             if (gettype($value) !== gettype($definition->defaults()[$key]) && ! (is_int($value) && is_float($definition->defaults()[$key]))) {
-                abort(422, "Option „{$key}“ hat den falschen Typ.");
+                abort(422, __('Option „:key“ hat den falschen Typ.', ['key' => $key]));
             }
         }
 

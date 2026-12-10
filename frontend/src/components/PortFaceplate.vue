@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Zap } from '@lucide/vue'
 import { formatVlans, untaggedVlan, useNetworkMeta, useVlanDirectory, vlanColor } from '../utils/network'
+import { t } from '../i18n'
 
 /**
  * Frontansicht eines Geräts: Ports wie auf der Frontblende (ungerade oben, gerade unten),
@@ -17,7 +18,7 @@ const emit = defineEmits(['select'])
 const meta = useNetworkMeta()
 const vlans = useVlanDirectory(props.customerId)
 
-const MODES = computed(() => (props.passive ? { cable: 'Kabel', vlan: 'VLAN' } : { status: 'Status', vlan: 'VLAN', cable: 'Kabel' }))
+const MODES = computed(() => (props.passive ? { cable: t('Kabel'), vlan: 'VLAN' } : { status: t('Status'), vlan: 'VLAN', cable: t('Kabel') }))
 const stored = localStorage.getItem('portflow.faceplate') || 'status'
 const mode = ref(MODES.value[stored] ? stored : Object.keys(MODES.value)[0])
 watch(mode, (m) => localStorage.setItem('portflow.faceplate', m))
@@ -51,17 +52,17 @@ const units = computed(() => [...new Set(groups.value.map((g) => g.unit))])
 
 // --- Färbung
 const STATUS = {
-  up: { color: '#22c55e', label: 'Link' },
-  down: { color: '#7f1d1d', label: 'kein Link' },
-  admin_down: { color: '#4b5563', label: 'abgeschaltet' },
-  inactive: { color: 'transparent', label: 'deaktiviert (Doku)' },
-  unknown: { color: 'transparent', label: 'nie beobachtet' },
+  up: { color: '#22c55e', label: t('Link') },
+  down: { color: '#7f1d1d', label: t('kein Link') },
+  admin_down: { color: '#4b5563', label: t('abgeschaltet') },
+  inactive: { color: 'transparent', label: t('deaktiviert (Doku)') },
+  unknown: { color: 'transparent', label: t('nie beobachtet') },
 }
 const CABLE = {
-  both: { color: '#22c55e', label: 'gesteckt wie geplant' },
-  actual: { color: '#3b82f6', label: 'gesteckt, ohne Soll' },
-  expected: { color: '#f59e0b', label: 'geplant, nicht gesteckt' },
-  none: { color: 'transparent', label: 'frei' },
+  both: { color: '#22c55e', label: t('gesteckt wie geplant') },
+  actual: { color: '#3b82f6', label: t('gesteckt, ohne Soll') },
+  expected: { color: '#f59e0b', label: t('geplant, nicht gesteckt') },
+  none: { color: 'transparent', label: t('frei') },
 }
 
 function statusOf(port) {
@@ -104,16 +105,16 @@ const dashed = (port) => port.status !== 'active'
 
 function title(port) {
   const lines = [port.name]
-  if (port.observed.name && port.observed.name !== port.name) lines.push(`Gerät: ${port.observed.name}`)
-  lines.push(`Status: ${STATUS[statusOf(port)].label}${port.observed.speed ? ` · ${port.observed.speed} Mbit/s` : ''}`)
+  if (port.observed.name && port.observed.name !== port.name) lines.push(t('Gerät: {name}', { name: port.observed.name }))
+  lines.push(t('Status: {p0}{p1}', { p0: STATUS[statusOf(port)].label, p1: port.observed.speed ? ` · ${port.observed.speed} Mbit/s` : '' }))
   const exp = formatVlans(port.expected.vlans)
   const obs = formatVlans(port.observed.vlans)
-  lines.push(`VLANs Soll ${exp} / Ist ${obs}`)
+  lines.push(t('VLANs Soll {exp} / Ist {obs}', { exp, obs }))
   for (const l of port.links || []) {
-    const kind = l.actual && l.expected ? '' : l.actual ? ' (Ist)' : ' (Soll)'
-    lines.push(`→ ${l.peer ? `${l.peer.device_name} · ${l.peer.port_name}` : 'offenes Kabelende'}${kind}`)
+    const kind = l.actual && l.expected ? '' : ' ' + (l.actual ? t('(Ist)') : t('(Soll)'))
+    lines.push(`→ ${l.peer ? `${l.peer.device_name} · ${l.peer.port_name}` : t('offenes Kabelende')}${kind}`)
   }
-  if (port.observed.poe_power_w) lines.push(`PoE ${port.observed.poe_power_w} W`)
+  if (port.observed.poe_power_w) lines.push(t('PoE {poe_power_w} W', { poe_power_w: port.observed.poe_power_w }))
   if (port.description) lines.push(port.description)
   return lines.join('\n')
 }
@@ -132,7 +133,7 @@ const legend = computed(() => {
       key,
       count,
       color: key === 'trunk' ? null : key === 'none' ? 'transparent' : vlanColor(key, vlans.value),
-      label: key === 'trunk' ? 'nur tagged (Trunk)' : key === 'none' ? 'ohne VLAN' : `VLAN ${key}${vlans.value[key]?.name ? ` · ${vlans.value[key].name}` : ''}`,
+      label: key === 'trunk' ? t('nur tagged (Trunk)') : key === 'none' ? t('ohne VLAN') : t('VLAN {key}{p1}', { key, p1: vlans.value[key]?.name ? ` · ${vlans.value[key].name}` : '' }),
     }))
 })
 function countBy(fn, dict) {
@@ -150,7 +151,7 @@ const SIZE = { copper: 'h-6 w-7', fiber: 'h-5 w-8', power: 'h-7 w-7 rounded-full
 <template>
   <section class="space-y-2" data-testid="faceplate">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="text-lg font-semibold">Frontansicht</h2>
+      <h2 class="text-lg font-semibold">{{ $t('Frontansicht') }}</h2>
       <div class="flex overflow-hidden rounded border border-gray-700 text-sm">
         <button
           v-for="(text, key) in MODES"
@@ -196,8 +197,8 @@ const SIZE = { copper: 'h-6 w-7', fiber: 'h-5 w-8', power: 'h-7 w-7 rounded-full
         <span v-for="l in legend" :key="l.key" class="flex items-center gap-1.5">
           <span class="inline-block h-3 w-3 rounded-sm border border-gray-600" :style="swatch(l.color)" />{{ l.label }} ({{ l.count }})
         </span>
-        <span v-if="mode === 'vlan' && ports.some(vlanDrift)" class="flex items-center gap-1.5"><span class="inline-block h-2 w-2 rounded-full bg-red-500" />Soll ≠ Ist</span>
-        <span v-if="ports.some((p) => p.poe)" class="flex items-center gap-1.5"><Zap class="h-3 w-3 fill-amber-400 text-amber-400" />PoE aktiv</span>
+        <span v-if="mode === 'vlan' && ports.some(vlanDrift)" class="flex items-center gap-1.5"><span class="inline-block h-2 w-2 rounded-full bg-red-500" />{{ $t('Soll ≠ Ist') }}</span>
+        <span v-if="ports.some((p) => p.poe)" class="flex items-center gap-1.5"><Zap class="h-3 w-3 fill-amber-400 text-amber-400" />{{ $t('PoE aktiv') }}</span>
       </div>
     </div>
   </section>

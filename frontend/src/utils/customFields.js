@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import api from './api'
+import { intlLocale, t } from '../i18n'
 
 // Eigene Felder (#59): Definitionen je Kunde (globale + kundeneigene), einmal je Sitzung geladen
 const cache = ref({})
@@ -40,8 +41,8 @@ export function customPayload(fields, form) {
 
 export function formatCustom(field, value) {
   if (value === null || value === undefined || value === '') return null
-  if (field.type === 'bool') return value ? 'Ja' : 'Nein'
-  if (field.type === 'date') return new Date(`${value}T00:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
-  if (field.type === 'number') return Number(value).toLocaleString('de-DE')
+  if (field.type === 'bool') return value ? t('Ja') : t('Nein')
+  if (field.type === 'date') return new Date(`${value}T00:00:00`).toLocaleDateString(intlLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' })
+  if (field.type === 'number') return Number(value).toLocaleString(intlLocale())
   return String(value)
 }

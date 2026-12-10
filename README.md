@@ -13,7 +13,7 @@ Daten kommen per UniFi-API, SNMP und dem LLDP-CLI. Kunden, Verträge und Inventa
 | Grundgerüst | Laravel 12, PHP 8.4, nwidart-Module, PostgreSQL, Vue 3 + Vite + Tailwind 4 + Pinia, Docker (FrankenPHP: web, queue, scheduler, db), CI |
 | Anmeldung | FreeIPA per LdapRecord (gleiche Konten wie Cybertools), FreeIPA-Gruppen → Rollen, lokales Notfall-Admin-Konto, API-Tokens (`read`/`write`) |
 | Rechte | Rollen Administrator, Techniker, Leser sowie eigene Rollen. Kundenzugriff je Benutzer einschränkbar. Verwaltung in der Oberfläche. Alle Änderungen landen im Aktivitätsprotokoll. |
-| Konto | Design hell/dunkel/System, Zeitzone, Spaltenauswahl je Tabelle, Expertenmodus, Passwort lokaler Konten, Benachrichtigungen |
+| Konto | Design hell/dunkel/System, Zeitzone, Sprache (Deutsch/Englisch), Spaltenauswahl je Tabelle, Expertenmodus, Passwort lokaler Konten, Benachrichtigungen |
 | Kunden und Standorte | Kunden kommen aus Cybertools, sonst lokal. Mehrere Standorte je Kunde, der Hauptstandort wird aus der Kundenanschrift angelegt. |
 | Cybertools | Abgleich alle 15 min: Kunden, Verträge (→ Leistungsmerkmale), Inventar mit MACs. Doku-Link je Kunde wird in Cybertools gesetzt. |
 | Netzwerk | Gebäude/Etagen/Räume/Racks, Geräte mit Ports (Patchpanel/Switch in einem Schritt), Verbindungen, Dose erfassen (`record_link`), Kabelverfolgung, Topologie als Raster-Grafik, Portview, Soll/Ist-Abweichungen (Drift), Journal, Suche (auch Client-MAC) |
@@ -437,6 +437,37 @@ Reiter „Statistik“ je Kunde (#20):
 - **Portauslastung je Gerät** für Switches, Router, Firewalls und Access Points, dazu Geräte je Typ und offene Befunde nach Schwere.
 
 `portflow:stats` speichert die Kennzahlen jede Nacht um 02:50. Der heutige Tag zeigt immer den aktuellen Stand. Die Tageswerte bleiben 730 Tage (`RETENTION_STATS_DAYS`).
+
+## Sprachen
+
+Oberfläche und API gibt es auf Deutsch und Englisch (#11):
+
+- **Auswahl** unter Konto → Darstellung → Sprache: Deutsch, English oder „Wie der Browser“ (Standard). Ohne passende Browsersprache gilt Deutsch. Der Wechsel lädt die Seite neu.
+- **API**: Meldungen, Prüfmeldungen und Beschriftungen (Gerätetypen, Status, Rechte …) kommen in der Sprache aus `Accept-Language`. Ohne Header gilt `APP_LOCALE` (Standard `de`). Die Oberfläche schickt die gewählte Sprache mit.
+- **Gespeicherte Texte** bleiben in der Sprache, in der sie entstanden sind: Journal, Befunde und Benachrichtigungen. Was nachts oder per Befehl entsteht, ist in `APP_LOCALE`.
+- **Datum und Zahlen** folgen der Sprache (Englisch: britisches Format, z. B. 10/12/2026).
+
+Übersetzen (wie gettext: der deutsche Text ist der Schlüssel):
+
+```js
+// Frontend: frontend/src/i18n/en.json
+t('Gerät löschen')                        // in Vorlagen: $t('Gerät löschen')
+t('{n} Ports aktiv', { n: 3 })
+tn('{n} Gerät', '{n} Geräte', count)
+```
+
+```php
+// Backend: lang/en.json
+__('Port „:name“ gibt es am Gerät schon.', ['name' => $port->name])
+```
+
+- Beschriftungen in Konstanten und Konfigurationsdateien bleiben deutsch und werden bei der Ausgabe übersetzt (`App\Support\Labels::tr()`).
+- Fehlt eine Übersetzung, erscheint der deutsche Text.
+- `npm run check:i18n` (Frontend) und `TranslationsTest` (Backend) prüfen in der CI:
+  - keine festen Texte in Vorlagen;
+  - jeder Text hat eine englische Fassung mit denselben Platzhaltern;
+  - keine verwaisten Einträge.
+- `npm run check:i18n -- --missing` bzw. `I18N_DUMP=1 vendor/bin/phpunit --filter=TranslationsTest` listen fehlende Schlüssel auf.
 
 ## Topologie
 

@@ -10,6 +10,7 @@ import AttachmentsPanel from '../components/AttachmentsPanel.vue'
 import RackElevation from '../components/RackElevation.vue'
 import CustomFieldInputs from '../components/CustomFieldInputs.vue'
 import { customForm, customPayload, fieldsFor, formatCustom } from '../utils/customFields'
+import { t } from '../i18n'
 
 const props = defineProps({ id: { type: String, required: true } })
 const auth = useAuthStore()
@@ -83,8 +84,8 @@ async function save() {
   }
 }
 async function remove(l) {
-  const extra = l.attachments_count ? ` Dabei werden ${l.attachments_count} Anhänge gelöscht.` : ''
-  if (!confirm(`„${l.path}“ löschen?${extra}`)) return
+  const extra = l.attachments_count ? t(' Dabei werden {attachments_count} Anhänge gelöscht.', { attachments_count: l.attachments_count }) : ''
+  if (!confirm(t('„{path}“ löschen?{extra}', { path: l.path, extra }))) return
   try {
     await api.delete(`/api/v1/locations/${l.id}`)
     load()
@@ -102,56 +103,56 @@ onMounted(load)
     <div class="space-y-4">
       <ErrorBox :message="error" />
       <div class="flex items-center justify-between">
-        <p class="text-sm text-gray-400">Gebäude, Etagen, Räume und Racks je Standort.</p>
-        <button v-if="canEdit" class="btn-primary" :disabled="!sites.length" @click="create()"><Plus class="h-4 w-4" /> Gebäude</button>
+        <p class="text-sm text-gray-400">{{ $t('Gebäude, Etagen, Räume und Racks je Standort.') }}</p>
+        <button v-if="canEdit" class="btn-primary" :disabled="!sites.length" @click="create()"><Plus class="h-4 w-4" /> {{ $t('Gebäude') }}</button>
       </div>
-      <p v-if="!sites.length" class="text-sm text-amber-400">Zuerst in der Übersicht einen Standort anlegen.</p>
+      <p v-if="!sites.length" class="text-sm text-amber-400">{{ $t('Zuerst in der Übersicht einen Standort anlegen.') }}</p>
 
       <form v-if="form" class="card grid gap-3 md:grid-cols-3" @submit.prevent="save">
         <div>
-          <label class="label">Typ</label>
+          <label class="label">{{ $t('Typ') }}</label>
           <select v-model="form.type" class="input" :disabled="!!form.id">
             <option v-for="(text, key) in meta?.location_types" :key="key" :value="key">{{ text }}</option>
           </select>
         </div>
         <div>
-          <label class="label">Name</label>
+          <label class="label">{{ $t('Name') }}</label>
           <input v-model="form.name" class="input" placeholder="z. B. 1.04" required />
         </div>
         <div>
-          <label class="label">Standort</label>
+          <label class="label">{{ $t('Standort') }}</label>
           <select v-model="form.site_id" class="input" required>
             <option v-for="s in sites" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>
         </div>
         <div v-if="form.type !== 'building'" class="md:col-span-2">
-          <label class="label">Liegt in</label>
+          <label class="label">{{ $t('Liegt in') }}</label>
           <select v-model="form.parent_id" class="input">
-            <option :value="null">– direkt am Standort –</option>
+            <option :value="null">{{ $t('– direkt am Standort –') }}</option>
             <option v-for="p in parentOptions" :key="p.id" :value="p.id">{{ p.path }}</option>
           </select>
         </div>
         <div v-if="form.type === 'rack'" class="flex gap-2">
-          <div><label class="label">Höhe (HE)</label><input v-model.number="form.rack_units" type="number" min="1" max="60" class="input" /></div>
-          <div><label class="label">Traglast kg</label><input v-model.number="form.max_load_kg" type="number" min="0" class="input" /></div>
+          <div><label class="label">{{ $t('Höhe (HE)') }}</label><input v-model.number="form.rack_units" type="number" min="1" max="60" class="input" /></div>
+          <div><label class="label">{{ $t('Traglast kg') }}</label><input v-model.number="form.max_load_kg" type="number" min="0" class="input" /></div>
         </div>
         <div v-if="form.type === 'room'">
-          <label class="label">Fläche m²</label><input v-model.number="form.floor_area_m2" type="number" min="0" step="0.1" class="input" />
+          <label class="label">{{ $t('Fläche m²') }}</label><input v-model.number="form.floor_area_m2" type="number" min="0" step="0.1" class="input" />
         </div>
         <div v-if="['room', 'rack'].includes(form.type)" class="flex gap-2">
-          <div><label class="label">Breite cm</label><input v-model.number="form.width_cm" type="number" min="1" class="input" :placeholder="form.type === 'rack' ? '60' : ''" /></div>
-          <div><label class="label">Tiefe cm</label><input v-model.number="form.depth_cm" type="number" min="1" class="input" :placeholder="form.type === 'rack' ? '100' : ''" /></div>
+          <div><label class="label">{{ $t('Breite cm') }}</label><input v-model.number="form.width_cm" type="number" min="1" class="input" :placeholder="form.type === 'rack' ? '60' : ''" /></div>
+          <div><label class="label">{{ $t('Tiefe cm') }}</label><input v-model.number="form.depth_cm" type="number" min="1" class="input" :placeholder="form.type === 'rack' ? '100' : ''" /></div>
         </div>
-        <div v-if="form.type === 'rack'" class="flex gap-2" title="Lage der linken vorderen Ecke im Raum, Drehung im Uhrzeigersinn (0 = Front nach vorn)">
-          <div><label class="label">Lage x cm</label><input v-model.number="form.pos_x_cm" type="number" class="input" /></div>
-          <div><label class="label">Lage y cm</label><input v-model.number="form.pos_y_cm" type="number" class="input" /></div>
-          <div><label class="label">Drehung °</label><select v-model.number="form.rotation" class="input"><option :value="null">0</option><option v-for="r in [90, 180, 270]" :key="r" :value="r">{{ r }}</option></select></div>
+        <div v-if="form.type === 'rack'" class="flex gap-2" :title="$t('Lage der linken vorderen Ecke im Raum, Drehung im Uhrzeigersinn (0 = Front nach vorn)')">
+          <div><label class="label">{{ $t('Lage x cm') }}</label><input v-model.number="form.pos_x_cm" type="number" class="input" /></div>
+          <div><label class="label">{{ $t('Lage y cm') }}</label><input v-model.number="form.pos_y_cm" type="number" class="input" /></div>
+          <div><label class="label">{{ $t('Drehung °') }}</label><select v-model.number="form.rotation" class="input"><option :value="null">0</option><option v-for="r in [90, 180, 270]" :key="r" :value="r">{{ r }}</option></select></div>
         </div>
         <CustomFieldInputs :fields="customFields" :values="form.custom" />
-        <textarea v-model="form.description" class="input md:col-span-3" rows="2" placeholder="Beschreibung" />
+        <textarea v-model="form.description" class="input md:col-span-3" rows="2" :placeholder="$t('Beschreibung')" />
         <div class="flex justify-end gap-2 md:col-span-3">
-          <button type="button" class="btn-secondary" @click="form = null">Abbrechen</button>
-          <button class="btn-primary">Speichern</button>
+          <button type="button" class="btn-secondary" @click="form = null">{{ $t('Abbrechen') }}</button>
+          <button class="btn-primary">{{ $t('Speichern') }}</button>
         </div>
       </form>
 
@@ -161,17 +162,17 @@ onMounted(load)
             <div class="flex min-w-0 items-center gap-2" :style="{ paddingLeft: `${depth(l) * 1.25}rem` }">
               <component :is="ICONS[l.type]" class="h-4 w-4 shrink-0 text-gray-500" />
               <RouterLink :to="{ name: 'customer-devices', params: { id }, query: { location_id: l.id } }" class="truncate hover:text-blue-400">{{ l.name }}</RouterLink>
-              <span class="text-xs text-gray-500">{{ meta?.location_types?.[l.type] }}<template v-if="l.rack_units"> · {{ l.rack_units }} HE</template></span>
-              <span v-if="l.devices_count" class="rounded bg-gray-800 px-1.5 text-xs text-gray-400">{{ l.devices_count }} Geräte</span>
+              <span class="text-xs text-gray-500">{{ meta?.location_types?.[l.type] }}<template v-if="l.rack_units"> {{ $t('· {rack_units} HE', { rack_units: l.rack_units }) }}</template></span>
+              <span v-if="l.devices_count" class="rounded bg-gray-800 px-1.5 text-xs text-gray-400">{{ $t('{devices_count} Geräte', { devices_count: l.devices_count }) }}</span>
               <span v-if="customSummary(l)" class="hidden truncate text-xs text-gray-500 md:inline">{{ customSummary(l) }}</span>
             </div>
             <div class="flex shrink-0 gap-1">
-              <RouterLink v-if="['room', 'rack'].includes(l.type)" :to="{ name: 'location-3d', params: { id: l.id } }" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="3D-Ansicht" aria-label="3D-Ansicht"><Box class="h-4 w-4" /></RouterLink>
+              <RouterLink v-if="['room', 'rack'].includes(l.type)" :to="{ name: 'location-3d', params: { id: l.id } }" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" :title="$t('3D-Ansicht')" :aria-label="$t('3D-Ansicht')"><Box class="h-4 w-4" /></RouterLink>
               <button
                 v-if="l.type === 'rack'"
                 class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white"
                 :class="rackOf === l.id ? 'bg-gray-800 text-white' : ''"
-                title="Rack-Ansicht" aria-label="Rack-Ansicht"
+                :title="$t('Rack-Ansicht')" :aria-label="$t('Rack-Ansicht')"
                 @click="rackOf = rackOf === l.id ? null : l.id"
               >
                 <Rows3 class="h-4 w-4" />
@@ -179,15 +180,15 @@ onMounted(load)
               <button
                 class="flex items-center gap-1 rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white"
                 :class="attachmentsOf === l.id ? 'bg-gray-800 text-white' : ''"
-                title="Anhänge (Fotos, Pläne)"
+                :title="$t('Anhänge (Fotos, Pläne)')"
                 @click="attachmentsOf = attachmentsOf === l.id ? null : l.id"
               >
                 <Paperclip class="h-4 w-4" /><span v-if="l.attachments_count" class="text-xs">{{ l.attachments_count }}</span>
               </button>
               <template v-if="canEdit">
-                <button v-if="l.type !== 'rack'" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="Darin anlegen" aria-label="Darin anlegen" @click="create(l)"><Plus class="h-4 w-4" /></button>
-                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" aria-label="Bearbeiten" @click="edit(l)"><Pencil class="h-4 w-4" /></button>
-                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" aria-label="Löschen" @click="remove(l)"><Trash2 class="h-4 w-4" /></button>
+                <button v-if="l.type !== 'rack'" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" :title="$t('Darin anlegen')" :aria-label="$t('Darin anlegen')" @click="create(l)"><Plus class="h-4 w-4" /></button>
+                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" :title="$t('Bearbeiten')" :aria-label="$t('Bearbeiten')" @click="edit(l)"><Pencil class="h-4 w-4" /></button>
+                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" :title="$t('Löschen')" :aria-label="$t('Löschen')" @click="remove(l)"><Trash2 class="h-4 w-4" /></button>
               </template>
             </div>
           </div>
@@ -198,7 +199,7 @@ onMounted(load)
             <AttachmentsPanel kind="locations" :id="l.id" @count="(n) => (l.attachments_count = n)" />
           </div>
         </template>
-        <p v-if="!locations.length" class="px-4 py-3 text-sm text-gray-500">Noch keine Orte.</p>
+        <p v-if="!locations.length" class="px-4 py-3 text-sm text-gray-500">{{ $t('Noch keine Orte.') }}</p>
       </div>
     </div>
   </div>

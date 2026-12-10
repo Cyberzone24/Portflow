@@ -63,7 +63,7 @@ class ConnectionController extends Controller
             $replaced = $this->makeRoom($data, $replace);
             $connection = Connection::create($data + ['customer_id' => $customer->id, 'source' => 'manual']);
             if ($replaced) {
-                JournalEntry::record($connection, $customer->id, 'ui', 'connection_replaced', 'Verbindung ersetzt bestehende Kabel', ['replaced' => $replaced]);
+                JournalEntry::record($connection, $customer->id, 'ui', 'connection_replaced', __('Verbindung ersetzt bestehende Kabel'), ['replaced' => $replaced]);
             }
 
             return $connection;
@@ -99,7 +99,7 @@ class ConnectionController extends Controller
     {
         $port = ['nullable', 'uuid', function ($attr, $value, $fail) use ($customer) {
             if ($value && ! DevicePort::query()->whereKey($value)->whereHas('device', fn ($q) => $q->where('customer_id', $customer->id))->exists()) {
-                $fail('Port gehört nicht zu diesem Kunden.');
+                $fail(__('Port gehört nicht zu diesem Kunden.'));
             }
         }];
 
@@ -127,10 +127,10 @@ class ConnectionController extends Controller
         $actual = array_filter([$merged['port_a_id'] ?? null, $merged['port_b_id'] ?? null]);
         $expected = array_filter([$merged['expected_port_a_id'] ?? null, $merged['expected_port_b_id'] ?? null]);
         if (count($actual) === 1 || count($expected) === 1 || (! $actual && ! $expected)) {
-            throw ValidationException::withMessages(['port_a_id' => 'Eine Verbindung braucht zwei Enden (Ist und/oder Soll).']);
+            throw ValidationException::withMessages(['port_a_id' => __('Eine Verbindung braucht zwei Enden (Ist und/oder Soll).')]);
         }
         if ((count($actual) === 2 && count(array_unique($actual)) === 1) || (count($expected) === 2 && count(array_unique($expected)) === 1)) {
-            throw ValidationException::withMessages(['port_b_id' => 'Ein Port kann nicht mit sich selbst verbunden werden.']);
+            throw ValidationException::withMessages(['port_b_id' => __('Ein Port kann nicht mit sich selbst verbunden werden.')]);
         }
 
         return $data;
@@ -154,7 +154,7 @@ class ConnectionController extends Controller
             $existing = Connection::query()->where(fn ($q) => $q->where('port_a_id', $id)->orWhere('port_b_id', $id))
                 ->when($self, fn ($q) => $q->whereKeyNot($self->id))->get();
             if ($existing->contains(fn (Connection $c) => $c->otherEnd($id, false) === $newOther->id)) {
-                throw ValidationException::withMessages(['port_b_id' => 'Diese Verbindung gibt es schon.']);
+                throw ValidationException::withMessages(['port_b_id' => __('Diese Verbindung gibt es schon.')]);
             }
             if (! $port->isPassthrough()) {
                 $conflicts = $conflicts->merge($existing);
@@ -174,7 +174,7 @@ class ConnectionController extends Controller
         }
         if (! $replace) {
             abort(response()->json([
-                'message' => 'Am Port besteht schon eine Verbindung. Mit replace=true ersetzen.',
+                'message' => __('Am Port besteht schon eine Verbindung. Mit replace=true ersetzen.'),
                 'conflicts' => ConnectionResource::collection($conflicts->each->load(self::WITH))->resolve(),
             ], 409));
         }

@@ -3,6 +3,7 @@
 namespace Modules\Network\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\Labels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,8 +41,8 @@ class CustomFieldController extends Controller
 
         return response()->json([
             'data' => $fields->map->toApi()->values(),
-            'entities' => CustomField::ENTITIES,
-            'types' => CustomField::TYPES,
+            'entities' => Labels::tr(CustomField::ENTITIES),
+            'types' => Labels::tr(CustomField::TYPES),
             'can' => [
                 'manage_global' => $request->user()->can(Permissions::NETWORK_WRITE),
                 'manage_customer' => $customer ? $request->user()->can('editNetwork', $customer) : false,
@@ -66,7 +67,7 @@ class CustomFieldController extends Controller
         $this->authorizeScope($field->customer);
         $data = $request->validate($this->rules($request, $field));
         if ($field->type === 'select' && array_key_exists('options', $data) && ! $data['options']) {
-            throw ValidationException::withMessages(['options' => 'Eine Auswahl braucht mindestens einen Wert.']);
+            throw ValidationException::withMessages(['options' => __('Eine Auswahl braucht mindestens einen Wert.')]);
         }
         $field->update($data);
 
@@ -136,7 +137,7 @@ class CustomFieldController extends Controller
             ->when($customerId, fn ($q) => $q->where(fn ($q) => $q->whereNull('customer_id')->orWhere('customer_id', $customerId)))
             ->exists();
         if ($clash) {
-            throw ValidationException::withMessages(['key' => "Den Schlüssel „{$key}“ gibt es für diese Objektart schon."]);
+            throw ValidationException::withMessages(['key' => __('Den Schlüssel „:key“ gibt es für diese Objektart schon.', ['key' => $key])]);
         }
     }
 }

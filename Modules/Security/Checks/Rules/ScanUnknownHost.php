@@ -20,12 +20,12 @@ class ScanUnknownHost extends BaseRule
 
     public function name(): string
     {
-        return 'Unbekannter Host (Scan)';
+        return __('Unbekannter Host (Scan)');
     }
 
     public function description(): string
     {
-        return 'Ein Discovery-Scan hat einen aktiven Host gefunden, der keinem dokumentierten Gerät, keinem beobachteten Client und keinem Inventargerät zugeordnet ist.';
+        return __('Ein Discovery-Scan hat einen aktiven Host gefunden, der keinem dokumentierten Gerät, keinem beobachteten Client und keinem Inventargerät zugeordnet ist.');
     }
 
     public function defaults(): array
@@ -47,8 +47,8 @@ class ScanUnknownHost extends BaseRule
             $ports = collect($host->services ?? [])->map(fn ($s) => $s['port'].($s['service'] ? "/{$s['service']}" : ''))->all();
             yield [
                 'fingerprint' => $mac ?? $host->ip,
-                'title' => 'Unbekannter Host '.($host->hostname ? "{$host->hostname} ({$host->ip})" : $host->ip),
-                'details' => trim(($host->vendor ? "Hersteller: {$host->vendor}. " : '').($ports ? 'Offene Ports: '.self::list($ports, 10) : 'Keine offenen Ports.')),
+                'title' => __('Unbekannter Host :host', ['host' => $host->hostname ? "{$host->hostname} ({$host->ip})" : $host->ip]),
+                'details' => trim(($host->vendor ? __('Hersteller: :vendor. ', ['vendor' => $host->vendor]) : '').($ports ? __('Offene Ports: :ports', ['ports' => self::list($ports, 10)]) : __('Keine offenen Ports.'))),
                 'subject_type' => 'ScanHost',
                 'subject_id' => (string) $host->id,
                 'subject_label' => $host->hostname ?: $host->ip,

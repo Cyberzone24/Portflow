@@ -15,8 +15,6 @@ use Modules\Network\Models\Wlan;
 /** VLANs, IP-Bereiche und WLANs eines Kunden */
 class AddressingController extends Controller
 {
-    private const VLAN_MESSAGES = ['vid.unique' => 'Diese VLAN-ID gibt es am Standort schon.'];
-
     public function vlans(Customer $customer): JsonResponse
     {
         $this->authorize('view', $customer);
@@ -27,7 +25,7 @@ class AddressingController extends Controller
     public function storeVlan(Request $request, Customer $customer): JsonResponse
     {
         $this->authorize('editNetwork', $customer);
-        $vlan = Vlan::create($request->validate($this->vlanRules($request, $customer), self::VLAN_MESSAGES) + ['customer_id' => $customer->id]);
+        $vlan = Vlan::create($request->validate($this->vlanRules($request, $customer), ['vid.unique' => __('Diese VLAN-ID gibt es am Standort schon.')]) + ['customer_id' => $customer->id]);
 
         return response()->json(['data' => $this->vlanJson($vlan->load('ipRanges'))], 201);
     }
@@ -35,7 +33,7 @@ class AddressingController extends Controller
     public function updateVlan(Request $request, Vlan $vlan): JsonResponse
     {
         $this->authorize('update', $vlan);
-        $vlan->update($request->validate($this->vlanRules($request, $vlan->customer, $vlan), self::VLAN_MESSAGES));
+        $vlan->update($request->validate($this->vlanRules($request, $vlan->customer, $vlan), ['vid.unique' => __('Diese VLAN-ID gibt es am Standort schon.')]));
 
         return response()->json(['data' => $this->vlanJson($vlan->load('ipRanges'))]);
     }
@@ -128,7 +126,7 @@ class AddressingController extends Controller
         return [
             'cidr' => [$current ? 'sometimes' : 'required', 'string', 'max:49', function ($a, $v, $fail) {
                 if (! self::validCidr($v)) {
-                    $fail('Ungültiges Netz (z. B. 192.168.10.0/24).');
+                    $fail(__('Ungültiges Netz (z. B. 192.168.10.0/24).'));
                 }
             }],
             'name' => ['nullable', 'string', 'max:255'],

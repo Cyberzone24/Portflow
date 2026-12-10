@@ -5,6 +5,7 @@ import api, { errorMessage } from '../utils/api'
 import { useAuthStore } from '../stores/auth'
 import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
+import { t } from '../i18n'
 
 const props = defineProps({ id: { type: String, required: true } })
 const auth = useAuthStore()
@@ -20,7 +21,7 @@ const busy = ref(false)
 const onlyErrors = ref(true)
 const showColumns = ref(false)
 
-const ACTIONS = { created: 'neu', updated: 'geändert', unchanged: 'unverändert', error: 'Fehler' }
+const ACTIONS = { created: t('neu'), updated: t('geändert'), unchanged: t('unverändert'), error: t('Fehler') }
 const labels = computed(() => Object.fromEntries(schema.value.map((e) => [e.entity, e.label])))
 const selected = computed(() => schema.value.find((e) => e.entity === entity.value))
 const isJson = computed(() => file.value?.name?.toLowerCase().endsWith('.json'))
@@ -80,41 +81,40 @@ async function run(apply) {
       <ErrorBox :message="error" />
 
       <div class="card space-y-3">
-        <h2 class="flex items-center gap-2 text-lg font-semibold"><Download class="h-5 w-5 text-blue-500" /> Export</h2>
-        <p class="text-sm text-gray-400">Verweise stehen als Namen in der Datei (Ortspfad, Gerätename, Portname, VLAN-ID). Eine exportierte Datei lässt sich bearbeiten und wieder importieren, auch in einen anderen Kunden.</p>
+        <h2 class="flex items-center gap-2 text-lg font-semibold"><Download class="h-5 w-5 text-blue-500" /> {{ $t('Export') }}</h2>
+        <p class="text-sm text-gray-400">{{ $t('Verweise stehen als Namen in der Datei (Ortspfad, Gerätename, Portname, VLAN-ID). Eine exportierte Datei lässt sich bearbeiten und wieder importieren, auch in einen anderen Kunden.') }}</p>
         <div class="flex flex-wrap gap-2">
-          <a :href="exportUrl({ format: 'json' })" class="btn-primary"><FileJson class="h-4 w-4" /> Alles als JSON</a>
+          <a :href="exportUrl({ format: 'json' })" class="btn-primary"><FileJson class="h-4 w-4" /> {{ $t('Alles als JSON') }}</a>
           <a v-for="e in schema" :key="e.entity" :href="exportUrl({ format: 'csv', entity: e.entity })" class="btn-secondary"><FileSpreadsheet class="h-4 w-4" /> {{ e.label }}</a>
         </div>
       </div>
 
       <div v-if="canImport" class="card space-y-4">
-        <h2 class="flex items-center gap-2 text-lg font-semibold"><Upload class="h-5 w-5 text-blue-500" /> Import</h2>
+        <h2 class="flex items-center gap-2 text-lg font-semibold"><Upload class="h-5 w-5 text-blue-500" /> {{ $t('Import') }}</h2>
         <p class="text-sm text-gray-400">
-          Erst Vorschau, dann übernehmen. Zeilen werden über <code>id</code> oder den Namen gefunden und aktualisiert, sonst angelegt; gelöscht wird nichts.
-          Nur vorhandene Spalten werden übernommen, eine leere Zelle leert das Feld. Enthält eine Zeile einen Fehler, wird nichts gespeichert.
+          {{ $t('Erst Vorschau, dann übernehmen. Zeilen werden über') }} <code>id</code> {{ $t('oder den Namen gefunden und aktualisiert, sonst angelegt; gelöscht wird nichts. Nur vorhandene Spalten werden übernommen, eine leere Zelle leert das Feld. Enthält eine Zeile einen Fehler, wird nichts gespeichert.') }}
         </p>
         <div class="grid gap-3 md:grid-cols-3">
           <div>
-            <label class="label">Datei (CSV oder JSON)</label>
+            <label class="label">{{ $t('Datei (CSV oder JSON)') }}</label>
             <input ref="fileInput" type="file" accept=".csv,.json,.txt,text/csv,application/json" class="input" @change="pick" />
           </div>
           <div>
-            <label class="label">Bereich</label>
+            <label class="label">{{ $t('Bereich') }}</label>
             <select v-model="entity" class="input" @change="result = null">
-              <option value="">{{ isJson ? 'Alle Bereiche aus der JSON-Datei' : '– bei CSV wählen –' }}</option>
+              <option value="">{{ isJson ? $t('Alle Bereiche aus der JSON-Datei') : $t('– bei CSV wählen –') }}</option>
               <option v-for="e in schema" :key="e.entity" :value="e.entity">{{ e.label }}</option>
             </select>
           </div>
           <div class="flex items-end gap-2">
-            <button class="btn-secondary" :disabled="!file || busy || (!isJson && !entity)" @click="run(false)">Vorschau</button>
-            <button class="btn-primary" :disabled="!file || busy || !result || result.applied || result.errors > 0" title="Erst Vorschau ohne Fehler" @click="run(true)">Übernehmen</button>
+            <button class="btn-secondary" :disabled="!file || busy || (!isJson && !entity)" @click="run(false)">{{ $t('Vorschau') }}</button>
+            <button class="btn-primary" :disabled="!file || busy || !result || result.applied || result.errors > 0" :title="$t('Erst Vorschau ohne Fehler')" @click="run(true)">{{ $t('Übernehmen') }}</button>
           </div>
         </div>
         <div v-if="selected" class="text-sm">
-          <button class="text-blue-400 hover:text-blue-300" @click="showColumns = !showColumns">{{ showColumns ? 'Spalten ausblenden' : `Spalten für ${selected.label}` }}</button>
+          <button class="text-blue-400 hover:text-blue-300" @click="showColumns = !showColumns">{{ showColumns ? $t('Spalten ausblenden') : $t('Spalten für {name}', { name: selected.label }) }}</button>
           <span class="text-gray-600"> · </span>
-          <button class="text-blue-400 hover:text-blue-300" @click="template(selected)">Vorlage herunterladen</button>
+          <button class="text-blue-400 hover:text-blue-300" @click="template(selected)">{{ $t('Vorlage herunterladen') }}</button>
           <table v-if="showColumns" class="mt-2 w-full text-sm">
             <tr v-for="c in selected.columns" :key="c.name" class="border-b border-gray-800">
               <td class="py-1 pr-4 font-mono text-xs text-gray-300">{{ c.name }}</td>
@@ -124,11 +124,11 @@ async function run(apply) {
         </div>
 
         <div v-if="result" class="space-y-3">
-          <p v-if="result.applied" class="text-sm text-green-400">Übernommen.</p>
-          <p v-else-if="result.errors" class="text-sm text-red-400">{{ result.errors }} {{ result.errors === 1 ? 'Zeile hat' : 'Zeilen haben' }} Fehler. Nichts gespeichert; Datei korrigieren und erneut prüfen.</p>
-          <p v-else class="text-sm text-gray-300">Vorschau ohne Fehler. Noch nichts gespeichert.</p>
+          <p v-if="result.applied" class="text-sm text-green-400">{{ $t('Übernommen.') }}</p>
+          <p v-else-if="result.errors" class="text-sm text-red-400">{{ $tn('{n} Zeile hat Fehler. Nichts gespeichert; Datei korrigieren und erneut prüfen.', '{n} Zeilen haben Fehler. Nichts gespeichert; Datei korrigieren und erneut prüfen.', result.errors) }}</p>
+          <p v-else class="text-sm text-gray-300">{{ $t('Vorschau ohne Fehler. Noch nichts gespeichert.') }}</p>
           <table class="text-sm">
-            <thead class="table-head"><tr><th class="py-1 pr-6">Bereich</th><th v-for="(l, k) in ACTIONS" :key="k" class="py-1 pr-6 text-right">{{ l }}</th></tr></thead>
+            <thead class="table-head"><tr><th class="py-1 pr-6">{{ $t('Bereich') }}</th><th v-for="(l, k) in ACTIONS" :key="k" class="py-1 pr-6 text-right">{{ l }}</th></tr></thead>
             <tbody>
               <tr v-for="(s, e) in result.summary" :key="e">
                 <td class="py-1 pr-6 text-gray-300">{{ labels[e] || e }}</td>
@@ -139,10 +139,10 @@ async function run(apply) {
               </tr>
             </tbody>
           </table>
-          <label class="flex items-center gap-2 text-sm text-gray-400"><input v-model="onlyErrors" type="checkbox" /> nur Fehler</label>
+          <label class="flex items-center gap-2 text-sm text-gray-400"><input v-model="onlyErrors" type="checkbox" /> {{ $t('nur Fehler') }}</label>
           <div class="max-h-96 overflow-y-auto rounded-lg border border-gray-800">
             <table class="w-full text-sm">
-              <thead class="table-head sticky top-0 bg-gray-950"><tr><th class="px-3 py-2">Bereich</th><th class="px-3 py-2">Zeile</th><th class="px-3 py-2">Eintrag</th><th class="px-3 py-2">Ergebnis</th></tr></thead>
+              <thead class="table-head sticky top-0 bg-gray-950"><tr><th class="px-3 py-2">{{ $t('Bereich') }}</th><th class="px-3 py-2">{{ $t('Zeile') }}</th><th class="px-3 py-2">{{ $t('Eintrag') }}</th><th class="px-3 py-2">{{ $t('Ergebnis') }}</th></tr></thead>
               <tbody class="divide-y divide-gray-800">
                 <tr v-for="r in rows" :key="`${r.entity}-${r.line}`">
                   <td class="px-3 py-1.5 text-gray-400">{{ labels[r.entity] || r.entity }}</td>
@@ -154,11 +154,11 @@ async function run(apply) {
                     <div v-for="m in r.errors" :key="m" class="text-xs text-red-400">{{ m }}</div>
                   </td>
                 </tr>
-                <tr v-if="!rows.length"><td colspan="4" class="px-3 py-2 text-gray-500">{{ onlyErrors ? 'Keine Fehler.' : 'Keine Zeilen.' }}</td></tr>
+                <tr v-if="!rows.length"><td colspan="4" class="px-3 py-2 text-gray-500">{{ onlyErrors ? $t('Keine Fehler.') : $t('Keine Zeilen.') }}</td></tr>
               </tbody>
             </table>
           </div>
-          <p v-if="result.rows_truncated" class="text-xs text-gray-500">Liste gekürzt; Fehler stehen vorne.</p>
+          <p v-if="result.rows_truncated" class="text-xs text-gray-500">{{ $t('Liste gekürzt; Fehler stehen vorne.') }}</p>
         </div>
       </div>
     </div>

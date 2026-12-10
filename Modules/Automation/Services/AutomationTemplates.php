@@ -24,7 +24,7 @@ class AutomationTemplates
 
     public function profile(string $key): array
     {
-        return $this->profiles()[$key] ?? throw new AutomationException("Unbekanntes Profil „{$key}“.");
+        return $this->profiles()[$key] ?? throw new AutomationException(__('Unbekanntes Profil „:key“.', ['key' => $key]));
     }
 
     /** Vorlagen, die es für die Familie des Profils gibt (ohne Profil: alle) */
@@ -35,9 +35,9 @@ class AutomationTemplates
         return collect(config('automation.templates', []))
             ->filter(fn ($t) => ! $family || ! empty($t['commands'][$family]))
             ->map(fn ($t) => [
-                'label' => $t['label'],
+                'label' => __($t['label']),
                 'scope' => $t['scope'] ?? 'port',
-                'variables' => collect($t['variables'])->map(fn ($v) => ['label' => $v['label'], 'type' => $v['type'], 'required' => (bool) ($v['required'] ?? false)])->all(),
+                'variables' => collect($t['variables'])->map(fn ($v) => ['label' => __($v['label']), 'type' => $v['type'], 'required' => (bool) ($v['required'] ?? false)])->all(),
                 'rollback' => ! empty($t['rollback']),
                 'requires' => $t['requires'] ?? null,
             ])->all();
@@ -64,13 +64,13 @@ class AutomationTemplates
     {
         $profile = $this->profile($profileKey);
         $family = $profile['family'];
-        $template = config("automation.templates.{$templateKey}") ?? throw new AutomationException("Unbekannte Vorlage „{$templateKey}“.");
+        $template = config("automation.templates.{$templateKey}") ?? throw new AutomationException(__('Unbekannte Vorlage „:template_key“.', ['template_key' => $templateKey]));
         if (empty($template['commands'][$family])) {
-            throw new AutomationException("Vorlage „{$template['label']}“ gibt es für das Profil „{$profile['label']}“ nicht.");
+            throw new AutomationException(__('Vorlage „:label“ gibt es für das Profil „:label2“ nicht.', ['label' => $template['label'], 'label2' => $profile['label']]));
         }
 
         if (($template['requires'] ?? null) === 'poe' && $port && ! self::hasPoe($port)) {
-            throw new AutomationException("Port „{$port->name}“ hat laut Doku und Ist-Daten kein PoE.");
+            throw new AutomationException(__('Port „:name“ hat laut Doku und Ist-Daten kein PoE.', ['name' => $port->name]));
         }
         $context = $port ? $this->context($port) : [];
         $vars = [];
@@ -89,7 +89,7 @@ class AutomationTemplates
             }
             if ($raw === null || $raw === '') {
                 if (! empty($def['required'])) {
-                    $errors["variables.{$name}"] = "{$def['label']} fehlt".(($def['default'] ?? null) === 'convention' && $port ? ' (kein Kabelweg dokumentiert, bitte angeben).' : '.');
+                    $errors["variables.{$name}"] = (($def['default'] ?? null) === 'convention' && $port ? __(':label fehlt (kein Kabelweg dokumentiert, bitte angeben).', ['label' => $def['label']]) : __(':label fehlt.', ['label' => $def['label']]));
                 }
                 $vars[$name] = '';
 
@@ -112,13 +112,13 @@ class AutomationTemplates
         if (! empty($template['rollback'][$family])) {
             $missing = array_filter($template['rollback_requires'] ?? [], fn ($k) => ($all[$k] ?? '') === '');
             if ($missing) {
-                $warnings[] = 'Kein Rückbau möglich: Ist-Zustand des Ports unbekannt (erst per SNMP oder UniFi abgleichen).';
+                $warnings[] = __('Kein Rückbau möglich: Ist-Zustand des Ports unbekannt (erst per SNMP oder UniFi abgleichen).');
             } else {
                 $rollback = $this->lines($template['rollback'][$family], $all);
             }
         }
         if ($port && $port->observed_name && isset($vars['interface']) && $vars['interface'] !== $port->observed_name) {
-            $warnings[] = "Interface „{$vars['interface']}“ weicht vom beobachteten Namen „{$port->observed_name}“ ab.";
+            $warnings[] = __('Interface „:interface“ weicht vom beobachteten Namen „:observed_name“ ab.', ['interface' => $vars['interface'], 'observed_name' => $port->observed_name]);
         }
 
         return ['variables' => $vars, 'commands' => $commands, 'rollback' => $rollback, 'warnings' => $warnings];
@@ -153,12 +153,12 @@ class AutomationTemplates
     {
         $expected = $port->vlans()->where('is_expected', true)->get();
         if ($expected->isEmpty()) {
-            throw new AutomationException("Für Port „{$port->name}“ sind keine Soll-VLANs dokumentiert.");
+            throw new AutomationException(__('Für Port „:name“ sind keine Soll-VLANs dokumentiert.', ['name' => $port->name]));
         }
         $untagged = $expected->where('tagged', false)->pluck('vlan');
         $tagged = $expected->where('tagged', true)->pluck('vlan');
         if ($untagged->count() > 1) {
-            throw new AutomationException("Port „{$port->name}“: mehr als ein ungetaggtes VLAN im Soll.");
+            throw new AutomationException(__('Port „:name“: mehr als ein ungetaggtes VLAN im Soll.', ['name' => $port->name]));
         }
 
         return $tagged->isEmpty()
@@ -232,25 +232,25 @@ class AutomationTemplates
         switch ($type) {
             case 'interface':
                 if (! preg_match(self::INTERFACE_PATTERN, $raw)) {
-                    throw new AutomationException('ungültiger Interface-Name.');
+                    throw new AutomationException(__('ungültiger Interface-Name.'));
                 }
 
                 return $raw;
             case 'vlan':
                 if (! ctype_digit($raw) || (int) $raw < 1 || (int) $raw > 4094) {
-                    throw new AutomationException('VLAN muss zwischen 1 und 4094 liegen.');
+                    throw new AutomationException(__('VLAN muss zwischen 1 und 4094 liegen.'));
                 }
 
                 return (string) (int) $raw;
             case 'vlan_name':
                 if (! preg_match('/^[A-Za-z0-9_.\-]{1,31}$/', $raw)) {
-                    throw new AutomationException('nur Buchstaben, Ziffern, „_“, „-“ und „.“ (höchstens 31 Zeichen).');
+                    throw new AutomationException(__('nur Buchstaben, Ziffern, „_“, „-“ und „.“ (höchstens 31 Zeichen).'));
                 }
 
                 return $raw;
             case 'seconds':
                 if (! ctype_digit($raw) || (int) $raw < 1 || (int) $raw > 120) {
-                    throw new AutomationException('1 bis 120 Sekunden.');
+                    throw new AutomationException(__('1 bis 120 Sekunden.'));
                 }
 
                 return (string) (int) $raw;
@@ -258,10 +258,10 @@ class AutomationTemplates
                 return $this->vlanList($raw, $listFormat);
             case 'text':
                 if (preg_match('/[\x00-\x1F\x7F]/', $raw)) {
-                    throw new AutomationException('Steuerzeichen sind nicht erlaubt.');
+                    throw new AutomationException(__('Steuerzeichen sind nicht erlaubt.'));
                 }
                 if (! preg_match('/^[\x20-\x3E\x40-\x7E]+$/', $raw)) {
-                    throw new AutomationException('nur ASCII ohne „?“ erlaubt.');
+                    throw new AutomationException(__('nur ASCII ohne „?“ erlaubt.'));
                 }
                 if (mb_strlen($raw) > (int) config('automation.description_max', 80)) {
                     throw new AutomationException('zu lang.');
@@ -269,7 +269,7 @@ class AutomationTemplates
 
                 return $raw;
         }
-        throw new AutomationException("unbekannter Typ „{$type}“.");
+        throw new AutomationException(__('unbekannter Typ „:type“.', ['type' => $type]));
     }
 
     /** „10,20,30-40“ oder „10 20 30 to 40“ → Profilformat (Huawei: „10 20 30 to 40“, Cisco: „10,20,30-40“) */
@@ -279,16 +279,16 @@ class AutomationTemplates
         $ranges = [];
         foreach (preg_split('/[\s,;]+/', $text, -1, PREG_SPLIT_NO_EMPTY) as $part) {
             if (! preg_match('/^(\d{1,4})(?:-(\d{1,4}))?$/', $part, $m)) {
-                throw new AutomationException("„{$part}“ ist kein VLAN bzw. Bereich.");
+                throw new AutomationException(__('„:part“ ist kein VLAN bzw. Bereich.', ['part' => $part]));
             }
             [$from, $to] = [(int) $m[1], (int) ($m[2] ?? $m[1])];
             if ($from < 1 || $to > 4094 || $from > $to) {
-                throw new AutomationException("Bereich „{$part}“ liegt nicht in 1–4094.");
+                throw new AutomationException(__('Bereich „:part“ liegt nicht in 1–4094.', ['part' => $part]));
             }
             $ranges[] = [$from, $to];
         }
         if (! $ranges) {
-            throw new AutomationException('keine VLANs angegeben.');
+            throw new AutomationException(__('keine VLANs angegeben.'));
         }
         usort($ranges, fn ($a, $b) => $a <=> $b);
 

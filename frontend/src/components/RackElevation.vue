@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import api, { errorMessage } from '../utils/api'
 import { label, useNetworkMeta } from '../utils/network'
+import { intlLocale } from '../i18n'
+import { t } from '../i18n'
 
 /**
  * 2D-Rack: HE-Belegung von oben (höchste HE) nach unten (HE 1). Mit „units“ wird das Rack zur Auswahl:
@@ -51,8 +53,8 @@ const occupied = computed(() => {
 
 function check(pos, units) {
   if (!pos) return null
-  if (pos + units - 1 > height.value) return `Passt nicht: das Rack hat nur ${height.value} HE.`
-  for (let u = pos; u < pos + units; u++) if (occupied.value[u]) return `HE ${u} belegt durch „${occupied.value[u].name}“.`
+  if (pos + units - 1 > height.value) return t('Passt nicht: das Rack hat nur {value} HE.', { value: height.value })
+  for (let u = pos; u < pos + units; u++) if (occupied.value[u]) return t('HE {u} belegt durch „{p1}“.', { u, p1: occupied.value[u].name })
   return ''
 }
 const preview = computed(() => {
@@ -85,7 +87,7 @@ const rowHeight = computed(() => (props.compact ? '1.1rem' : '1.5rem'))
     <template v-if="rack">
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 text-xs text-gray-400">
         <span class="font-medium text-gray-300">{{ rack.path }}</span>
-        <span>{{ rack.used_units }} / {{ height }} HE belegt<template v-if="rack.load_kg"> · {{ rack.load_kg.toLocaleString('de-DE') }} kg</template><template v-if="rack.max_load_kg"> von {{ rack.max_load_kg.toLocaleString('de-DE') }} kg</template></span>
+        <span>{{ $t('{used_units} / {height} HE belegt', { used_units: rack.used_units, height }) }}<template v-if="rack.load_kg"> {{ $t('· {p0} kg', { p0: rack.load_kg.toLocaleString(intlLocale()) }) }}</template><template v-if="rack.max_load_kg"> {{ $t('von {p0} kg', { p0: rack.max_load_kg.toLocaleString(intlLocale()) }) }}</template></span>
       </div>
       <div v-if="rack.max_load_kg" class="h-1.5 overflow-hidden rounded bg-gray-800">
         <div class="h-full" :class="loadPercent >= 100 ? 'bg-red-500' : loadPercent > 80 ? 'bg-amber-500' : 'bg-green-500'" :style="{ width: `${loadPercent}%` }" />
@@ -116,7 +118,7 @@ const rowHeight = computed(() => (props.compact ? '1.1rem' : '1.5rem'))
             class="z-10 m-px flex min-w-0 items-center gap-2 overflow-hidden rounded-sm px-2 text-xs text-white shadow"
             :class="units ? 'pointer-events-none opacity-80' : 'hover:brightness-125'"
             :style="{ gridRow: `${rowOf(d.rack_position, d.rack_units || 1)} / span ${d.rack_units || 1}`, gridColumn: 1, background: colorOf(d.type) }"
-            :title="`${d.name} · ${label(meta?.device_types, d.type)}${d.model ? ' · ' + d.model : ''} · HE ${d.rack_position}${(d.rack_units || 1) > 1 ? '–' + (d.rack_position + d.rack_units - 1) : ''}${d.weight_kg ? ' · ' + d.weight_kg + ' kg' : ''}`"
+            :title="`${d.name} · ${label(meta?.device_types, d.type)}${d.model ? ' · ' + d.model : ''} · ${$t('HE')} ${d.rack_position}${(d.rack_units || 1) > 1 ? '–' + (d.rack_position + d.rack_units - 1) : ''}${d.weight_kg ? ' · ' + d.weight_kg + ' kg' : ''}`"
           >
             <span class="truncate font-medium">{{ d.name }}</span>
             <span v-if="!compact && d.model" class="truncate text-white/60">{{ d.model }}</span>
@@ -128,15 +130,15 @@ const rowHeight = computed(() => (props.compact ? '1.1rem' : '1.5rem'))
             :style="{ gridRow: `${Math.max(1, rowOf(preview.pos, preview.units))} / span ${Math.min(preview.units, height - preview.pos + 1)}`, gridColumn: 1 }"
             data-testid="rack-preview"
           >
-            <span class="truncate">{{ deviceName || 'Neues Gerät' }} · HE {{ preview.pos }}<template v-if="preview.units > 1">–{{ preview.pos + preview.units - 1 }}</template></span>
+            <span class="truncate">{{ $t('{p0} · HE {pos}', { p0: deviceName || $t('Neues Gerät'), pos: preview.pos }) }}<template v-if="preview.units > 1">–{{ preview.pos + preview.units - 1 }}</template></span>
           </div>
         </div>
       </div>
       <p v-if="preview?.problem" class="text-xs text-red-400">{{ preview.problem }}</p>
-      <p v-else-if="units" class="text-xs text-gray-500">Freie HE anklicken, um das Gerät ({{ units }} HE) dort einzubauen.</p>
+      <p v-else-if="units" class="text-xs text-gray-500">{{ $t('Freie HE anklicken, um das Gerät ({units} HE) dort einzubauen.', { units }) }}</p>
 
       <div v-if="rack.unplaced.length" class="text-xs text-gray-400">
-        Im Rack ohne HE:
+        {{ $t('Im Rack ohne HE:') }}
         <template v-for="(d, i) in rack.unplaced" :key="d.id"><template v-if="i">, </template><RouterLink :to="{ name: 'device', params: { id: d.id } }" class="hover:text-blue-400">{{ d.name }}</RouterLink></template>
       </div>
     </template>

@@ -30,12 +30,12 @@ class ScanInsecureService extends BaseRule
 
     public function name(): string
     {
-        return 'Unsicherer Dienst (Scan)';
+        return __('Unsicherer Dienst (Scan)');
     }
 
     public function description(): string
     {
-        return 'Telnet, FTP, r-Dienste o. ä. sind erreichbar; Infrastrukturgeräte bieten ihr Management über unverschlüsseltes HTTP an.';
+        return __('Telnet, FTP, r-Dienste o. ä. sind erreichbar; Infrastrukturgeräte bieten ihr Management über unverschlüsseltes HTTP an.');
     }
 
     public function evaluate(CheckContext $context, array $options): iterable
@@ -49,8 +49,9 @@ class ScanInsecureService extends BaseRule
                 }
                 $port = (int) $s['port'];
                 [$label, $severity] = self::INSECURE[$port] ?? [null, null];
+                $label = $label ? __($label) : null;
                 if (! $label && $device && in_array($port, [80, 8080], true)) {
-                    [$label, $severity] = ['Management über HTTP', 'medium'];
+                    [$label, $severity] = [__('Management über HTTP'), 'medium'];
                 }
                 if (! $label) {
                     continue;
@@ -59,7 +60,7 @@ class ScanInsecureService extends BaseRule
                 yield [
                     'fingerprint' => "{$host->ip}:{$port}",
                     'severity' => $severity,
-                    'title' => "{$name}: {$label} auf Port {$port}",
+                    'title' => __(':name: :label auf Port :port', ['name' => $name, 'label' => $label, 'port' => $port]),
                     'details' => trim(implode(' ', array_filter([$s['product'] ?? null, $s['version'] ?? null]))) ?: null,
                     'subject' => $device,
                     'subject_type' => $device ? null : 'ScanHost',

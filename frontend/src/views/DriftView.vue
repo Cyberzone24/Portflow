@@ -8,6 +8,7 @@ import { DRIFT_LABELS, formatDate, pageInfo } from '../utils/network'
 import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
 import Pager from '../components/Pager.vue'
+import { t } from '../i18n'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
@@ -56,7 +57,7 @@ onMounted(load)
     <div class="space-y-4">
       <ErrorBox :message="error" />
       <p v-if="notice" class="text-sm text-green-400">{{ notice }}</p>
-      <p class="text-sm text-gray-400">Unterschiede zwischen Dokumentation (Soll) und Beobachtung (Ist, aus UniFi, SNMP oder CLI).</p>
+      <p class="text-sm text-gray-400">{{ $t('Unterschiede zwischen Dokumentation (Soll) und Beobachtung (Ist, aus UniFi, SNMP oder CLI).') }}</p>
 
       <div class="flex flex-wrap gap-2">
         <button
@@ -68,19 +69,19 @@ onMounted(load)
         >
           {{ DRIFT_LABELS[cls] || cls }} · {{ count }}
         </button>
-        <span v-if="!Object.keys(summary).length" class="text-sm text-green-400">Keine Abweichungen.</span>
+        <span v-if="!Object.keys(summary).length" class="text-sm text-green-400">{{ $t('Keine Abweichungen.') }}</span>
         <button v-if="filter.device_id" class="flex items-center gap-1 rounded-full border border-blue-500 px-3 py-1 text-xs text-white" @click="filter.device_id = ''">
-          nur ein Gerät <X class="h-3 w-3" />
+          {{ $t('nur ein Gerät') }} <X class="h-3 w-3" />
         </button>
         <select v-model="filter.severity" class="input ml-auto w-auto">
-          <option value="">Alle Stufen</option><option value="warn">Warnungen</option><option value="info">Hinweise</option>
+          <option value="">{{ $t('Alle Stufen') }}</option><option value="warn">{{ $t('Warnungen') }}</option><option value="info">{{ $t('Hinweise') }}</option>
         </select>
       </div>
 
       <div class="card overflow-x-auto p-0">
         <table class="w-full text-sm">
           <thead class="table-head">
-            <tr><th class="px-3 py-2">Gerät · Port</th><th class="px-3 py-2">Abweichung</th><th class="px-3 py-2">Soll</th><th class="px-3 py-2">Ist</th><th class="px-3 py-2">Beobachtet</th><th class="px-3 py-2"></th></tr>
+            <tr><th class="px-3 py-2">{{ $t('Gerät · Port') }}</th><th class="px-3 py-2">{{ $t('Abweichung') }}</th><th class="px-3 py-2">{{ $t('Soll') }}</th><th class="px-3 py-2">{{ $t('Ist') }}</th><th class="px-3 py-2">{{ $t('Beobachtet') }}</th><th class="px-3 py-2"></th></tr>
           </thead>
           <tbody class="divide-y divide-gray-800">
             <tr v-for="(item, i) in items" :key="i">
@@ -96,8 +97,8 @@ onMounted(load)
               <td class="px-3 py-2">{{ item.current ?? '–' }}</td>
               <td class="whitespace-nowrap px-3 py-2 text-gray-500">{{ formatDate(item.observed_at) }}</td>
               <td class="px-3 py-2 text-right">
-                <button v-if="canEdit && item.acceptable" class="btn-secondary whitespace-nowrap py-1" title="Ist-Wert in die Dokumentation übernehmen" @click="accept(item)">
-                  <Check class="h-4 w-4" /> Soll übernehmen
+                <button v-if="canEdit && item.acceptable" class="btn-secondary whitespace-nowrap py-1" :title="$t('Ist-Wert in die Dokumentation übernehmen')" @click="accept(item)">
+                  <Check class="h-4 w-4" /> {{ $t('Soll übernehmen') }}
                 </button>
               </td>
             </tr>

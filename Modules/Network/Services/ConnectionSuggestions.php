@@ -173,13 +173,13 @@ class ConnectionSuggestions
     private function distance(array $origin, array $other): array
     {
         if (! $origin || ! $other) {
-            return [9, 'ohne Ort'];
+            return [9, __('ohne Ort')];
         }
         foreach ($origin as $level => $id) {
             if (in_array($id, $other, true)) {
                 $type = $this->locations[$id]->type;
 
-                return [$level, self::COMMON[$type] ?? self::NEAR[min($level, 3)]];
+                return [$level, __(self::COMMON[$type] ?? self::NEAR[min($level, 3)])];
             }
         }
 

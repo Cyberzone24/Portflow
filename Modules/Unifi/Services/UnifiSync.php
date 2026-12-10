@@ -123,7 +123,7 @@ class UnifiSync
             $existing->push($device);
             $this->stats['devices_created']++;
             JournalEntry::record($device, $console->customer_id, self::SOURCE, 'device_discovered',
-                "Neues Gerät aus UniFi: {$o['name']} ({$o['model']}, {$o['mac']})", ['console' => $console->name]);
+                __('Neues Gerät aus UniFi: :name (:model, :mac)', ['name' => $o['name'], 'model' => $o['model'], 'mac' => $o['mac']]), ['console' => $console->name]);
 
             return $device;
         }
@@ -190,13 +190,13 @@ class UnifiSync
 
         foreach ($observed as $o) {
             $idx = $o['idx'];
-            $keys = array_filter([PortNames::matchKey("Port {$idx}"), PortNames::matchKey((string) $idx), $o['name'] ? PortNames::matchKey($o['name']) : null]);
+            $keys = array_filter([PortNames::matchKey(__('Port :idx', ['idx' => $idx])), PortNames::matchKey((string) $idx), $o['name'] ? PortNames::matchKey($o['name']) : null]);
             $port = $ports->first(fn (DevicePort $p) => $p->external_id === (string) $idx)
                 ?? $ports->first(fn (DevicePort $p) => $p->external_id === null && in_array(PortNames::matchKey($p->name), $keys, true));
             $created = false;
             if (! $port) {
                 $port = $device->ports()->create([
-                    'name' => $this->freePortName($ports, "Port {$idx}"),
+                    'name' => $this->freePortName($ports, __('Port :idx', ['idx' => $idx])),
                     'sort' => $idx,
                     'type' => $o['media'],
                     'poe' => $o['poe_capable'],
@@ -358,7 +358,7 @@ class UnifiSync
             $wlan = $existing->get($w['id']);
             if (! $wlan) {
                 $wlan = Wlan::create($values + ['customer_id' => $customerId, 'site_id' => $console->site_id, 'source' => self::SOURCE, 'external_id' => $w['id']]);
-                JournalEntry::record($wlan, $customerId, self::SOURCE, 'wlan_discovered', "WLAN „{$wlan->ssid}“ erkannt ({$wlan->securityLabel()})");
+                JournalEntry::record($wlan, $customerId, self::SOURCE, 'wlan_discovered', __('WLAN „:ssid“ erkannt (:security_label)', ['ssid' => $wlan->ssid, 'security_label' => $wlan->securityLabel()]));
                 $this->stats['wlans_created']++;
             } else {
                 $before = $wlan->securityLabel();
@@ -366,14 +366,14 @@ class UnifiSync
                 $securityChanged = $wlan->isDirty(['security', 'protocol', 'encryption']);
                 $wlan->save();
                 if ($securityChanged) {
-                    JournalEntry::record($wlan, $customerId, self::SOURCE, 'wlan_security_changed', "WLAN „{$wlan->ssid}“: {$before} → {$wlan->securityLabel()}");
+                    JournalEntry::record($wlan, $customerId, self::SOURCE, 'wlan_security_changed', __('WLAN „:ssid“: :before → :security_label', ['ssid' => $wlan->ssid, 'before' => $before, 'security_label' => $wlan->securityLabel()]));
                 }
             }
             $this->stats['wlans']++;
         }
 
         foreach ($existing->reject(fn (Wlan $w) => in_array($w->external_id, $seen, true)) as $gone) {
-            JournalEntry::record($gone, $customerId, self::SOURCE, 'wlan_removed', "WLAN „{$gone->ssid}“ ist in UniFi nicht mehr vorhanden");
+            JournalEntry::record($gone, $customerId, self::SOURCE, 'wlan_removed', __('WLAN „:ssid“ ist in UniFi nicht mehr vorhanden', ['ssid' => $gone->ssid]));
             $gone->delete();
             $this->stats['wlans_removed']++;
         }

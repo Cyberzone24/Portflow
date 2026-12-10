@@ -30,7 +30,7 @@ class CustomValueRule implements DataAwareRule, ValidationRule
         $empty = $value === null || (is_string($value) && trim($value) === '');
         if ($empty) {
             if ($this->field->required && ($present || ! $this->partial)) {
-                $fail("{$this->field->label} ist ein Pflichtfeld.");
+                $fail(__(':label ist ein Pflichtfeld.', ['label' => $this->field->label]));
             }
 
             return;

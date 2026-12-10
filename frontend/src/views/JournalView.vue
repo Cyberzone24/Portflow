@@ -38,7 +38,7 @@ onMounted(() => load())
     <CustomerTabs :customer-id="id" />
     <div class="space-y-4">
       <ErrorBox :message="error" />
-      <p class="text-sm text-gray-400">Fachliche Vorgänge: Erfassungen, neue Geräte aus UniFi, Firmware- und VLAN-Änderungen, übernommene Abweichungen.</p>
+      <p class="text-sm text-gray-400">{{ $t('Fachliche Vorgänge: Erfassungen, neue Geräte aus UniFi, Firmware- und VLAN-Änderungen, übernommene Abweichungen.') }}</p>
       <div class="card divide-y divide-gray-800 p-0">
         <div v-for="e in entries" :key="e.id" class="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2 text-sm">
           <div class="min-w-0 [overflow-wrap:anywhere]">
@@ -47,7 +47,7 @@ onMounted(() => load())
             <!-- Expertenmodus (#39): Vorgang, Objekt und gespeicherte Daten -->
             <div v-if="expert" class="mt-0.5 font-mono text-xs text-gray-500">{{ e.action }} · {{ e.subject_type }} {{ e.subject_id }}</div>
             <details v-if="expert && hasData(e)" class="mt-1 text-xs">
-              <summary class="cursor-pointer text-gray-400 hover:text-white">Daten</summary>
+              <summary class="cursor-pointer text-gray-400 hover:text-white">{{ $t('Daten') }}</summary>
               <pre class="mt-1 max-h-64 overflow-auto rounded bg-gray-900 p-2 font-mono text-gray-300">{{ JSON.stringify(e.data, null, 2) }}</pre>
             </details>
           </div>
@@ -55,7 +55,7 @@ onMounted(() => load())
             {{ label(SOURCE_LABELS, e.source) }}<template v-if="e.user"> · {{ e.user.name }}</template> · {{ formatDate(e.created_at) }}
           </div>
         </div>
-        <p v-if="!entries.length" class="px-4 py-3 text-sm text-gray-500">Noch keine Einträge.</p>
+        <p v-if="!entries.length" class="px-4 py-3 text-sm text-gray-500">{{ $t('Noch keine Einträge.') }}</p>
       </div>
       <Pager :info="info" @page="load" />
     </div>

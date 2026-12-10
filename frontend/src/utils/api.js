@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { locale, t } from '../i18n'
 
 function getCookie(name) {
   const value = `; ${document.cookie}`
@@ -10,7 +11,8 @@ function getCookie(name) {
 const api = axios.create({
   baseURL: !import.meta.env.VITE_API_URL || import.meta.env.VITE_API_URL === 'same-origin' ? '' : import.meta.env.VITE_API_URL,
   withCredentials: true,
-  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  // Sprache der Server-Meldungen = Sprache der Oberfläche (#11)
+  headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'Accept-Language': locale },
 })
 
 api.interceptors.request.use((config) => {
@@ -32,7 +34,7 @@ api.interceptors.response.use(
 )
 
 /** Fehlermeldung aus einer Laravel-Antwort (Validierung oder message) */
-export function errorMessage(error, fallback = 'Unbekannter Fehler') {
+export function errorMessage(error, fallback = t('Unbekannter Fehler')) {
   const data = error?.response?.data
   if (data?.errors) return Object.values(data.errors).flat().join(' ')
   return data?.message || error?.message || fallback

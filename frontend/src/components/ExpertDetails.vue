@@ -2,9 +2,10 @@
 // Technische Angaben im Expertenmodus (#39): IDs zum Kopieren und die Rohdaten der API als JSON
 import { computed, ref } from 'vue'
 import { Check, Copy, Wrench } from '@lucide/vue'
+import { t } from '../i18n'
 
 const props = defineProps({
-  title: { type: String, default: 'Technische Details' },
+  title: { type: String, default: t('Technische Details') },
   ids: { type: Array, default: () => [] }, // [[Bezeichnung, Wert], …]; leere Werte entfallen
   raw: { type: Object, default: null },
   compact: { type: Boolean, default: false },
@@ -33,17 +34,17 @@ async function copy(key, text) {
         <dt class="text-xs text-gray-500">{{ k }}</dt>
         <dd class="flex items-center gap-1.5">
           <span class="truncate font-mono text-xs text-gray-300 select-all">{{ v }}</span>
-          <button type="button" class="shrink-0 text-gray-500 hover:text-white" :title="`${k} kopieren`" :aria-label="`${k} kopieren`" @click.stop="copy(k, v)">
+          <button type="button" class="shrink-0 text-gray-500 hover:text-white" :title="$t('{name} kopieren', { name: k })" :aria-label="$t('{name} kopieren', { name: k })" @click.stop="copy(k, v)">
             <component :is="copied === k ? Check : Copy" class="h-3.5 w-3.5" />
           </button>
         </dd>
       </div>
     </dl>
     <details v-if="raw" class="text-sm">
-      <summary class="cursor-pointer select-none text-gray-400 hover:text-white">Rohdaten (JSON)</summary>
+      <summary class="cursor-pointer select-none text-gray-400 hover:text-white">{{ $t('Rohdaten (JSON)') }}</summary>
       <div class="relative mt-2">
         <button type="button" class="btn-secondary absolute right-2 top-2 px-2 py-1 text-xs" @click="copy('json', json)">
-          <component :is="copied === 'json' ? Check : Copy" class="h-3.5 w-3.5" /> {{ copied === 'json' ? 'Kopiert' : 'Kopieren' }}
+          <component :is="copied === 'json' ? Check : Copy" class="h-3.5 w-3.5" /> {{ copied === 'json' ? $t('Kopiert') : $t('Kopieren') }}
         </button>
         <pre class="max-h-96 overflow-auto rounded-lg bg-gray-900 p-3 font-mono text-xs leading-relaxed text-gray-300">{{ json }}</pre>
       </div>

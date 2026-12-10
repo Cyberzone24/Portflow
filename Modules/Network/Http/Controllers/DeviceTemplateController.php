@@ -113,7 +113,7 @@ class DeviceTemplateController extends Controller
             : array_map(fn ($p) => ['name' => $p['name'], 'type' => $p['type'] ?? 'rj45', 'poe' => (bool) ($p['poe'] ?? false)], $request->input('ports', []));
         $keys = array_map(fn ($p) => PortNames::matchKey($p['name']), $ports);
         if (count($keys) !== count(array_unique($keys))) {
-            throw ValidationException::withMessages(['ports' => 'Portnamen sind nicht eindeutig.']);
+            throw ValidationException::withMessages(['ports' => __('Portnamen sind nicht eindeutig.')]);
         }
 
         return $ports;

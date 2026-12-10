@@ -39,7 +39,7 @@ class CustomerDirectory
             }
 
             return $customer->sites()->create($address->all() + [
-                'name' => $customer->city ? "Hauptstandort {$customer->city}" : 'Hauptstandort',
+                'name' => $customer->city ? __('Hauptstandort :city', ['city' => $customer->city]) : __('Hauptstandort'),
                 'is_primary' => true,
                 'source' => Site::SOURCE_CUSTOMER_ADDRESS,
             ]);
