@@ -250,7 +250,7 @@ onMounted(load)
           <RouterLink :to="{ name: 'customer-drift', params: { id: device.customer_id }, query: { device_id: device.id } }" class="btn-secondary">Abweichungen</RouterLink>
           <button v-if="auth.can('network.write')" class="btn-secondary" title="Typ, Modell und Ports als Vorlage für neue Geräte speichern" @click="saveAsTemplate"><Copy class="h-4 w-4" /> Als Vorlage</button>
           <button v-if="canEdit" class="btn-secondary" @click="edit"><Pencil class="h-4 w-4" /> Bearbeiten</button>
-          <button v-if="canEdit" class="btn-danger" @click="removeDevice"><Trash2 class="h-4 w-4" /></button>
+          <button v-if="canEdit" class="btn-danger" title="Gerät löschen" aria-label="Gerät löschen" @click="removeDevice"><Trash2 class="h-4 w-4" /></button>
         </div>
       </div>
 
@@ -377,8 +377,8 @@ onMounted(load)
                           {{ l.peer ? `${l.peer.device_name} · ${l.peer.port_name}` : 'offenes Kabelende' }}
                           <span v-if="l.cable_name || l.cable_type || l.length_m" class="text-xs text-gray-500">{{ [l.cable_name, l.cable_type, l.length_m ? `${l.length_m} m` : null].filter(Boolean).join(' · ') }}</span>
                           <template v-if="canEdit">
-                            <button class="text-gray-500 hover:text-white" title="Kabel bearbeiten" @click="editCable(l)"><Pencil class="h-4 w-4" /></button>
-                            <button class="text-gray-500 hover:text-red-400" title="Verbindung entfernen" @click="removeLink(l)"><Unplug class="h-4 w-4" /></button>
+                            <button class="text-gray-500 hover:text-white" title="Kabel bearbeiten" aria-label="Kabel bearbeiten" @click="editCable(l)"><Pencil class="h-4 w-4" /></button>
+                            <button class="text-gray-500 hover:text-red-400" title="Verbindung entfernen" aria-label="Verbindung entfernen" @click="removeLink(l)"><Unplug class="h-4 w-4" /></button>
                           </template>
                         </div>
                         <dl v-if="cableFields.length" class="mt-1 grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4"><CustomFieldValues :fields="cableFields" :values="l.custom" /></dl>
@@ -397,7 +397,7 @@ onMounted(load)
                       <button v-if="canEdit" class="btn-secondary" @click="editPort(port)"><Pencil class="h-4 w-4" /> Port / Soll bearbeiten</button>
                       <button v-if="automation?.available" class="btn-secondary" @click="automation.planFor(port)"><Terminal class="h-4 w-4" /> Auf dem Gerät ändern</button>
                       <button v-if="automation?.canPoeCycle && hasPoe(port)" class="btn-secondary" title="PoE kurz ab- und wieder einschalten (Neustart des angeschlossenen Geräts)" @click="poeCycle(port)"><Zap class="h-4 w-4" /> PoE neu starten</button>
-                      <button v-if="canEdit" class="btn-secondary" @click="removePort(port)"><Trash2 class="h-4 w-4" /></button>
+                      <button v-if="canEdit" class="btn-secondary" title="Port löschen" aria-label="Port löschen" @click="removePort(port)"><Trash2 class="h-4 w-4" /></button>
                     </div>
                     <form v-if="portForm && portForm.id === port.id" class="grid gap-3 md:grid-cols-4" @submit.prevent="savePort">
                       <div><label class="label">Name</label><input v-model="portForm.name" class="input" required /></div>

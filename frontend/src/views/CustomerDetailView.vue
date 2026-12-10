@@ -170,8 +170,8 @@ onMounted(load)
                 <p v-if="site.notes" class="mt-2 whitespace-pre-line text-sm text-gray-400">{{ site.notes }}</p>
               </div>
               <div v-if="canManageSites" class="flex gap-1">
-                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" @click="editSite(site)"><Pencil class="h-4 w-4" /></button>
-                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" @click="deleteSite(site)"><Trash2 class="h-4 w-4" /></button>
+                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" aria-label="Bearbeiten" @click="editSite(site)"><Pencil class="h-4 w-4" /></button>
+                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" aria-label="Löschen" @click="deleteSite(site)"><Trash2 class="h-4 w-4" /></button>
               </div>
             </div>
           </div>
@@ -221,8 +221,8 @@ onMounted(load)
             <button v-if="canSync" class="btn-secondary" :disabled="syncing[c.id]" @click="syncConsole(c)"><RefreshCw class="h-4 w-4" :class="syncing[c.id] && 'animate-spin'" /> Jetzt abgleichen</button>
             <template v-if="canManageIntegrations">
               <button class="btn-secondary" :disabled="testResults[c.id]?.busy" @click="testConsole(c)">Verbindung testen</button>
-              <button class="btn-secondary" title="Bearbeiten" @click="editConsole(c)"><Pencil class="h-4 w-4" /></button>
-              <button class="btn-secondary" title="Entfernen" @click="deleteConsole(c)"><Trash2 class="h-4 w-4" /></button>
+              <button class="btn-secondary" title="Bearbeiten" aria-label="Bearbeiten" @click="editConsole(c)"><Pencil class="h-4 w-4" /></button>
+              <button class="btn-secondary" title="Entfernen" aria-label="Entfernen" @click="deleteConsole(c)"><Trash2 class="h-4 w-4" /></button>
             </template>
           </div>
         </div>

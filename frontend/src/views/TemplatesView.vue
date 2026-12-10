@@ -107,8 +107,8 @@ onMounted(load)
               <td class="px-4 py-2 text-gray-400">{{ t.ports_count }}</td>
               <td class="px-4 py-2 text-right" @click.stop>
                 <template v-if="canEdit">
-                  <button class="mr-2 text-gray-500 hover:text-white" title="Bearbeiten" @click="edit(t)"><Pencil class="h-4 w-4" /></button>
-                  <button class="text-gray-500 hover:text-red-400" title="Löschen" @click="remove(t)"><Trash2 class="h-4 w-4" /></button>
+                  <button class="mr-2 text-gray-500 hover:text-white" title="Bearbeiten" aria-label="Bearbeiten" @click="edit(t)"><Pencil class="h-4 w-4" /></button>
+                  <button class="text-gray-500 hover:text-red-400" title="Löschen" aria-label="Löschen" @click="remove(t)"><Trash2 class="h-4 w-4" /></button>
                 </template>
               </td>
             </tr>

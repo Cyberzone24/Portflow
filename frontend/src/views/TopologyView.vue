@@ -301,10 +301,10 @@ function openDevice(n) {
           <input v-model="search" class="input w-56 text-sm" placeholder="Gerät suchen (Name, IP)" @keydown.enter="centerOn" />
           <label class="flex items-center gap-1.5 text-sm text-gray-400"><input v-model="problemsOnly" type="checkbox" /> Abweichungen hervorheben</label>
           <div class="ml-auto flex gap-1">
-            <button class="btn-secondary px-2" title="Verkleinern" @click="zoom(1 / 1.25)"><Minus class="h-4 w-4" /></button>
-            <button class="btn-secondary px-2" title="Vergrößern" @click="zoom(1.25)"><Plus class="h-4 w-4" /></button>
-            <button class="btn-secondary px-2" title="Einpassen" @click="fit"><Maximize class="h-4 w-4" /></button>
-            <button class="btn-secondary px-2" title="Als SVG speichern" :disabled="!data" @click="exportSvg"><Download class="h-4 w-4" /></button>
+            <button class="btn-secondary px-2" title="Verkleinern" aria-label="Verkleinern" @click="zoom(1 / 1.25)"><Minus class="h-4 w-4" /></button>
+            <button class="btn-secondary px-2" title="Vergrößern" aria-label="Vergrößern" @click="zoom(1.25)"><Plus class="h-4 w-4" /></button>
+            <button class="btn-secondary px-2" title="Einpassen" aria-label="Einpassen" @click="fit"><Maximize class="h-4 w-4" /></button>
+            <button class="btn-secondary px-2" title="Als SVG speichern" aria-label="Als SVG speichern" :disabled="!data" @click="exportSvg"><Download class="h-4 w-4" /></button>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
@@ -385,7 +385,7 @@ function openDevice(n) {
         <aside v-if="selectedNode || selectedLink" class="card w-80 shrink-0 space-y-3 overflow-y-auto text-sm" style="max-height: calc(100vh - 300px)">
           <div class="flex items-start justify-between gap-2">
             <h3 class="font-semibold">{{ selectedNode ? selectedNode.name : 'Verbindung' }}</h3>
-            <button class="text-gray-500 hover:text-white" @click="selected = null"><X class="h-4 w-4" /></button>
+            <button class="text-gray-500 hover:text-white" title="Schließen" aria-label="Schließen" @click="selected = null"><X class="h-4 w-4" /></button>
           </div>
           <template v-if="selectedNode">
             <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-gray-300">

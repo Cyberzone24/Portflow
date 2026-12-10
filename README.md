@@ -74,6 +74,12 @@ DB_CONNECTION=pgsql DB_DATABASE=portflow_test php artisan test
 vendor/bin/pint                              # Code-Stil
 ```
 
+Oberfläche:
+
+- **Symbol-Knöpfe**: Jeder Knopf oder Link, der nur ein Symbol zeigt, braucht `title` (Tooltip) und `aria-label` (Screenreader). `npm run check:labels` in `frontend/` prüft das, die CI auch.
+- **Abgeschnittener Text** (`truncate`) zeigt den vollen Text als Tooltip, ohne eigenes `:title`.
+- **Bewegung**: Ansichtswechsel, Handy-Menü, aufklappende Formulare und Details blenden kurz ein (unter 200 ms). Bei „Bewegung reduzieren“ im Betriebssystem bleibt alles still.
+
 ## Betrieb mit Docker
 
 Ein Image für alle Rollen. Migrationen laufen beim Start des Web-Containers (`PORTFLOW_AUTO_MIGRATE=1`).

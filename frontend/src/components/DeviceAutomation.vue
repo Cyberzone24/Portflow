@@ -200,8 +200,8 @@ watch(() => props.deviceId, load)
         <div v-if="target.last_error" class="whitespace-pre-line text-xs text-gray-500">{{ target.last_error }}</div>
       </div>
       <div v-if="can.manage && !state.inherited" class="flex gap-2">
-        <button v-if="target.host_key" class="btn-secondary" title="Host-Key zurücksetzen" @click="resetHostKey"><KeyRound class="h-4 w-4" /></button>
-        <button class="btn-secondary" title="Entfernen" @click="removeTarget"><Trash2 class="h-4 w-4" /></button>
+        <button v-if="target.host_key" class="btn-secondary" title="Host-Key zurücksetzen" aria-label="Host-Key zurücksetzen" @click="resetHostKey"><KeyRound class="h-4 w-4" /></button>
+        <button class="btn-secondary" title="Entfernen" aria-label="Entfernen" @click="removeTarget"><Trash2 class="h-4 w-4" /></button>
       </div>
     </div>
     <p v-else-if="!target && !targetForm" class="text-sm text-gray-500">
@@ -245,7 +245,7 @@ watch(() => props.deviceId, load)
     <form v-if="plan" id="automation-plan" class="card space-y-3" @submit.prevent="showPreview">
       <div class="flex items-center justify-between">
         <h3 class="font-medium">Änderung planen</h3>
-        <button type="button" class="text-gray-500 hover:text-white" @click="plan = null"><X class="h-4 w-4" /></button>
+        <button type="button" class="text-gray-500 hover:text-white" title="Schließen" aria-label="Schließen" @click="plan = null"><X class="h-4 w-4" /></button>
       </div>
       <div class="grid gap-3 md:grid-cols-2">
         <select v-model="plan.port_id" class="input">
@@ -308,7 +308,7 @@ watch(() => props.deviceId, load)
           <div class="truncate font-mono text-xs text-gray-500" :title="c.commands.join('\n')">{{ c.commands.join(' ⏎ ') }}</div>
           <div v-if="c.error" class="text-xs text-red-400">{{ c.error }}</div>
         </div>
-        <button v-if="can.execute && c.status === 'pending' && !c.batch" class="btn-secondary" title="Entfernen" @click="cancel(c)"><Trash2 class="h-4 w-4" /></button>
+        <button v-if="can.execute && c.status === 'pending' && !c.batch" class="btn-secondary" title="Entfernen" aria-label="Entfernen" @click="cancel(c)"><Trash2 class="h-4 w-4" /></button>
       </div>
     </div>
 

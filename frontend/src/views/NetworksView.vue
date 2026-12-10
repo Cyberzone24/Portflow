@@ -158,8 +158,8 @@ onMounted(load)
                 <td class="px-4 py-2 text-gray-400">{{ label(SOURCE_LABELS, v.source) }}</td>
                 <td class="whitespace-nowrap px-2 py-1 text-right">
                   <template v-if="canEdit">
-                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" @click="edit('vlan', v)"><Pencil class="h-4 w-4" /></button>
-                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" @click="remove('vlan', v, `VLAN ${v.vid}`)"><Trash2 class="h-4 w-4" /></button>
+                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" aria-label="Bearbeiten" @click="edit('vlan', v)"><Pencil class="h-4 w-4" /></button>
+                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" aria-label="Löschen" @click="remove('vlan', v, `VLAN ${v.vid}`)"><Trash2 class="h-4 w-4" /></button>
                   </template>
                 </td>
               </tr>
@@ -187,8 +187,8 @@ onMounted(load)
                 <td class="px-4 py-2 text-xs text-gray-400">{{ [r.dns_servers, r.dns_zone].filter(Boolean).join(' · ') || '–' }}</td>
                 <td class="whitespace-nowrap px-2 py-1 text-right">
                   <template v-if="canEdit">
-                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" @click="edit('range', r)"><Pencil class="h-4 w-4" /></button>
-                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" @click="remove('range', r, r.cidr)"><Trash2 class="h-4 w-4" /></button>
+                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" aria-label="Bearbeiten" @click="edit('range', r)"><Pencil class="h-4 w-4" /></button>
+                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" aria-label="Löschen" @click="remove('range', r, r.cidr)"><Trash2 class="h-4 w-4" /></button>
                   </template>
                 </td>
               </tr>
@@ -217,8 +217,8 @@ onMounted(load)
                 <td class="px-4 py-2 text-gray-400" :title="w.observed_at ? `zuletzt gesehen ${formatDate(w.observed_at)}` : ''">{{ label(SOURCE_LABELS, w.source) }}</td>
                 <td class="whitespace-nowrap px-2 py-1 text-right">
                   <template v-if="canEdit">
-                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" @click="edit('wlan', w)"><Pencil class="h-4 w-4" /></button>
-                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" @click="remove('wlan', w, `WLAN „${w.ssid}“`)"><Trash2 class="h-4 w-4" /></button>
+                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" aria-label="Bearbeiten" @click="edit('wlan', w)"><Pencil class="h-4 w-4" /></button>
+                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" aria-label="Löschen" @click="remove('wlan', w, `WLAN „${w.ssid}“`)"><Trash2 class="h-4 w-4" /></button>
                   </template>
                 </td>
               </tr>

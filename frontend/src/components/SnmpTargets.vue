@@ -184,8 +184,8 @@ onBeforeUnmount(() => clearTimeout(timer))
       <div class="flex flex-wrap gap-2">
         <button v-if="canPoll" class="btn-secondary" :disabled="busy[t.id] || !!JOB[t.job?.status]" @click="poll(t)"><RefreshCw class="h-4 w-4" :class="(busy[t.id] || JOB[t.job?.status]) && 'animate-spin'" /> Jetzt abfragen</button>
         <template v-if="canManage">
-          <button class="btn-secondary" title="Bearbeiten" @click="editTarget(t)"><Pencil class="h-4 w-4" /></button>
-          <button class="btn-secondary" title="Entfernen" @click="remove(t)"><Trash2 class="h-4 w-4" /></button>
+          <button class="btn-secondary" title="Bearbeiten" aria-label="Bearbeiten" @click="editTarget(t)"><Pencil class="h-4 w-4" /></button>
+          <button class="btn-secondary" title="Entfernen" aria-label="Entfernen" @click="remove(t)"><Trash2 class="h-4 w-4" /></button>
         </template>
       </div>
     </div>

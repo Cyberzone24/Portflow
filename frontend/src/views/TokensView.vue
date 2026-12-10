@@ -54,7 +54,7 @@ onMounted(load)
       <p class="mb-2 text-sm text-green-400">Token jetzt kopieren – er wird nur einmal angezeigt.</p>
       <div class="flex gap-2">
         <code class="flex-1 overflow-x-auto rounded bg-gray-900 px-3 py-2 text-sm">{{ created }}</code>
-        <button class="btn-secondary" @click="copy"><Copy class="h-4 w-4" /></button>
+        <button class="btn-secondary" title="Kopieren" aria-label="Kopieren" @click="copy"><Copy class="h-4 w-4" /></button>
       </div>
     </div>
 
@@ -67,7 +67,7 @@ onMounted(load)
             <td class="px-4 py-3 text-gray-400">{{ t.abilities.join(', ') }}</td>
             <td class="px-4 py-3 text-gray-400">{{ fmt(t.last_used_at) }}</td>
             <td class="px-4 py-3 text-gray-400">{{ fmt(t.expires_at) }}</td>
-            <td class="px-4 py-3 text-right"><button class="rounded p-1.5 text-gray-400 hover:text-red-400" title="Widerrufen" @click="revoke(t)"><Trash2 class="h-4 w-4" /></button></td>
+            <td class="px-4 py-3 text-right"><button class="rounded p-1.5 text-gray-400 hover:text-red-400" title="Widerrufen" aria-label="Widerrufen" @click="revoke(t)"><Trash2 class="h-4 w-4" /></button></td>
           </tr>
           <tr v-if="!tokens.length"><td colspan="5" class="px-4 py-6 text-center text-gray-500">Keine Tokens.</td></tr>
         </tbody>

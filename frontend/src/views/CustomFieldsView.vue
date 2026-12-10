@@ -153,8 +153,8 @@ onMounted(async () => {
               <td class="px-4 py-2 text-xs text-gray-400">{{ [f.required && 'Pflicht', f.show_in_list && 'Listenspalte'].filter(Boolean).join(' · ') || '–' }}</td>
               <td class="whitespace-nowrap px-4 py-2 text-right">
                 <template v-if="canManage(f)">
-                  <button class="mr-2 text-gray-500 hover:text-white" title="Bearbeiten" @click="edit(f)"><Pencil class="h-4 w-4" /></button>
-                  <button class="text-gray-500 hover:text-red-400" title="Löschen" @click="remove(f)"><Trash2 class="h-4 w-4" /></button>
+                  <button class="mr-2 text-gray-500 hover:text-white" title="Bearbeiten" aria-label="Bearbeiten" @click="edit(f)"><Pencil class="h-4 w-4" /></button>
+                  <button class="text-gray-500 hover:text-red-400" title="Löschen" aria-label="Löschen" @click="remove(f)"><Trash2 class="h-4 w-4" /></button>
                 </template>
               </td>
             </tr>

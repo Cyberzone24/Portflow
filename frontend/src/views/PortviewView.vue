@@ -164,7 +164,7 @@ onMounted(async () => {
             <option v-for="c in columns.defs.filter((c) => c.sort)" :key="c.sort" :value="c.sort">{{ c.label }}</option>
           </select>
         </label>
-        <button class="btn-secondary px-2 py-1" :title="filter.order === 'asc' ? 'aufsteigend' : 'absteigend'" @click="filter.order = filter.order === 'asc' ? 'desc' : 'asc'"><component :is="filter.order === 'asc' ? ArrowUp : ArrowDown" class="h-4 w-4" /></button>
+        <button class="btn-secondary px-2 py-1" :title="filter.order === 'asc' ? 'aufsteigend' : 'absteigend'" :aria-label="filter.order === 'asc' ? 'aufsteigend' : 'absteigend'" @click="filter.order = filter.order === 'asc' ? 'desc' : 'asc'"><component :is="filter.order === 'asc' ? ArrowUp : ArrowDown" class="h-4 w-4" /></button>
         <label v-if="GROUPS[filter.sort]" class="flex items-center gap-2 text-gray-400"><input v-model="filter.grouped" type="checkbox" /> nach {{ GROUPS[filter.sort] }} gruppieren</label>
         <div class="ml-auto flex flex-wrap items-center gap-2">
           <select v-model.number="filter.per_page" class="input w-auto py-1" title="Einträge je Seite"><option v-for="n in PER_PAGE" :key="n" :value="n">{{ n }} je Seite</option></select>

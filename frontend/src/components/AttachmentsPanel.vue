@@ -248,7 +248,7 @@ watch(() => props.id, load);
                 >
                     <button
                         class="block aspect-[4/3] w-full"
-                        :title="a.description || a.name"
+                        :title="a.description || a.name" :aria-label="a.description || a.name"
                         @click="viewer = i"
                     >
                         <img
@@ -293,20 +293,20 @@ watch(() => props.id, load);
                     <a
                         :href="a.download_url"
                         class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white"
-                        title="Herunterladen"
+                        title="Herunterladen" aria-label="Herunterladen"
                         ><Download class="h-4 w-4"
                     /></a>
                     <template v-if="meta.can_edit">
                         <button
                             class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400"
-                            title="Bearbeiten"
+                            title="Bearbeiten" aria-label="Bearbeiten"
                             @click="edit(a)"
                         >
                             <Pencil class="h-4 w-4" />
                         </button>
                         <button
                             class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400"
-                            title="Löschen"
+                            title="Löschen" aria-label="Löschen"
                             @click="remove(a)"
                         >
                             <Trash2 class="h-4 w-4" />
@@ -353,7 +353,7 @@ watch(() => props.id, load);
         <Teleport to="body">
             <div
                 v-if="viewer !== null && images[viewer]"
-                class="fixed inset-0 z-50 flex flex-col bg-black/90 text-neutral-200"
+                class="appear-fade fixed inset-0 z-50 flex flex-col bg-black/90 text-neutral-200"
                 data-testid="attachment-viewer"
                 @click.self="viewer = null"
             >
@@ -378,13 +378,13 @@ watch(() => props.id, load);
                     <a
                         :href="images[viewer].download_url"
                         class="rounded p-2 hover:bg-white/10"
-                        title="Herunterladen"
+                        title="Herunterladen" aria-label="Herunterladen"
                         ><Download class="h-5 w-5"
                     /></a>
                     <template v-if="meta.can_edit">
                         <button
                             class="rounded p-2 hover:bg-white/10"
-                            title="Bearbeiten"
+                            title="Bearbeiten" aria-label="Bearbeiten"
                             @click="
                                 edit(images[viewer]);
                                 viewer = null;
@@ -394,7 +394,7 @@ watch(() => props.id, load);
                         </button>
                         <button
                             class="rounded p-2 hover:bg-white/10 hover:text-red-400"
-                            title="Löschen"
+                            title="Löschen" aria-label="Löschen"
                             @click="remove(images[viewer])"
                         >
                             <Trash2 class="h-5 w-5" />
@@ -402,7 +402,7 @@ watch(() => props.id, load);
                     </template>
                     <button
                         class="rounded p-2 hover:bg-white/10"
-                        title="Schließen (Esc)"
+                        title="Schließen (Esc)" aria-label="Schließen (Esc)"
                         @click="viewer = null"
                     >
                         <X class="h-5 w-5" />
@@ -415,7 +415,7 @@ watch(() => props.id, load);
                     <button
                         v-if="images.length > 1"
                         class="absolute left-2 rounded p-2 text-neutral-200 hover:bg-white/10"
-                        title="Vorheriges"
+                        title="Vorheriges" aria-label="Vorheriges"
                         @click="step(-1)"
                     >
                         <ChevronLeft class="h-7 w-7" />
@@ -428,7 +428,7 @@ watch(() => props.id, load);
                     <button
                         v-if="images.length > 1"
                         class="absolute right-2 rounded p-2 text-neutral-200 hover:bg-white/10"
-                        title="Nächstes"
+                        title="Nächstes" aria-label="Nächstes"
                         @click="step(1)"
                     >
                         <ChevronRight class="h-7 w-7" />

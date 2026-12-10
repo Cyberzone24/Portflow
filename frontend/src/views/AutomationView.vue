@@ -213,7 +213,7 @@ watch(changeFilter, () => loadChanges())
       <form v-if="form" class="card space-y-4" @submit.prevent="showPreview">
         <div class="flex items-center justify-between">
           <h2 class="flex items-center gap-2 font-semibold"><Layers class="h-5 w-5 text-blue-500" /> Neuer Rollout</h2>
-          <button type="button" class="text-gray-500 hover:text-white" title="Schließen" @click="form = null"><X class="h-4 w-4" /></button>
+          <button type="button" class="text-gray-500 hover:text-white" title="Schließen" aria-label="Schließen" @click="form = null"><X class="h-4 w-4" /></button>
         </div>
         <div class="grid gap-3 md:grid-cols-3">
           <input v-model="form.name" class="input" placeholder="Name, z. B. VLAN 30 Kameras" required maxlength="150" />
@@ -231,7 +231,7 @@ watch(changeFilter, () => loadChanges())
               <option v-for="(t, k) in templates" :key="k" :value="k">{{ t.label }}{{ t.scope === 'device' ? ' (ganzes Gerät)' : '' }}</option>
             </select>
             <span class="text-xs text-gray-500">{{ selectedCount(step) }} {{ scopeOf(step) === 'device' ? 'Gerät(e)' : 'Port(s)' }}</span>
-            <button v-if="form.steps.length > 1" type="button" class="ml-auto text-gray-500 hover:text-red-400" title="Schritt entfernen" @click="form.steps.splice(i, 1)"><Trash2 class="h-4 w-4" /></button>
+            <button v-if="form.steps.length > 1" type="button" class="ml-auto text-gray-500 hover:text-red-400" title="Schritt entfernen" aria-label="Schritt entfernen" @click="form.steps.splice(i, 1)"><Trash2 class="h-4 w-4" /></button>
           </div>
           <div v-if="varsOf(step).length" class="grid gap-3 md:grid-cols-3">
             <input v-for="[name, v] in varsOf(step)" :key="name" v-model="step.variables[name]" class="input"
@@ -330,7 +330,7 @@ watch(changeFilter, () => loadChanges())
               <Play class="h-4 w-4" /> {{ detail.data.status === 'pending' ? 'Starten' : 'Fortsetzen' }}
             </button>
             <button v-if="can.execute && !['done', 'cancelled'].includes(detail.data.status)" class="btn-secondary" @click="control('cancel')"><Ban class="h-4 w-4" /> Abbrechen</button>
-            <button class="btn-secondary" title="Schließen" @click="closeBatch"><X class="h-4 w-4" /></button>
+            <button class="btn-secondary" title="Schließen" aria-label="Schließen" @click="closeBatch"><X class="h-4 w-4" /></button>
           </div>
         </div>
         <div class="divide-y divide-gray-800 rounded-lg border border-gray-800">

@@ -166,12 +166,12 @@ onMounted(load)
               <span v-if="customSummary(l)" class="hidden truncate text-xs text-gray-500 md:inline">{{ customSummary(l) }}</span>
             </div>
             <div class="flex shrink-0 gap-1">
-              <RouterLink v-if="['room', 'rack'].includes(l.type)" :to="{ name: 'location-3d', params: { id: l.id } }" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="3D-Ansicht"><Box class="h-4 w-4" /></RouterLink>
+              <RouterLink v-if="['room', 'rack'].includes(l.type)" :to="{ name: 'location-3d', params: { id: l.id } }" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="3D-Ansicht" aria-label="3D-Ansicht"><Box class="h-4 w-4" /></RouterLink>
               <button
                 v-if="l.type === 'rack'"
                 class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white"
                 :class="rackOf === l.id ? 'bg-gray-800 text-white' : ''"
-                title="Rack-Ansicht"
+                title="Rack-Ansicht" aria-label="Rack-Ansicht"
                 @click="rackOf = rackOf === l.id ? null : l.id"
               >
                 <Rows3 class="h-4 w-4" />
@@ -185,9 +185,9 @@ onMounted(load)
                 <Paperclip class="h-4 w-4" /><span v-if="l.attachments_count" class="text-xs">{{ l.attachments_count }}</span>
               </button>
               <template v-if="canEdit">
-                <button v-if="l.type !== 'rack'" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="Darin anlegen" @click="create(l)"><Plus class="h-4 w-4" /></button>
-                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" @click="edit(l)"><Pencil class="h-4 w-4" /></button>
-                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" @click="remove(l)"><Trash2 class="h-4 w-4" /></button>
+                <button v-if="l.type !== 'rack'" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="Darin anlegen" aria-label="Darin anlegen" @click="create(l)"><Plus class="h-4 w-4" /></button>
+                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Bearbeiten" aria-label="Bearbeiten" @click="edit(l)"><Pencil class="h-4 w-4" /></button>
+                <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" aria-label="Löschen" @click="remove(l)"><Trash2 class="h-4 w-4" /></button>
               </template>
             </div>
           </div>

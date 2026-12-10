@@ -264,8 +264,8 @@ onMounted(load)
               <td class="px-4 py-2 text-xs text-gray-500">Standardrollen sind fest und werden bei Updates neu gesetzt.</td>
               <td v-for="r in roles" :key="r.name" class="px-3 py-2 text-center">
                 <div v-if="!r.is_default" class="flex justify-center gap-1">
-                  <button class="btn-primary px-2 py-1 text-xs" :disabled="!dirty(r)" title="Speichern" @click="saveRole(r)"><Save class="h-3.5 w-3.5" /></button>
-                  <button class="btn-secondary px-2 py-1 text-xs" :disabled="r.users_count > 0" :title="r.users_count ? 'Noch Benutzern zugeordnet' : 'Löschen'" @click="deleteRole(r)"><Trash2 class="h-3.5 w-3.5" /></button>
+                  <button class="btn-primary px-2 py-1 text-xs" :disabled="!dirty(r)" title="Speichern" aria-label="Speichern" @click="saveRole(r)"><Save class="h-3.5 w-3.5" /></button>
+                  <button class="btn-secondary px-2 py-1 text-xs" :disabled="r.users_count > 0" :title="r.users_count ? 'Noch Benutzern zugeordnet' : 'Löschen'" :aria-label="r.users_count ? 'Noch Benutzern zugeordnet' : 'Löschen'" @click="deleteRole(r)"><Trash2 class="h-3.5 w-3.5" /></button>
                 </div>
               </td>
             </tr>

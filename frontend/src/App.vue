@@ -68,10 +68,11 @@ async function logout() {
       <header class="sticky top-0 z-30 flex items-center justify-between border-b border-gray-800 bg-gray-950/95 px-2 pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
         <RouterLink to="/customers" class="flex items-center gap-2 px-2 font-semibold"><Network class="h-5 w-5 text-blue-500" /> Portflow</RouterLink>
         <div class="flex items-center">
-          <RouterLink to="/search" class="p-3 text-gray-400" aria-label="Suche"><Search class="h-5 w-5" /></RouterLink>
-          <RouterLink to="/notifications" class="relative p-3 text-gray-400" aria-label="Benachrichtigungen"><Bell class="h-5 w-5" /><span v-if="notifications.unread" class="absolute right-2 top-2 h-2 w-2 rounded-full bg-blue-500" /></RouterLink>
-          <button class="p-3 text-gray-300" :aria-expanded="menuOpen" aria-label="Menü" @click="menuOpen = !menuOpen"><component :is="menuOpen ? X : Menu" class="h-6 w-6" /></button>
+          <RouterLink to="/search" class="p-3 text-gray-400" title="Suche" aria-label="Suche"><Search class="h-5 w-5" /></RouterLink>
+          <RouterLink to="/notifications" class="relative p-3 text-gray-400" title="Benachrichtigungen" aria-label="Benachrichtigungen"><Bell class="h-5 w-5" /><span v-if="notifications.unread" class="absolute right-2 top-2 h-2 w-2 rounded-full bg-blue-500" /></RouterLink>
+          <button class="p-3 text-gray-300" :aria-expanded="menuOpen" title="Menü" aria-label="Menü" @click="menuOpen = !menuOpen"><component :is="menuOpen ? X : Menu" class="h-6 w-6" /></button>
         </div>
+        <Transition name="drawer">
         <nav v-if="menuOpen" class="absolute inset-x-0 top-full max-h-[calc(100vh-4rem)] overflow-y-auto border-b border-gray-800 bg-gray-950 p-2 md:hidden">
           <RouterLink
             v-for="item in nav"
@@ -88,9 +89,19 @@ async function logout() {
             <button class="flex items-center gap-2 py-2 text-gray-400" @click="logout"><LogOut class="h-4 w-4" /> Abmelden</button>
           </div>
         </nav>
+        </Transition>
       </header>
-      <div v-if="menuOpen" class="fixed inset-0 z-20 bg-black/60 md:hidden" @click="menuOpen = false" />
-      <main class="mx-auto max-w-6xl p-4 md:p-8"><RouterView /></main>
+      <Transition name="fade">
+        <div v-if="menuOpen" class="fixed inset-0 z-20 bg-black/60 md:hidden" @click="menuOpen = false" />
+      </Transition>
+      <main class="mx-auto max-w-6xl p-4 md:p-8">
+        <!-- Kurzes Einblenden beim Wechsel der Ansicht; Parameterwechsel (anderes Gerät) bleibt ohne -->
+        <RouterView v-slot="{ Component, route: current }">
+          <Transition name="page" mode="out-in">
+            <div :key="current.name"><component :is="Component" /></div>
+          </Transition>
+        </RouterView>
+      </main>
     </div>
   </div>
   <RouterView v-else />

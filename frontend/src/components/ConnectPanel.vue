@@ -87,7 +87,7 @@ const describe = (c) => [c.a || c.expected_a, c.b || c.expected_b].map((p) => (p
   <div class="space-y-3 rounded-lg border border-gray-800 p-3">
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-2 font-medium"><Cable class="h-4 w-4 text-blue-500" /> {{ port.name }} verbinden mit …</div>
-      <button class="text-gray-500 hover:text-white" title="Abbrechen" @click="emit('cancel')"><X class="h-4 w-4" /></button>
+      <button class="text-gray-500 hover:text-white" title="Abbrechen" aria-label="Abbrechen" @click="emit('cancel')"><X class="h-4 w-4" /></button>
     </div>
     <p v-if="error" class="text-sm text-red-400">{{ error }}</p>
 

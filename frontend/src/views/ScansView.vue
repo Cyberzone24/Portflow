@@ -228,7 +228,7 @@ onUnmounted(() => clearInterval(poll))
           <p class="text-sm text-gray-400">Das Token ist 24 Stunden gültig, nur einmal nutzbar und wird nur jetzt angezeigt. Danach erhält der Sensor ein eigenes, sperrbares Token.</p>
           <div class="flex items-center gap-2">
             <code class="flex-1 break-all rounded bg-gray-950 px-2 py-1 text-sm">{{ enrollment.token }}</code>
-            <button class="btn-secondary px-2" title="Kopieren" @click="copy(enrollment.token)"><Copy class="h-4 w-4" /></button>
+            <button class="btn-secondary px-2" title="Kopieren" aria-label="Kopieren" @click="copy(enrollment.token)"><Copy class="h-4 w-4" /></button>
           </div>
           <pre class="overflow-x-auto rounded bg-gray-950 p-2 text-xs text-gray-300">{{ dockerCommand }}</pre>
           <div class="flex justify-end gap-2">
@@ -254,9 +254,9 @@ onUnmounted(() => clearInterval(poll))
                 <td class="px-4 py-2 text-gray-400">{{ formatDate(s.last_seen_at) }}</td>
                 <td class="whitespace-nowrap px-2 py-1 text-right">
                   <template v-if="canManage">
-                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Neues Enrollment-Token" @click="newEnrollment(s)"><KeyRound class="h-4 w-4" /></button>
-                    <button v-if="s.state !== 'revoked'" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Sperren" @click="revoke(s)"><Ban class="h-4 w-4" /></button>
-                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" @click="removeSensor(s)"><Trash2 class="h-4 w-4" /></button>
+                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-amber-400" title="Neues Enrollment-Token" aria-label="Neues Enrollment-Token" @click="newEnrollment(s)"><KeyRound class="h-4 w-4" /></button>
+                    <button v-if="s.state !== 'revoked'" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Sperren" aria-label="Sperren" @click="revoke(s)"><Ban class="h-4 w-4" /></button>
+                    <button class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-red-400" title="Löschen" aria-label="Löschen" @click="removeSensor(s)"><Trash2 class="h-4 w-4" /></button>
                   </template>
                 </td>
               </tr>
