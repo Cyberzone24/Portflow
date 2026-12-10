@@ -40,6 +40,7 @@ class DevicePortResource extends JsonResource
                 'oper_status' => $this->oper_status,
                 'admin_status' => $this->admin_status,
                 'poe_power_w' => $this->poe_power_w,
+                'poe_status' => $this->poe_status,
                 'last_active_on' => $this->last_active_on?->toDateString(),
                 'observed_at' => $this->observed_at?->toIso8601String(),
                 'vlans' => $this->whenLoaded('vlans', fn () => $vlans(false)),

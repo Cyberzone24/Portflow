@@ -9,6 +9,11 @@ Fehlerstrategien:
 - ``stop``: beim ersten Fehler aufhören; mit Commit-Profil werden nicht übernommene Befehle verworfen
 - ``rollback``: wie ``stop``, zusätzlich Rückbau der bereits ausgeführten Änderungen (mit Commit-Profil: verwerfen)
 
+Anweisungen an den Sensor (Zeilen mit „@“, werden nicht gesendet):
+- ``@pause N``: N Sekunden warten (höchstens 120), z. B. PoE aus → warten → an
+- ``@commit``: bei Commit-Profilen den bisherigen Stand übernehmen; scheitert danach ein Befehl, wird der
+  Rückbau der Änderung ausgeführt und übernommen, weil Verwerfen den ersten Teil nicht mehr zurücknimmt
+
 Host-Key: Beim ersten Kontakt wird der Fingerprint gemeldet (Master speichert ihn), danach muss er passen.
 Zugangsdaten kommen nur mit dem Auftrag und werden nie protokolliert.
 """
@@ -35,6 +40,10 @@ DEFAULT_ERRORS = [r"(?im)^\s*Error:", r"(?im)^\s*%\s*(Invalid|Incomplete|Ambiguo
 
 class AutomationError(RuntimeError):
     pass
+
+
+MAX_PAUSE = 120
+sleep = time.sleep  # in Tests ersetzbar
 
 
 def available() -> bool:
@@ -113,6 +122,28 @@ def is_error(output: str, patterns: list[str]) -> bool:
     return any(re.search(p, output) for p in patterns)
 
 
+def _directive(session: Session, command: str, commit_cmds: list[str], errors: list[str], entry: dict[str, Any]) -> tuple[bool, str]:
+    """Anweisung ausführen; Rückgabe: (ok, Ausgabe für das Protokoll)"""
+    parts = command[1:].split()
+    name = parts[0].lower() if parts else ""
+    if name == "pause" and len(parts) == 2 and parts[1].isdigit():
+        seconds = min(int(parts[1]), MAX_PAUSE)
+        sleep(seconds)
+        return True, f"{seconds} s gewartet"
+    if name == "commit" and len(parts) == 1:
+        if not commit_cmds:
+            return True, "kein Commit nötig"
+        outputs = []
+        for cmd in commit_cmds:
+            out = session.run(cmd, timeout=120)
+            outputs.append(out)
+            if is_error(out, errors):
+                return False, "\n".join(outputs)[-2000:]
+        entry["_mid_commit"] = True
+        return True, "\n".join(outputs)[-2000:]
+    return False, f"Unbekannte Anweisung {command!r}"
+
+
 def execute(session: Session, params: dict[str, Any]) -> dict[str, Any]:
     """Änderungen in einer bestehenden Sitzung ausführen (ohne Verbindungsaufbau, testbar)."""
     profile = params.get("profile") or {}
@@ -139,6 +170,7 @@ def execute(session: Session, params: dict[str, Any]) -> dict[str, Any]:
                 entry["status"] = "failed"
         for entry in result_changes:
             entry.pop("_running", None)
+            entry.pop("_mid_commit", None)
         done_ids = {e["id"] for e in result_changes}
         for change in changes:
             if change.get("id") not in done_ids:
@@ -158,6 +190,16 @@ def _apply(session: Session, params: dict[str, Any], profile: dict[str, Any], er
         entry["status"] = "done"
         entry["_running"] = True
         for i, cmd in enumerate(change.get("commands") or []):
+            if cmd.startswith("@"):
+                ok, out = _directive(session, cmd, commit_cmds, errors, entry)
+                entry["commands"].append({"command": cmd, "status": "ok" if ok else "error", "output": out})
+                if not ok:
+                    entry["status"] = "failed"
+                    failed = True
+                    if strategy != "continue":
+                        entry["commands"] += [{"command": c, "status": "skipped"} for c in (change.get("commands") or [])[i + 1:]]
+                        break
+                continue
             try:
                 out = session.run(cmd)
             except AutomationError as exc:
@@ -180,9 +222,26 @@ def _apply(session: Session, params: dict[str, Any], profile: dict[str, Any], er
         for cmd in profile.get("discard") or []:
             session.run(cmd, answers={p: "N" for p, _ in profile.get("confirm") or []})
         committed = False
-        for entry in result_changes:
-            if entry["status"] in ("done", "failed"):
-                entry["status"] = "discarded"
+        for entry, change in zip(result_changes, changes):
+            if entry["status"] not in ("done", "failed"):
+                continue
+            entry["status"] = "discarded"
+            if not entry.get("_mid_commit"):
+                continue
+            # Teil schon übernommen (@commit): Verwerfen reicht nicht, Rückbau ausführen und übernehmen
+            rollback = change.get("rollback") or []
+            if not rollback:
+                warnings.append(f"Änderung {entry['id']}: teilweise übernommen, kein Rückbau hinterlegt")
+                entry["status"] = "failed"
+                continue
+            rb_ok = True
+            # Verwerfen verlässt bei manchen Geräten den Konfigurationsmodus: erneut betreten
+            for cmd in (profile.get("enter") or []) + rollback + commit_cmds:
+                out = session.run(cmd, timeout=120)
+                rb = not is_error(out, errors)
+                rb_ok = rb_ok and rb
+                entry.setdefault("rollback", []).append({"command": cmd, "status": "ok" if rb else "error", "output": out[-2000:]})
+            entry["status"] = "rolled_back" if rb_ok else "rollback_failed"
     else:
         if failed and strategy == "rollback":
             for entry, change in reversed(list(zip(result_changes, changes))):
@@ -221,6 +280,8 @@ def _apply(session: Session, params: dict[str, Any], profile: dict[str, Any], er
                 saved = False
                 warnings.append(f"Speichern fehlgeschlagen: {out.strip()[:300]}")
 
+    for entry in result_changes:
+        entry.pop("_mid_commit", None)
     ok = not failed and committed is not False and all(e["status"] == "done" for e in result_changes)
     return {"ok": ok, "changes": result_changes, "committed": committed, "saved": saved, "warnings": warnings}
 

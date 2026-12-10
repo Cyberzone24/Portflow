@@ -33,6 +33,7 @@ class FakeHuawei:
         self.saved = False
         self.mode = "user"
         self.iface = None
+        self.fail_poe_once = False
 
     def prompt(self):
         return {"user": "<SW1>", "system": "[SW1]", "iface": f"[SW1-{self.iface}]"}[self.mode]
@@ -63,6 +64,9 @@ class FakeHuawei:
         m = re.match(r"port default vlan (\d+)", line)
         if m and not 1 <= int(m.group(1)) <= 4094:
             return f"{self.prompt()}{line}\n" + " " * 20 + "^\nError: Wrong parameter found at '^' position."
+        if line == "poe enable" and self.fail_poe_once:
+            self.fail_poe_once = False
+            return f"{self.prompt()}{line}\nError: PoE chip is busy."
         if line == "save":
             return "__CONFIRM__"
         if line == "hang":
@@ -250,3 +254,44 @@ def test_backup_reads_full_configuration_with_exact_prompt(switch):
 def test_backup_rejects_unknown_command(switch):
     with pytest.raises(automation.AutomationError, match="abgelehnt"):
         automation.run_backup({**params(switch, []), "command": "display nonsense"})
+
+
+POE_CYCLE = {"id": "p1", "commands": ["interface GigabitEthernet0/0/5", "undo poe enable", "quit", "@commit", "@pause 3",
+                                     "interface GigabitEthernet0/0/5", "poe enable", "quit"],
+             "rollback": ["interface GigabitEthernet0/0/5", "poe enable", "quit"]}
+
+
+def test_directives_pause_and_commit_between_steps(switch, monkeypatch):
+    slept = []
+    monkeypatch.setattr(automation, "sleep", slept.append)
+    switch["state"]["commit_mode"] = True
+    result = automation.run_automation(params(switch, [POE_CYCLE], profile=HUAWEI_COMMIT))
+    assert result["ok"] and result["committed"] is True
+    assert slept == [3]
+    dev = switch["device"]
+    # Aus ist vor der Pause übernommen, An danach
+    assert dev.running == ["GigabitEthernet0/0/5: undo poe enable", "GigabitEthernet0/0/5: poe enable"]
+    assert not [line for line in dev.received if line.startswith("@")]
+    assert [c["output"] for c in result["changes"][0]["commands"] if c["command"] == "@pause 3"] == ["3 s gewartet"]
+
+
+def test_failure_after_mid_commit_runs_rollback_instead_of_discard(switch, monkeypatch):
+    monkeypatch.setattr(automation, "sleep", lambda s: None)
+    switch["state"]["commit_mode"] = True
+    switch["device"].fail_poe_once = True
+    result = automation.run_automation(params(switch, [POE_CYCLE], profile=HUAWEI_COMMIT))
+    assert not result["ok"] and result["committed"] is False
+    entry = result["changes"][0]
+    assert entry["status"] == "rolled_back"
+    assert [r["command"] for r in entry["rollback"]] == ["system-view", "interface GigabitEthernet0/0/5", "poe enable", "quit", "commit"]
+    assert switch["device"].running[-1] == "GigabitEthernet0/0/5: poe enable"
+    assert "_mid_commit" not in entry
+
+
+def test_unknown_directive_and_pause_limit(switch, monkeypatch):
+    slept = []
+    monkeypatch.setattr(automation, "sleep", slept.append)
+    result = automation.run_automation(params(switch, [{"id": "x", "commands": ["@pause 999", "@reboot"], "rollback": []}]))
+    assert slept == [automation.MAX_PAUSE]
+    assert [c["status"] for c in result["changes"][0]["commands"]] == ["ok", "error"]
+    assert result["changes"][0]["status"] == "failed"

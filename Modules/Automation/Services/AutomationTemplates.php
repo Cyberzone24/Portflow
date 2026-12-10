@@ -39,6 +39,7 @@ class AutomationTemplates
                 'scope' => $t['scope'] ?? 'port',
                 'variables' => collect($t['variables'])->map(fn ($v) => ['label' => $v['label'], 'type' => $v['type'], 'required' => (bool) ($v['required'] ?? false)])->all(),
                 'rollback' => ! empty($t['rollback']),
+                'requires' => $t['requires'] ?? null,
             ])->all();
     }
 
@@ -68,6 +69,9 @@ class AutomationTemplates
             throw new AutomationException("Vorlage „{$template['label']}“ gibt es für das Profil „{$profile['label']}“ nicht.");
         }
 
+        if (($template['requires'] ?? null) === 'poe' && $port && ! self::hasPoe($port)) {
+            throw new AutomationException("Port „{$port->name}“ hat laut Doku und Ist-Daten kein PoE.");
+        }
         $context = $port ? $this->context($port) : [];
         $vars = [];
         $errors = [];
@@ -76,6 +80,9 @@ class AutomationTemplates
             $raw = is_string($raw) ? trim($raw) : $raw;
             if (($raw === null || $raw === '') && ($def['default'] ?? null) === 'convention' && $port) {
                 $raw = $this->convention($context);
+            }
+            if (($raw === null || $raw === '') && isset($def['default']) && $def['default'] !== 'convention') {
+                $raw = $def['default'];
             }
             if (($raw === null || $raw === '') && $name === 'interface' && isset($context['interface'])) {
                 $raw = $context['interface'];
@@ -115,6 +122,18 @@ class AutomationTemplates
         }
 
         return ['variables' => $vars, 'commands' => $commands, 'rollback' => $rollback, 'warnings' => $warnings];
+    }
+
+    /** PoE am Port: dokumentiert oder vom Gerät gemeldet (Leistung bzw. PoE-Status) */
+    public static function hasPoe(DevicePort $port): bool
+    {
+        return $port->poe || $port->poe_power_w > 0 || filled($port->poe_status);
+    }
+
+    /** Befehle mit Sensor-Anweisungen (@pause, @commit) brauchen einen Sensor, der sie kennt */
+    public static function usesDirectives(array $commands): bool
+    {
+        return (bool) array_filter($commands, fn ($c) => str_starts_with((string) $c, '@'));
     }
 
     /** Ganze Sitzung zur Anzeige: Vorbereitung, Konfigurationsmodus, Befehle, Commit, Verlassen, Speichern */
@@ -229,6 +248,12 @@ class AutomationTemplates
                 }
 
                 return $raw;
+            case 'seconds':
+                if (! ctype_digit($raw) || (int) $raw < 1 || (int) $raw > 120) {
+                    throw new AutomationException('1 bis 120 Sekunden.');
+                }
+
+                return (string) (int) $raw;
             case 'vlan_list':
                 return $this->vlanList($raw, $listFormat);
             case 'text':

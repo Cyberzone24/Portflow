@@ -104,6 +104,34 @@ class AutomationTest extends TestCase
         $this->assertSame(['set_port_pvid', ['vlan_id' => '20']], $t->fromExpected($this->gi1));
     }
 
+    public function test_poe_cycle_needs_poe_and_a_sensor_with_directives(): void
+    {
+        $t = app(AutomationTemplates::class);
+        $tech = $this->technician();
+        $this->target();
+        $url = "/api/v1/devices/{$this->sw->id}/automation/changes";
+
+        // Ohne PoE (Doku oder Ist) abgelehnt
+        $this->actingAs($tech)->postJson($url, ['template' => 'poe_cycle', 'port_id' => $this->gi1->id])->assertStatus(422)->assertJsonFragment(['message' => 'Port „GE0/0/1“ hat laut Doku und Ist-Daten kein PoE.']);
+
+        $this->gi1->update(['poe_power_w' => 6.4]);
+        $r = $t->render('huawei_core_commit', 'poe_cycle', [], $this->gi1->fresh());
+        $this->assertSame(['interface GigabitEthernet0/0/1', 'undo poe enable', 'quit', '@commit', '@pause 5', 'interface GigabitEthernet0/0/1', 'poe enable', 'quit'], $r['commands']);
+        $this->assertSame(['interface GigabitEthernet0/0/1', 'poe enable', 'quit'], $r['rollback']);
+        $cisco = $t->render('cisco_ios', 'poe_cycle', ['off_seconds' => '15'], $this->gi1->fresh());
+        $this->assertSame(['interface GigabitEthernet0/0/1', 'power inline never', 'exit', '@pause 15', 'interface GigabitEthernet0/0/1', 'power inline auto', 'exit'], $cisco['commands']);
+        $this->actingAs($tech)->postJson($url, ['template' => 'poe_cycle', 'port_id' => $this->gi1->id, 'variables' => ['off_seconds' => '600']])->assertJsonValidationErrors('variables.off_seconds');
+
+        // Alter Sensor ohne Anweisungen: bleibt vorgemerkt; aktueller Sensor bekommt den Auftrag
+        $this->sensorToken(['automation']);
+        $this->actingAs($tech)->postJson($url, ['template' => 'poe_cycle', 'port_id' => $this->gi1->id, 'execute' => true])
+            ->assertStatus(422)->assertJsonFragment(['status' => 'pending']);
+        $this->sensorToken(['automation', 'automation_directives']);
+        $job = $this->actingAs($tech)->postJson($url, ['template' => 'poe_cycle', 'port_id' => $this->gi1->id, 'execute' => true])->assertCreated()->json('job_id');
+        $this->assertNotNull($job);
+        $this->assertContains('@pause 5', SensorJob::find($job)->params['changes'][0]['commands']);
+    }
+
     public function test_injection_and_invalid_values_are_rejected(): void
     {
         $this->target();

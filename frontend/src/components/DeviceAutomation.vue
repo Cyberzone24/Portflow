@@ -91,7 +91,25 @@ function planFor(port = null) {
   preview.value = null
   if (port) setTimeout(() => document.getElementById('automation-plan')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
 }
-defineExpose({ planFor, available: computed(() => !!target.value && can.value.execute) })
+// PoE-Neustart (#14): direkt ausführen, Ergebnis erscheint in der Liste der Änderungen
+const canPoeCycle = computed(() => !!target.value && can.value.execute && 'poe_cycle' in templates.value)
+async function poeCycle(port) {
+  if (!confirm(`PoE an „${port.name}“ für 5 Sekunden abschalten und wieder einschalten? Das angeschlossene Gerät (z. B. AP, Telefon, Kamera) startet neu.`)) return false
+  error.value = ''
+  notice.value = ''
+  try {
+    const { data } = await api.post(`/api/v1/devices/${props.deviceId}/automation/changes`, { template: 'poe_cycle', port_id: port.id, execute: true })
+    notice.value = `PoE-Neustart für ${port.name} an den Sensor übergeben.` + (data.warnings?.length ? ' ' + data.warnings.join(' ') : '')
+    return true
+  } catch (e) {
+    error.value = errorMessage(e)
+    document.getElementById('automation')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    return false
+  } finally {
+    load()
+  }
+}
+defineExpose({ planFor, poeCycle, canPoeCycle, available: computed(() => !!target.value && can.value.execute) })
 watch(() => [plan.value?.template, plan.value?.port_id, plan.value?.from_expected], () => { preview.value = null })
 
 function body() {

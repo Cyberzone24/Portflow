@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Cable, ChevronDown, ChevronRight, Copy, Pencil, Plus, Terminal, Trash2, TriangleAlert, Unplug } from '@lucide/vue'
+import { ArrowLeft, Cable, ChevronDown, ChevronRight, Copy, Pencil, Plus, Terminal, Trash2, TriangleAlert, Unplug, Zap } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import { SOURCE_LABELS, formatDate, formatSpeed, formatVlans, label, useNetworkMeta } from '../utils/network'
 import ErrorBox from '../components/ErrorBox.vue'
@@ -144,6 +144,12 @@ async function savePort() {
     error.value = errorMessage(e)
   }
 }
+// --- PoE-Neustart (#14): Port mit PoE laut Doku oder Ist
+const hasPoe = (port) => port.poe || port.observed.poe_power_w > 0 || !!port.observed.poe_status
+async function poeCycle(port) {
+  if (await automation.value.poeCycle(port)) notice.value = `PoE-Neustart für ${port.name} übergeben, Ergebnis unter „SSH-Automation“.`
+}
+
 // --- Kabel (Bezeichnung, Typ, Länge, eigene Felder) bearbeiten
 const cableForm = ref(null)
 function editCable(l) {
@@ -390,6 +396,7 @@ onMounted(load)
                       <button v-if="canEdit" class="btn-secondary" @click="connecting = port.id"><Cable class="h-4 w-4" /> Verbinden</button>
                       <button v-if="canEdit" class="btn-secondary" @click="editPort(port)"><Pencil class="h-4 w-4" /> Port / Soll bearbeiten</button>
                       <button v-if="automation?.available" class="btn-secondary" @click="automation.planFor(port)"><Terminal class="h-4 w-4" /> Auf dem Gerät ändern</button>
+                      <button v-if="automation?.canPoeCycle && hasPoe(port)" class="btn-secondary" title="PoE kurz ab- und wieder einschalten (Neustart des angeschlossenen Geräts)" @click="poeCycle(port)"><Zap class="h-4 w-4" /> PoE neu starten</button>
                       <button v-if="canEdit" class="btn-secondary" @click="removePort(port)"><Trash2 class="h-4 w-4" /></button>
                     </div>
                     <form v-if="portForm && portForm.id === port.id" class="grid gap-3 md:grid-cols-4" @submit.prevent="savePort">

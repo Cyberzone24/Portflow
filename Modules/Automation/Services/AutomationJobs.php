@@ -25,6 +25,9 @@ class AutomationJobs implements SensorJobHandler
 {
     public const TYPE = 'automation';
 
+    /** Sensor-Fähigkeit für @pause/@commit in Befehlslisten */
+    public const DIRECTIVES = 'automation_directives';
+
     /** Status, die der Sensor je Änderung melden darf */
     private const RESULT_STATUSES = ['done', 'failed', 'skipped', 'discarded', 'rolled_back', 'rollback_failed'];
 
@@ -67,9 +70,13 @@ class AutomationJobs implements SensorJobHandler
         if (! $host || ! filter_var($host, FILTER_VALIDATE_IP)) {
             throw new AutomationException("Gerät „{$target->device->name}“: keine Management-IP bzw. SSH-Adresse hinterlegt.");
         }
-        $sensor = SensorJobs::pickCapable($target->customer_id, $target->device->site_id, self::TYPE, $target->sensor);
+        // Pausen und Zwischen-Commits (z. B. PoE-Neustart) versteht erst ein aktueller Sensor
+        $directives = $changes->contains(fn (AutomationChange $c) => AutomationTemplates::usesDirectives($c->commands ?? []));
+        $sensor = SensorJobs::pickCapable($target->customer_id, $target->device->site_id, $directives ? self::DIRECTIVES : self::TYPE, $target->sensor);
         if (! $sensor) {
-            throw new AutomationException('Kein Sensor mit SSH-Automation verfügbar: Sensor beim Kunden einrichten bzw. aktualisieren oder den lokalen Sensor des Masters aktivieren.');
+            throw new AutomationException($directives
+                ? 'Kein Sensor verfügbar, der Pausen und Zwischen-Commits ausführen kann: Sensor aktualisieren.'
+                : 'Kein Sensor mit SSH-Automation verfügbar: Sensor beim Kunden einrichten bzw. aktualisieren oder den lokalen Sensor des Masters aktivieren.');
         }
 
         return DB::transaction(function () use ($target, $changes, $user, $strategy, $host, $sensor) {

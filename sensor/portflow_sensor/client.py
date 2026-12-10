@@ -27,7 +27,7 @@ def describe() -> dict[str, Any]:
         "hostname": socket.gethostname(),
         "version": __version__,
         "platform": f"{platform.system()} {platform.release()} ({platform.machine()})",
-        "capabilities": ["discovery", "vulnerability"] + (["nuclei"] if nuclei.binary() else []) + (["snmp"] if snmp.binary() else []) + (["automation", "config_backup"] if automation.available() else []),
+        "capabilities": ["discovery", "vulnerability"] + (["nuclei"] if nuclei.binary() else []) + (["snmp"] if snmp.binary() else []) + (["automation", "automation_directives", "config_backup"] if automation.available() else []),
     }
 
 

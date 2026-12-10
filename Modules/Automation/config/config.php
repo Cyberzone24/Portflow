@@ -175,6 +175,26 @@ return [
             ],
             'rollback_requires' => ['prev_admin_down'],
         ],
+        // PoE-Neustart (#14): Strom am Port aus, warten, wieder an. „@pause N“ und „@commit“ sind Anweisungen an den
+        // Sensor (werden nicht ans Gerät gesendet); @commit übernimmt bei Commit-Profilen den ersten Schritt, sonst
+        // höben sich Aus und Ein in einer Kandidatenkonfiguration auf.
+        'poe_cycle' => [
+            'label' => 'PoE aus- und wieder einschalten',
+            'requires' => 'poe',
+            'variables' => [
+                'interface' => ['label' => 'Interface', 'type' => 'interface', 'required' => true],
+                'off_seconds' => ['label' => 'Aus für (Sekunden)', 'type' => 'seconds', 'required' => false, 'default' => '5'],
+            ],
+            'commands' => [
+                'huawei' => ['interface {{interface}}', 'undo poe enable', 'quit', '@commit', '@pause {{off_seconds}}', 'interface {{interface}}', 'poe enable', 'quit'],
+                'cisco' => ['interface {{interface}}', 'power inline never', 'exit', '@pause {{off_seconds}}', 'interface {{interface}}', 'power inline auto', 'exit'],
+            ],
+            // Rückbau = PoE wieder an (falls der zweite Schritt scheitert)
+            'rollback' => [
+                'huawei' => ['interface {{interface}}', 'poe enable', 'quit'],
+                'cisco' => ['interface {{interface}}', 'power inline auto', 'exit'],
+            ],
+        ],
         // Vorlagen ohne Port (scope device): wirken auf das ganze Gerät, z. B. für Rollouts über mehrere Switches (#21)
         'create_vlan' => [
             'label' => 'VLAN anlegen',
