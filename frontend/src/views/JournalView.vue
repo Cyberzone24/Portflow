@@ -38,7 +38,7 @@ onMounted(() => load())
       <p class="text-sm text-gray-400">Fachliche Vorgänge: Erfassungen, neue Geräte aus UniFi, Firmware- und VLAN-Änderungen, übernommene Abweichungen.</p>
       <div class="card divide-y divide-gray-800 p-0">
         <div v-for="e in entries" :key="e.id" class="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2 text-sm">
-          <div class="min-w-0">
+          <div class="min-w-0 [overflow-wrap:anywhere]">
             <RouterLink v-if="subjectLink(e)" :to="subjectLink(e)" class="hover:text-blue-400">{{ e.message }}</RouterLink>
             <span v-else>{{ e.message }}</span>
           </div>

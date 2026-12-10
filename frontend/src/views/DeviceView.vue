@@ -240,7 +240,7 @@ onMounted(load)
           </dl>
           <p v-if="device.description" class="whitespace-pre-line pt-2 text-sm text-gray-400">{{ device.description }}</p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <RouterLink :to="{ name: 'customer-drift', params: { id: device.customer_id }, query: { device_id: device.id } }" class="btn-secondary">Abweichungen</RouterLink>
           <button v-if="auth.can('network.write')" class="btn-secondary" title="Typ, Modell und Ports als Vorlage für neue Geräte speichern" @click="saveAsTemplate"><Copy class="h-4 w-4" /> Als Vorlage</button>
           <button v-if="canEdit" class="btn-secondary" @click="edit"><Pencil class="h-4 w-4" /> Bearbeiten</button>
@@ -299,8 +299,8 @@ onMounted(load)
           <table class="w-full text-sm">
             <thead class="table-head">
               <tr>
-                <th class="w-6 px-2 py-2"></th><th class="px-3 py-2">Port</th><th class="px-3 py-2">Speed</th><th class="px-3 py-2">VLANs Soll / Ist</th>
-                <th class="px-3 py-2">Verbunden mit</th><th v-if="!isPassthrough" class="px-3 py-2">LLDP</th><th v-if="!isPassthrough" class="px-3 py-2">Clients</th>
+                <th class="w-6 px-2 py-2"></th><th class="px-3 py-2">Port</th><th class="hidden px-3 py-2 md:table-cell">Speed</th><th class="hidden px-3 py-2 md:table-cell">VLANs Soll / Ist</th>
+                <th class="px-3 py-2">Verbunden mit</th><th v-if="!isPassthrough" class="hidden px-3 py-2 md:table-cell">LLDP</th><th v-if="!isPassthrough" class="hidden px-3 py-2 md:table-cell">Clients</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-800">
@@ -313,15 +313,18 @@ onMounted(load)
                     <span v-if="port.observed.name && port.observed.name !== port.name" class="ml-1 text-xs text-gray-500">„{{ port.observed.name }}“</span>
                     <span v-if="port.status !== 'active'" class="ml-1 text-xs text-gray-500">({{ label(meta?.statuses, port.status) }})</span>
                     <span v-if="port.observed.poe_power_w" class="ml-1 text-xs text-amber-400" title="PoE-Leistung">{{ port.observed.poe_power_w }} W</span>
+                    <div v-if="port.observed.speed || port.expected.vlans?.length || port.observed.vlans?.length" class="text-xs text-gray-500 md:hidden">
+                      {{ [port.observed.speed ? formatSpeed(port.observed.speed) : null, formatVlans(port.observed.vlans?.length ? port.observed.vlans : port.expected.vlans)].filter((v) => v && v !== '–').join(' · ') }}
+                    </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-2 text-gray-400">
+                  <td class="hidden whitespace-nowrap px-3 py-2 text-gray-400 md:table-cell">
                     {{ formatSpeed(port.observed.speed) }}<span v-if="port.expected.speed" class="text-xs text-gray-500"> / {{ formatSpeed(port.expected.speed) }}</span>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-2" :class="vlanState(port)">
+                  <td class="hidden whitespace-nowrap px-3 py-2 md:table-cell" :class="vlanState(port)">
                     <span class="text-gray-400">{{ formatVlans(port.expected.vlans) }}</span> / {{ formatVlans(port.observed.vlans) }}
                   </td>
                   <td class="px-3 py-2">
-                    <div v-for="l in port.links" :key="l.connection_id + (l.peer?.port_id || '')" class="whitespace-nowrap">
+                    <div v-for="l in port.links" :key="l.connection_id + (l.peer?.port_id || '')" class="md:whitespace-nowrap">
                       <RouterLink v-if="l.peer" :to="{ name: 'device', params: { id: l.peer.device_id }, query: { port: l.peer.port_id } }" class="hover:text-blue-400" @click.stop>
                         {{ l.peer.device_name }} · {{ l.peer.port_name }}
                       </RouterLink>
@@ -331,11 +334,11 @@ onMounted(load)
                     </div>
                     <span v-if="!port.links.length" class="text-gray-600">–</span>
                   </td>
-                  <td v-if="!isPassthrough" class="px-3 py-2 text-gray-400">
+                  <td v-if="!isPassthrough" class="hidden px-3 py-2 text-gray-400 md:table-cell">
                     <div v-for="n in port.neighbors.slice(0, 2)" :key="n.chassis_id + n.port_id" class="whitespace-nowrap">{{ n.sys_name || n.chassis_id }} · {{ n.port_id || n.port_desc }}</div>
                     <span v-if="!port.neighbors.length" class="text-gray-600">–</span>
                   </td>
-                  <td v-if="!isPassthrough" class="px-3 py-2 text-gray-400">
+                  <td v-if="!isPassthrough" class="hidden px-3 py-2 text-gray-400 md:table-cell">
                     <span v-if="port.nodes.length" :title="port.nodes.map((n) => n.hostname || n.mac_address).join(', ')">{{ port.nodes[0].hostname || port.nodes[0].mac_address }}<template v-if="port.nodes.length > 1"> +{{ port.nodes.length - 1 }}</template></span>
                     <span v-else class="text-gray-600">–</span>
                   </td>

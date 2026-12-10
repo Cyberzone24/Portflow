@@ -1,10 +1,18 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
 import api from '../utils/api'
 
 const props = defineProps({ customerId: { type: String, required: true } })
 const customer = ref(null)
+const route = useRoute()
+const router = useRouter()
+// Mobil: Bereichsauswahl statt langer Reiterleiste
+const current = computed({
+  get: () => route.name,
+  set: (name) => router.push({ name, params: { id: props.customerId } }),
+})
 
 const tabs = [
   { name: 'customer', label: 'Übersicht' },
@@ -40,7 +48,10 @@ watch(() => props.customerId, load)
       <h1 class="text-2xl font-semibold">{{ customer.name }}</h1>
       <span class="text-sm text-gray-500">{{ customer.customer_number }}</span>
     </div>
-    <nav class="-mx-1 flex gap-1 overflow-x-auto border-b border-gray-800 pb-px">
+    <select v-model="current" class="input md:hidden" aria-label="Bereich">
+      <option v-for="t in tabs" :key="t.name" :value="t.name">{{ t.label }}</option>
+    </select>
+    <nav class="-mx-1 hidden gap-1 overflow-x-auto border-b border-gray-800 pb-px md:flex">
       <RouterLink
         v-for="t in tabs"
         :key="t.name"

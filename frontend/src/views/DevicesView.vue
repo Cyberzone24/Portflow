@@ -135,7 +135,7 @@ onMounted(async () => {
         <button class="btn-secondary" :class="filter.unplaced && 'border-blue-500 text-white'" title="Geräte ohne Ort, z. B. neu aus UniFi" @click="filter.unplaced = !filter.unplaced">
           <Inbox class="h-4 w-4" /> Eingangskorb
         </button>
-        <ColumnPicker :columns="columns" />
+        <div class="hidden md:block"><ColumnPicker :columns="columns" /></div>
         <button v-if="canEdit" class="btn-primary" @click="create"><Plus class="h-4 w-4" /> Gerät</button>
       </div>
 
@@ -191,7 +191,27 @@ onMounted(async () => {
         </div>
       </form>
 
-      <div class="card overflow-x-auto p-0">
+      <!-- Mobil: Karten statt Tabelle; eigene Felder mit „In der Liste zeigen“ unten in der Karte -->
+      <div class="space-y-2 md:hidden">
+        <RouterLink v-for="d in devices" :key="d.id" :to="{ name: 'device', params: { id: d.id } }" class="card block p-3 active:bg-gray-900">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="min-w-0 truncate font-medium text-white">{{ d.name }}</span>
+            <span class="shrink-0 text-xs text-gray-500">{{ label(meta?.device_types, d.type) }}</span>
+          </div>
+          <div class="mt-1 text-xs text-gray-400">{{ d.location?.path || '– ohne Ort –' }}<template v-if="d.rack_position"> · HE {{ d.rack_position }}</template></div>
+          <div class="mt-1 flex flex-wrap gap-x-3 text-xs text-gray-500">
+            <span v-if="d.model">{{ d.model }}</span>
+            <span v-if="d.mgmt_ip" class="font-mono">{{ d.mgmt_ip }}</span>
+            <span>{{ d.ports_count }} Ports</span>
+            <template v-for="f in customFields.filter((f) => f.show_in_list)" :key="f.key">
+              <span v-if="formatCustom(f, d.custom?.[f.key]) !== null">{{ f.label }}: {{ formatCustom(f, d.custom[f.key]) }}</span>
+            </template>
+          </div>
+        </RouterLink>
+        <p v-if="!devices.length" class="py-6 text-center text-sm text-gray-500">Keine Geräte.</p>
+      </div>
+
+      <div class="card hidden overflow-x-auto p-0 md:block">
         <table class="w-full text-sm">
           <thead class="table-head">
             <tr><th v-for="c in columns.defs.filter((c) => columns.show(c.key))" :key="c.key" class="px-4 py-2">{{ c.label }}</th></tr>

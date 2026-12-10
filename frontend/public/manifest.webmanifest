@@ -1,0 +1,16 @@
+{
+  "name": "Portflow",
+  "short_name": "Portflow",
+  "description": "Netzwerkdokumentation",
+  "lang": "de",
+  "start_url": "/customers",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#030712",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

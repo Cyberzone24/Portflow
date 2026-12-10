@@ -87,12 +87,29 @@ onMounted(load)
         <input v-model="search" class="input pl-9" placeholder="Name, Kundennummer oder Ort" />
       </div>
       <label class="flex items-center gap-2 text-sm text-gray-400"><input v-model="includeArchived" type="checkbox" /> Archivierte</label>
-      <ColumnPicker :columns="columns" />
+      <div class="hidden md:block"><ColumnPicker :columns="columns" /></div>
     </div>
 
     <p v-if="error" class="text-sm text-red-400">{{ error }}</p>
 
-    <div class="card overflow-x-auto p-0">
+    <!-- Mobil: Karten statt Tabelle -->
+    <div class="space-y-2 md:hidden">
+      <RouterLink v-for="c in customers" :key="c.id" :to="`/customers/${c.id}`" class="card block p-3 active:bg-gray-900">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="font-medium text-white">{{ c.name }}</span>
+          <span class="shrink-0 text-xs text-gray-500">{{ c.customer_number }}</span>
+        </div>
+        <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-400">
+          <span v-if="c.address.city">{{ c.address.city }}</span>
+          <span>{{ c.sites_count }} Standorte</span>
+          <span v-if="c.archived_at" class="rounded bg-gray-800 px-1.5 py-0.5">archiviert</span>
+          <span v-else-if="!c.is_active" class="rounded bg-amber-900/40 px-1.5 py-0.5 text-amber-400">inaktiv</span>
+        </div>
+      </RouterLink>
+      <p v-if="!loading && customers.length === 0" class="py-6 text-center text-sm text-gray-500">Keine Kunden gefunden.</p>
+    </div>
+
+    <div class="card hidden overflow-x-auto p-0 md:block">
       <table class="w-full text-sm">
         <thead class="table-head">
           <tr><th v-for="c in columns.defs.filter((c) => columns.show(c.key))" :key="c.key" class="px-4 py-3">{{ c.label }}</th></tr>

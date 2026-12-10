@@ -328,7 +328,7 @@ function openDevice(n) {
 
       <div class="flex gap-3">
         <!-- Grafik -->
-        <div ref="box" class="card relative h-[calc(100vh-300px)] min-h-[480px] flex-1 overflow-hidden p-0" @wheel.prevent="onWheel" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointerleave="drag = null">
+        <div ref="box" class="card relative h-[calc(100vh-300px)] min-h-[480px] flex-1 touch-none overflow-hidden p-0" @wheel.prevent="onWheel" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointerleave="drag = null">
           <p v-if="loading" class="absolute left-4 top-3 text-sm text-gray-500">Lade …</p>
           <p v-else-if="data && !nodes.length" class="absolute left-4 top-3 text-sm text-gray-500">Keine aktiven Geräte (Router, Firewalls, Switches, Access Points) dokumentiert.</p>
           <svg ref="svg" class="h-full w-full cursor-grab select-none" font-family="ui-sans-serif, system-ui, sans-serif">

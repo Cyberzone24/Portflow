@@ -90,7 +90,48 @@ onMounted(async () => {
         </select>
       </div>
 
-      <div class="card overflow-x-auto p-0" :class="loading && 'opacity-60'">
+      <!-- Mobil: eine Karte je Kette, Dose oben, darunter Patchfeld → Switch → Endgerät -->
+      <div class="space-y-2 md:hidden" :class="loading && 'opacity-60'">
+        <div v-for="(r, i) in rows" :key="'m' + i" class="card space-y-1 p-3 text-sm">
+          <div class="flex items-baseline justify-between gap-2">
+            <RouterLink v-if="r.outlet" :to="{ name: 'device', params: { id: r.outlet.device.id }, query: { port: r.outlet.id } }" class="font-medium text-white">{{ r.outlet.name }}</RouterLink>
+            <span v-else class="text-gray-500">ohne Dose</span>
+            <span class="shrink-0">
+              <span class="rounded px-1.5 py-0.5 text-xs" :class="STATE_CLASS[r.state]">{{ STATE_LABELS[r.state] || r.state }}</span>
+              <span v-if="r.planned_only" class="ml-1 rounded bg-amber-900/60 px-1.5 py-0.5 text-xs text-amber-300">geplant</span>
+            </span>
+          </div>
+          <div v-if="r.outlet?.device.location" class="text-xs text-gray-500">{{ r.outlet.device.location }}</div>
+          <dl class="grid grid-cols-[6rem_1fr] gap-x-2 gap-y-1 pt-1">
+            <template v-if="r.patchpanel">
+              <dt class="text-xs text-gray-500">Patchpanel</dt>
+              <dd><RouterLink :to="{ name: 'device', params: { id: r.patchpanel.device.id }, query: { port: r.patchpanel.id } }" class="text-gray-200">{{ r.patchpanel.device.name }} · {{ r.patchpanel.name }}</RouterLink></dd>
+            </template>
+            <template v-if="r.switch">
+              <dt class="text-xs text-gray-500">Switch</dt>
+              <dd>
+                <RouterLink :to="{ name: 'device', params: { id: r.switch.device.id }, query: { port: r.switch.id } }" class="text-gray-200">{{ r.switch.device.name }} · {{ r.switch.name }}</RouterLink>
+                <span v-if="r.switch.vlan" class="ml-1.5 rounded px-1.5 py-0.5 text-xs font-medium text-white" :style="{ background: vlanColor(r.switch.vlan, vlans) }">{{ r.switch.vlan }}</span>
+                <span v-if="r.switch.oper_status" class="ml-1 inline-block h-2 w-2 rounded-full" :class="r.switch.oper_status === 'up' ? 'bg-green-500' : 'bg-red-500/70'" />
+              </dd>
+            </template>
+            <template v-if="r.end_device">
+              <dt class="text-xs text-gray-500">Endgerät</dt>
+              <dd>
+                <RouterLink :to="{ name: 'device', params: { id: r.end_device.device.id } }" class="text-gray-200">{{ r.end_device.device.name }}</RouterLink>
+                <div class="text-xs text-gray-500">{{ [r.end_device.mac_address, r.end_device.ip].filter(Boolean).join(' · ') }}</div>
+              </dd>
+            </template>
+            <template v-if="r.cable_types?.length">
+              <dt class="text-xs text-gray-500">Kabel</dt>
+              <dd class="text-xs text-gray-400">{{ r.cable_types.join(', ') }}</dd>
+            </template>
+          </dl>
+        </div>
+        <p v-if="!rows.length && !loading" class="py-6 text-center text-sm text-gray-500">Keine Ketten gefunden.</p>
+      </div>
+
+      <div class="card hidden overflow-x-auto p-0 md:block" :class="loading && 'opacity-60'">
         <table class="w-full text-sm">
           <thead class="table-head">
             <tr><th class="px-3 py-2">Raum / Dose</th><th class="px-3 py-2">Patchpanel</th><th class="px-3 py-2">Switch</th><th class="px-3 py-2">Endgerät</th><th class="px-3 py-2">Kette</th></tr>

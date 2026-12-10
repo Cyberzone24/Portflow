@@ -1,7 +1,7 @@
 <script setup>
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bell, BookOpen, Building2, Copy, KeyRound, ListPlus, LogOut, PlugZap, Network, Search, UserRound, Users } from '@lucide/vue'
+import { Bell, BookOpen, Building2, Copy, KeyRound, ListPlus, LogOut, Menu, PlugZap, Network, Search, UserRound, Users, X } from '@lucide/vue'
 import { useAuthStore } from './stores/auth'
 import { useNotificationStore } from './stores/notifications'
 
@@ -26,6 +26,10 @@ const nav = computed(() =>
     { to: '/settings/users', label: 'Benutzer', icon: Users, permission: 'users.manage' },
   ].filter((item) => !item.permission || auth.can(item.permission)),
 )
+
+// Mobil: Navigation als ausklappbares Menü, schließt beim Seitenwechsel
+const menuOpen = ref(false)
+watch(() => route.fullPath, () => (menuOpen.value = false))
 
 async function logout() {
   await auth.logout()
@@ -59,14 +63,33 @@ async function logout() {
         </button>
       </div>
     </aside>
-    <div class="flex-1">
-      <header class="flex items-center justify-between border-b border-gray-800 px-4 py-3 md:hidden">
-        <span class="flex items-center gap-2 font-semibold"><Network class="h-5 w-5 text-blue-500" /> Portflow</span>
-        <div class="flex gap-3 text-sm">
-          <RouterLink v-for="item in nav" :key="item.to" :to="item.to" class="relative text-gray-400"><component :is="item.icon" class="h-5 w-5" /><span v-if="item.badge && notifications.unread" class="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-blue-500" /></RouterLink>
-          <button @click="logout"><LogOut class="h-5 w-5 text-gray-400" /></button>
+    <!-- min-w-0: breite Tabellen scrollen in ihrer Karte statt die ganze Seite zu verbreitern -->
+    <div class="min-w-0 flex-1">
+      <header class="sticky top-0 z-30 flex items-center justify-between border-b border-gray-800 bg-gray-950/95 px-2 pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
+        <RouterLink to="/customers" class="flex items-center gap-2 px-2 font-semibold"><Network class="h-5 w-5 text-blue-500" /> Portflow</RouterLink>
+        <div class="flex items-center">
+          <RouterLink to="/search" class="p-3 text-gray-400" aria-label="Suche"><Search class="h-5 w-5" /></RouterLink>
+          <RouterLink to="/notifications" class="relative p-3 text-gray-400" aria-label="Benachrichtigungen"><Bell class="h-5 w-5" /><span v-if="notifications.unread" class="absolute right-2 top-2 h-2 w-2 rounded-full bg-blue-500" /></RouterLink>
+          <button class="p-3 text-gray-300" :aria-expanded="menuOpen" aria-label="Menü" @click="menuOpen = !menuOpen"><component :is="menuOpen ? X : Menu" class="h-6 w-6" /></button>
         </div>
+        <nav v-if="menuOpen" class="absolute inset-x-0 top-full max-h-[calc(100vh-4rem)] overflow-y-auto border-b border-gray-800 bg-gray-950 p-2 md:hidden">
+          <RouterLink
+            v-for="item in nav"
+            :key="item.to"
+            :to="item.to"
+            class="flex items-center gap-3 rounded-lg px-3 py-3 text-gray-300 hover:bg-gray-900"
+            active-class="bg-gray-900 text-white"
+          >
+            <component :is="item.icon" class="h-5 w-5" /> {{ item.label }}
+            <span v-if="item.badge && notifications.unread" class="ml-auto rounded-full bg-blue-600 px-2 text-xs text-white">{{ notifications.unread > 99 ? '99+' : notifications.unread }}</span>
+          </RouterLink>
+          <div class="mt-2 flex items-center justify-between border-t border-gray-800 px-3 pt-3 text-sm">
+            <span class="text-gray-400">{{ auth.user.name }}</span>
+            <button class="flex items-center gap-2 py-2 text-gray-400" @click="logout"><LogOut class="h-4 w-4" /> Abmelden</button>
+          </div>
+        </nav>
       </header>
+      <div v-if="menuOpen" class="fixed inset-0 z-20 bg-black/60 md:hidden" @click="menuOpen = false" />
       <main class="mx-auto max-w-6xl p-4 md:p-8"><RouterView /></main>
     </div>
   </div>

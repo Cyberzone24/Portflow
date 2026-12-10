@@ -325,6 +325,16 @@ curl -H "Authorization: Bearer $TOKEN" -F file=@ports.csv -F entity=ports -F app
 - Verbindungen: Ist- und Soll-Enden getrennt (`a_device`/`a_port` …, `expected_a_device`/`expected_a_port` …). Ein Port an einem Endgerät oder Switch darf nur ein Kabel haben; vorhandene Verbindungen ersetzt der Import nicht.
 - Jeder Import steht im Journal des Kunden.
 
+## Auf dem Handy
+
+Die Oberfläche ist für Smartphones ausgelegt (ab 360 px Breite, getestet im iPhone-Format):
+
+- Kopfzeile mit Suche, Benachrichtigungen und Menü (alle Bereiche mit Beschriftung). Beim Kunden wählt eine Auswahlliste den Bereich statt der langen Reiterleiste.
+- Kunden, Geräte und Portview erscheinen als Karten statt Tabellen. In der Geräteansicht zeigt die Portliste Port und Gegenstelle; Speed und VLAN stehen klein unter dem Port, LLDP und Clients in den Port-Details.
+- Vor Ort: *Dose erfassen* mit großen Schaltflächen, *Portview* zum Nachschlagen (Dose, MAC, IP), *Foto* bei den Anhängen öffnet direkt die Kamera.
+- Topologie lässt sich per Finger verschieben, Zoom über die Schaltflächen.
+- Als App auf den Startbildschirm: im Browser „Zum Home-Bildschirm“ (Manifest und Symbole liegen bei, startet ohne Browserleiste).
+
 ## Eigene Felder
 
 *Eigene Felder* in der Navigation: zusätzliche Angaben an Geräten, Orten, Ports und Verbindungen, z. B. Kostenstelle, Wartung bis, Dosen-Nr. oder Ticket-Link.
