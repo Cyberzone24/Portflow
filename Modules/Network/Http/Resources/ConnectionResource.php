@@ -27,6 +27,8 @@ class ConnectionResource extends JsonResource
             'status' => $this->status,
             'source' => $this->source,
             'description' => $this->description,
+            // Eigene Felder (#59): immer ein Objekt, auch wenn leer
+            'custom' => (object) ($this->custom ?? []),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

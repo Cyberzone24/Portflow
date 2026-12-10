@@ -25,14 +25,14 @@ class Device extends Model
         'customer_id', 'site_id', 'location_id', 'expected_location_id', 'name', 'type', 'status',
         'manufacturer', 'model', 'serial', 'asset_tag', 'mac_address', 'mgmt_ip', 'firmware',
         'rack_position', 'rack_units', 'weight_kg', 'power_w', 'phase', 'stack_group', 'stack_unit', 'description',
-        'source', 'external_id', 'cybertools_device_id', 'last_observed_at',
+        'source', 'external_id', 'cybertools_device_id', 'last_observed_at', 'custom',
     ];
 
     protected function casts(): array
     {
         return [
             'rack_position' => 'integer', 'rack_units' => 'integer', 'stack_unit' => 'integer',
-            'weight_kg' => 'float', 'cybertools_device_id' => 'integer', 'last_observed_at' => 'datetime',
+            'weight_kg' => 'float', 'cybertools_device_id' => 'integer', 'last_observed_at' => 'datetime', 'custom' => 'json:unicode',
         ];
     }
 
@@ -115,6 +115,7 @@ class Device extends Model
             ->orWhereRaw('LOWER(COALESCE(serial, \'\')) LIKE ?', [$like])
             ->orWhereRaw('LOWER(COALESCE(model, \'\')) LIKE ?', [$like])
             ->orWhereRaw('LOWER(COALESCE(mac_address, \'\')) LIKE ?', [$like])
-            ->orWhereRaw('COALESCE(mgmt_ip, \'\') LIKE ?', [$like]));
+            ->orWhereRaw('COALESCE(mgmt_ip, \'\') LIKE ?', [$like])
+            ->orWhereRaw('LOWER(COALESCE(CAST(custom AS TEXT), \'\')) LIKE ?', [$like]));
     }
 }

@@ -14,6 +14,7 @@ use Modules\Network\Models\Device;
 use Modules\Network\Models\DevicePort;
 use Modules\Network\Services\CableTrace;
 use Modules\Network\Services\ConnectionSuggestions;
+use Modules\Network\Services\CustomFields;
 use Modules\Network\Services\NetworkGraph;
 use Modules\Network\Support\PortNames;
 
@@ -76,6 +77,7 @@ class PortController extends Controller
             'expected_vlans' => ['sometimes', 'array', 'max:4094'],
             'expected_vlans.*.vlan' => ['required', 'integer', 'between:1,4094', 'distinct'],
             'expected_vlans.*.tagged' => ['required', 'boolean'],
+            ...CustomFields::rules('port', $port->device->customer_id, true),
         ]);
         if (isset($data['name']) && $port->device->ports()->whereKeyNot($port->id)->get()->contains(fn ($p) => PortNames::same($p->name, $data['name']))) {
             throw ValidationException::withMessages(['name' => 'Diesen Portnamen gibt es am Gerät schon.']);
@@ -84,6 +86,9 @@ class PortController extends Controller
             throw ValidationException::withMessages(['expected_vlans' => 'Nur ein untagged VLAN je Port.']);
         }
 
+        if (array_key_exists('custom', $data)) {
+            $data['custom'] = CustomFields::merge($port->custom, $data['custom'], 'port', $port->device->customer_id);
+        }
         DB::transaction(function () use ($port, $data) {
             $port->update(collect($data)->except('expected_vlans')->all());
             if (array_key_exists('expected_vlans', $data)) {

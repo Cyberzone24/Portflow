@@ -2,6 +2,7 @@
 
 namespace Modules\Network\Services\Exchange;
 
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Modules\Customers\Models\Customer;
 use Modules\Customers\Models\Site;
@@ -12,6 +13,7 @@ use Modules\Network\Models\IpRange;
 use Modules\Network\Models\Location;
 use Modules\Network\Models\Vlan;
 use Modules\Network\Models\Wlan;
+use Modules\Network\Services\CustomFields;
 
 /** Netzwerkdoku eines Kunden als Zeilen je Bereich (für CSV und JSON) */
 class Exporter
@@ -42,7 +44,31 @@ class Exporter
     public function rows(string $entity): array
     {
         $this->prepare();
+        $rows = $this->baseRows($entity);
+        $kind = Schema::CUSTOM_ENTITIES[$entity] ?? null;
+        if (! $kind) {
+            return $rows;
+        }
+        // Eigene Felder als zusätzliche Spalten (#59); Werte kommen aus der Spalte „custom“ des Objekts
+        $fields = CustomFields::definitions($kind, $this->customer->id);
+        if ($fields->isEmpty()) {
+            return array_map(fn ($r) => Arr::except($r, ['_custom']), $rows);
+        }
 
+        return array_map(function ($row) use ($fields) {
+            $values = $row['_custom'] ?? [];
+            unset($row['_custom']);
+            foreach ($fields as $f) {
+                $v = $values[$f->key] ?? null;
+                $row[Schema::CUSTOM_PREFIX.$f->key] = is_bool($v) ? ($v ? 'ja' : 'nein') : $v;
+            }
+
+            return $row;
+        }, $rows);
+    }
+
+    private function baseRows(string $entity): array
+    {
         return match ($entity) {
             'locations' => $this->locations(),
             'vlans' => Vlan::query()->where('customer_id', $this->customer->id)->orderBy('vid')->get()
@@ -58,7 +84,7 @@ class Exporter
                 'site' => $this->sites[$d->site_id] ?? null,
                 'location' => $this->paths[$d->location_id] ?? null,
             ] + $d->only(['name', 'type', 'status', 'manufacturer', 'model', 'serial', 'asset_tag', 'mac_address', 'mgmt_ip', 'firmware',
-                'rack_position', 'rack_units', 'weight_kg', 'power_w', 'phase', 'stack_group', 'stack_unit', 'description']))->all(),
+                'rack_position', 'rack_units', 'weight_kg', 'power_w', 'phase', 'stack_group', 'stack_unit', 'description']) + ['_custom' => $d->custom])->all(),
             'ports' => $this->ports(),
             'connections' => $this->connections(),
         };
@@ -85,7 +111,7 @@ class Exporter
         return Location::query()->where('customer_id', $this->customer->id)->get()
             ->map(fn (Location $l) => [
                 'id' => $l->id, 'site' => $this->sites[$l->site_id] ?? null, 'path' => $this->paths[$l->id],
-            ] + $l->only(['type', 'status', 'rack_units', 'max_load_kg', 'floor_area_m2', 'width_cm', 'depth_cm', 'pos_x_cm', 'pos_y_cm', 'rotation', 'description']))
+            ] + $l->only(['type', 'status', 'rack_units', 'max_load_kg', 'floor_area_m2', 'width_cm', 'depth_cm', 'pos_x_cm', 'pos_y_cm', 'rotation', 'description']) + ['_custom' => $l->custom])
             // Eltern vor Kindern, damit die Datei direkt wieder importierbar ist
             ->sortBy(fn ($row) => [substr_count($row['path'], ' / '), $row['site'], $row['path']])->values()->all();
     }
@@ -106,7 +132,7 @@ class Exporter
                 'id' => $p->id, 'device' => $names[$p->device_id],
             ] + $p->only(['name', 'sort', 'type', 'status', 'poe', 'coupling', 'description']) + [
                 'expected_vlans' => VlanList::format($p->vlans),
-            ] + $p->only(['expected_speed', 'expected_ip', 'expected_hostname', 'expected_dhcp']))->values()->all();
+            ] + $p->only(['expected_speed', 'expected_ip', 'expected_hostname', 'expected_dhcp']) + ['_custom' => $p->custom])->values()->all();
     }
 
     private function connections(): array
@@ -125,7 +151,7 @@ class Exporter
                 return [
                     'id' => $c->id, 'a_device' => $ad, 'a_port' => $ap, 'b_device' => $bd, 'b_port' => $bp,
                     'expected_a_device' => $ead, 'expected_a_port' => $eap, 'expected_b_device' => $ebd, 'expected_b_port' => $ebp,
-                ] + $c->only(['cable_name', 'cable_type', 'length_m', 'crossover', 'speed', 'group', 'status', 'description']);
+                ] + $c->only(['cable_name', 'cable_type', 'length_m', 'crossover', 'speed', 'group', 'status', 'description']) + ['_custom' => $c->custom];
             })->all();
     }
 }

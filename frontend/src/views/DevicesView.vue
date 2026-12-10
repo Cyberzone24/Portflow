@@ -11,6 +11,8 @@ import Pager from '../components/Pager.vue'
 import ColumnPicker from '../components/ColumnPicker.vue'
 import { useColumns } from '../utils/columns'
 import RackElevation from '../components/RackElevation.vue'
+import CustomFieldInputs from '../components/CustomFieldInputs.vue'
+import { customForm, customPayload, fieldsFor, formatCustom } from '../utils/customFields'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
@@ -24,7 +26,8 @@ const info = ref(null)
 const error = ref('')
 const form = ref(null)
 const canEdit = computed(() => auth.can('network.write'))
-const columns = useColumns('devices', [
+const customFields = computed(() => fieldsFor(props.id, 'device'))
+const columns = useColumns('devices', () => [
   { key: 'name', label: 'Name', fixed: true },
   { key: 'type', label: 'Typ' },
   { key: 'location', label: 'Ort' },
@@ -36,6 +39,8 @@ const columns = useColumns('devices', [
   { key: 'ports', label: 'Ports' },
   { key: 'source', label: 'Quelle' },
   { key: 'last_observed', label: 'Zuletzt gesehen' },
+  // Eigene Felder (#59): „In der Liste zeigen“ = anfangs sichtbar
+  ...customFields.value.map((f) => ({ key: `cf:${f.key}`, label: f.label, default: f.show_in_list, field: f })),
 ])
 
 const filter = reactive({
@@ -65,7 +70,7 @@ watch(() => filter.search, () => { clearTimeout(timer); timer = setTimeout(() =>
 
 const templates = ref([])
 function create() {
-  form.value = { name: '', type: 'switch', template_id: '', location_id: filter.location_id || null, rack_position: null, rack_units: 1, model: '', mac_address: '', groups: presetFor('switch') }
+  form.value = { name: '', type: 'switch', template_id: '', location_id: filter.location_id || null, rack_position: null, rack_units: 1, model: '', mac_address: '', groups: presetFor('switch'), custom: customForm(customFields.value, {}) }
   api.get('/api/v1/device-templates').then(({ data }) => (templates.value = data.data)).catch(() => {})
 }
 // Standardports je Typ kommen vom Server (network.default_ports)
@@ -88,6 +93,7 @@ async function save() {
       name: f.name, type: f.type, location_id: f.location_id || null, model: f.model || null, mac_address: f.mac_address || null,
       rack_position: f.rack_position || null, rack_units: f.rack_position ? f.rack_units || 1 : null,
       template_id: f.template_id || null,
+      custom: customFields.value.length ? customPayload(customFields.value, f.custom) : undefined,
       // Mit Vorlage kommen die Ports aus der Vorlage
       port_groups: f.template_id ? undefined : f.groups.filter((g) => g.count > 0),
     })
@@ -116,7 +122,7 @@ onMounted(async () => {
       <div class="flex flex-wrap items-center gap-2">
         <div class="relative min-w-48 flex-1">
           <Search class="absolute left-3 top-2.5 h-4 w-4 text-gray-500" />
-          <input v-model="filter.search" class="input pl-9" placeholder="Name, Modell, Seriennummer, MAC, IP" />
+          <input v-model="filter.search" class="input pl-9" placeholder="Name, Modell, Seriennummer, MAC, IP, eigene Felder" />
         </div>
         <select v-model="filter.type" class="input w-auto">
           <option value="">Alle Typen</option>
@@ -159,6 +165,7 @@ onMounted(async () => {
             <div><label class="label">MAC</label><input v-model="form.mac_address" class="input" placeholder="optional" /></div>
             <div><label class="label">Rack: unterste HE</label><input v-model.number="form.rack_position" type="number" min="1" max="60" class="input" /></div>
             <div><label class="label">Höhe (HE)</label><input v-model.number="form.rack_units" type="number" min="1" max="60" class="input" /></div>
+            <CustomFieldInputs :fields="customFields" :values="form.custom" />
           </div>
           <p v-if="template" class="text-sm text-gray-400">Ports aus der Vorlage: {{ template.ports.map((p) => p.name).slice(0, 6).join(', ') }}{{ template.ports_count > 6 ? ` … (${template.ports_count})` : '' }}</p>
           <div v-else>
@@ -202,6 +209,9 @@ onMounted(async () => {
               <td v-if="columns.show('ports')" class="px-4 py-2 text-gray-400">{{ d.ports_count }}</td>
               <td v-if="columns.show('source')" class="px-4 py-2 text-gray-400">{{ label(SOURCE_LABELS, d.source) }}</td>
               <td v-if="columns.show('last_observed')" class="px-4 py-2 text-gray-400">{{ formatDate(d.last_observed_at) }}</td>
+              <template v-for="c in columns.defs.filter((c) => c.field && columns.show(c.key))" :key="c.key">
+                <td class="px-4 py-2 text-gray-400">{{ formatCustom(c.field, d.custom?.[c.field.key]) ?? '–' }}</td>
+              </template>
             </tr>
             <tr v-if="!devices.length"><td :colspan="columns.count.value" class="px-4 py-3 text-gray-500">Keine Geräte.</td></tr>
           </tbody>

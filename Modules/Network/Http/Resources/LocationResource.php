@@ -19,6 +19,8 @@ class LocationResource extends JsonResource
             'path' => $this->when(isset($this->path_label), fn () => $this->path_label),
             'status' => $this->status,
             'description' => $this->description,
+            // Eigene Felder (#59): immer ein Objekt, auch wenn leer
+            'custom' => (object) ($this->custom ?? []),
             'rack_units' => $this->rack_units,
             'max_load_kg' => $this->max_load_kg,
             'floor_area_m2' => $this->floor_area_m2,

@@ -47,6 +47,7 @@ class SearchController extends Controller
                 ->orWhereRaw('COALESCE(ip, \'\') LIKE ?', [$like])
                 ->orWhereRaw('LOWER(COALESCE(hostname, \'\')) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(COALESCE(CAST(custom AS TEXT), \'\')) LIKE ?', [$like])
                 ->when(strlen(preg_replace('/[^0-9a-f]/i', '', $term)) >= 4, fn ($w) => $w->orWhereRaw(sprintf($macExpr, 'mac_address').' LIKE ?', [$macLike])))
             ->limit($limit)->get()
             ->map(fn (DevicePort $p) => ['kind' => 'port', 'id' => $p->id, 'device_id' => $p->device_id, 'title' => $p->device->name.' · '.$p->name, 'subtitle' => implode(' · ', array_filter([$p->mac_address, $p->ip, $p->hostname])), 'customer' => $customerOf($p->device->customer_id)]);
@@ -59,10 +60,12 @@ class SearchController extends Controller
             ->orderByDesc('last_seen_at')->limit($limit)->get()
             ->map(fn (DevicePortNode $n) => ['kind' => 'client', 'id' => $n->id, 'port_id' => $n->device_port_id, 'device_id' => $n->port->device_id, 'title' => $n->hostname ?: $n->mac_address, 'subtitle' => 'gesehen an '.$n->port->device->name.' · '.$n->port->name.' ('.$n->mac_address.($n->ip ? ', '.$n->ip : '').')', 'customer' => $customerOf($n->port->device->customer_id)]);
 
-        $cables = Connection::query()->whereIn('customer_id', $ids)->whereRaw('LOWER(COALESCE(cable_name, \'\')) LIKE ?', [$like])->limit($limit)->get()
-            ->map(fn (Connection $c) => ['kind' => 'connection', 'id' => $c->id, 'title' => $c->cable_name, 'subtitle' => $c->cable_type, 'customer' => $customerOf($c->customer_id)]);
+        $cables = Connection::query()->whereIn('customer_id', $ids)->where(fn ($q) => $q->whereRaw('LOWER(COALESCE(cable_name, \'\')) LIKE ?', [$like])
+            ->orWhereRaw('LOWER(COALESCE(CAST(custom AS TEXT), \'\')) LIKE ?', [$like]))->limit($limit)->get()
+            ->map(fn (Connection $c) => ['kind' => 'connection', 'id' => $c->id, 'title' => $c->cable_name ?: 'Verbindung', 'subtitle' => $c->cable_type, 'customer' => $customerOf($c->customer_id)]);
 
-        $locations = Location::query()->whereIn('customer_id', $ids)->whereRaw('LOWER(name) LIKE ?', [$like])->limit($limit)->get()
+        $locations = Location::query()->whereIn('customer_id', $ids)->where(fn ($q) => $q->whereRaw('LOWER(name) LIKE ?', [$like])
+            ->orWhereRaw('LOWER(COALESCE(CAST(custom AS TEXT), \'\')) LIKE ?', [$like]))->limit($limit)->get()
             ->map(fn (Location $l) => ['kind' => 'location', 'id' => $l->id, 'title' => $l->name, 'subtitle' => Location::TYPES[$l->type].' · '.$l->path(), 'customer' => $customerOf($l->customer_id)]);
 
         return response()->json(['data' => [...$devices, ...$ports, ...$nodes, ...$cables, ...$locations]]);

@@ -13,6 +13,9 @@ import AttachmentsPanel from '../components/AttachmentsPanel.vue'
 import PortFaceplate from '../components/PortFaceplate.vue'
 import RackElevation from '../components/RackElevation.vue'
 import { useAuthStore } from '../stores/auth'
+import CustomFieldInputs from '../components/CustomFieldInputs.vue'
+import CustomFieldValues from '../components/CustomFieldValues.vue'
+import { customForm, customPayload, fieldsFor } from '../utils/customFields'
 
 const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
@@ -34,6 +37,9 @@ const notice = ref('')
 const auth = useAuthStore()
 
 const canEdit = computed(() => device.value?.can?.update)
+const deviceFields = computed(() => fieldsFor(device.value?.customer_id, 'device'))
+const portFields = computed(() => fieldsFor(device.value?.customer_id, 'port'))
+const cableFields = computed(() => fieldsFor(device.value?.customer_id, 'connection'))
 const isPassthrough = computed(() => meta.value?.passthrough_types?.includes(device.value?.type))
 
 async function load() {
@@ -78,10 +84,12 @@ const editRack = computed(() => locations.value.find((l) => l.id === editForm.va
 // --- Gerät bearbeiten
 const EDIT_FIELDS = ['name', 'type', 'status', 'location_id', 'rack_position', 'rack_units', 'weight_kg', 'power_w', 'phase', 'manufacturer', 'model', 'serial', 'asset_tag', 'mac_address', 'mgmt_ip', 'firmware', 'stack_group', 'stack_unit', 'description']
 function edit() {
-  editForm.value = Object.fromEntries(EDIT_FIELDS.map((k) => [k, device.value[k]]))
+  editForm.value = { ...Object.fromEntries(EDIT_FIELDS.map((k) => [k, device.value[k]])), custom: customForm(deviceFields.value, device.value.custom) }
 }
 async function saveDevice() {
-  const payload = Object.fromEntries(Object.entries(editForm.value).map(([k, v]) => [k, v === '' ? null : v]))
+  const { custom, ...fields } = editForm.value
+  const payload = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v === '' ? null : v]))
+  if (deviceFields.value.length) payload.custom = customPayload(deviceFields.value, custom)
   try {
     const { data } = await api.patch(`/api/v1/devices/${props.id}`, payload)
     warnings.value = data.warnings || []
@@ -114,6 +122,7 @@ function editPort(port) {
     id: port.id, name: port.name, status: port.status, type: port.type, poe: port.poe, coupling: port.coupling, description: port.description || '',
     expected_speed: port.expected.speed, expected_ip: port.expected.ip || '', expected_hostname: port.expected.hostname || '',
     vlans: (port.expected.vlans || []).map((v) => `${v.vlan}${v.tagged ? 't' : 'u'}`).join(' '),
+    custom: customForm(portFields.value, port.custom),
   }
 }
 function adoptObserved(port) {
@@ -127,6 +136,7 @@ async function savePort() {
       name: f.name, status: f.status, type: f.type, poe: f.poe, coupling: f.coupling, description: f.description || null,
       expected_speed: f.expected_speed || null, expected_ip: f.expected_ip || null, expected_hostname: f.expected_hostname || null,
       expected_vlans: parseVlans(f.vlans),
+      custom: portFields.value.length ? customPayload(portFields.value, f.custom) : undefined,
     })
     portForm.value = null
     load()
@@ -134,6 +144,25 @@ async function savePort() {
     error.value = errorMessage(e)
   }
 }
+// --- Kabel (Bezeichnung, Typ, Länge, eigene Felder) bearbeiten
+const cableForm = ref(null)
+function editCable(l) {
+  cableForm.value = { id: l.connection_id, cable_name: l.cable_name || '', cable_type: l.cable_type || '', length_m: l.length_m, custom: customForm(cableFields.value, l.custom) }
+}
+async function saveCable() {
+  const f = cableForm.value
+  try {
+    await api.patch(`/api/v1/connections/${f.id}`, {
+      cable_name: f.cable_name || null, cable_type: f.cable_type || null, length_m: f.length_m === '' ? null : f.length_m,
+      custom: cableFields.value.length ? customPayload(cableFields.value, f.custom) : undefined,
+    })
+    cableForm.value = null
+    load()
+  } catch (e) {
+    error.value = errorMessage(e)
+  }
+}
+
 async function removePort(port) {
   if (!confirm(`Port „${port.name}“ mit seinen Kabeln löschen?`)) return
   try {
@@ -207,6 +236,7 @@ onMounted(load)
             <template v-for="[k, v] in [['Hersteller', device.manufacturer], ['Modell', device.model], ['Seriennummer', device.serial], ['Inventar', device.asset_tag], ['MAC', device.mac_address], ['Management-IP', device.mgmt_ip], ['Firmware', device.firmware], ['Quelle', label(SOURCE_LABELS, device.source)], ['Zuletzt gesehen', formatDate(device.last_observed_at)], ['Stack', device.stack_group ? `${device.stack_group} / ${device.stack_unit || '?'}` : null], ['Leistung', device.power_w ? `${device.power_w} W${device.phase ? ` · ${device.phase}` : ''}` : device.phase], ['Gewicht', device.weight_kg ? `${device.weight_kg} kg` : null]]" :key="k">
               <div v-if="v"><dt class="text-xs text-gray-500">{{ k }}</dt><dd class="text-gray-200">{{ v }}</dd></div>
             </template>
+            <CustomFieldValues :fields="deviceFields" :values="device.custom" />
           </dl>
           <p v-if="device.description" class="whitespace-pre-line pt-2 text-sm text-gray-400">{{ device.description }}</p>
         </div>
@@ -244,6 +274,7 @@ onMounted(load)
         <div><label class="label">Management-IP</label><input v-model="editForm.mgmt_ip" class="input" /></div>
         <div><label class="label">Stack-Gruppe</label><input v-model="editForm.stack_group" class="input" /></div>
         <div><label class="label">Stack-Einheit</label><input v-model.number="editForm.stack_unit" type="number" min="1" max="16" class="input" /></div>
+        <CustomFieldInputs :fields="deviceFields" :values="editForm.custom" />
         <textarea v-model="editForm.description" class="input md:col-span-4" rows="2" placeholder="Beschreibung" />
         <div v-if="editRack" class="md:col-span-2 lg:col-span-1">
           <RackElevation :rack-id="editRack.id" :units="editForm.rack_units || 1" :position="editForm.rack_position" :device-id="device.id" :device-name="editForm.name" compact @pick="(u) => (editForm.rack_position = u)" />
@@ -312,6 +343,7 @@ onMounted(load)
                 <tr v-if="open === port.id">
                   <td></td>
                   <td colspan="6" class="space-y-4 px-3 pb-4 pt-1">
+                    <dl v-if="portFields.some((f) => port.custom?.[f.key] !== undefined)" class="grid grid-cols-2 gap-x-6 gap-y-1 text-sm md:grid-cols-4"><CustomFieldValues :fields="portFields" :values="port.custom" /></dl>
                     <div>
                       <div class="label">Kabelweg</div>
                       <TracePanel :key="`${port.id}-${reloads}`" :port-id="port.id" />
@@ -329,11 +361,25 @@ onMounted(load)
                         <span class="text-gray-500">({{ formatDate(n.last_seen_at) }})</span>
                       </div>
                     </div>
-                    <div v-if="canEdit && port.links.length">
+                    <div v-if="port.links.length">
                       <div class="label">Kabel</div>
-                      <div v-for="l in port.links" :key="'rm' + l.connection_id" class="flex items-center gap-2 text-sm text-gray-300">
-                        {{ l.peer ? `${l.peer.device_name} · ${l.peer.port_name}` : 'offenes Kabelende' }}
-                        <button class="text-gray-500 hover:text-red-400" title="Verbindung entfernen" @click="removeLink(l)"><Unplug class="h-4 w-4" /></button>
+                      <div v-for="l in port.links" :key="'rm' + l.connection_id" class="text-sm text-gray-300">
+                        <div class="flex flex-wrap items-center gap-2">
+                          {{ l.peer ? `${l.peer.device_name} · ${l.peer.port_name}` : 'offenes Kabelende' }}
+                          <span v-if="l.cable_name || l.cable_type || l.length_m" class="text-xs text-gray-500">{{ [l.cable_name, l.cable_type, l.length_m ? `${l.length_m} m` : null].filter(Boolean).join(' · ') }}</span>
+                          <template v-if="canEdit">
+                            <button class="text-gray-500 hover:text-white" title="Kabel bearbeiten" @click="editCable(l)"><Pencil class="h-4 w-4" /></button>
+                            <button class="text-gray-500 hover:text-red-400" title="Verbindung entfernen" @click="removeLink(l)"><Unplug class="h-4 w-4" /></button>
+                          </template>
+                        </div>
+                        <dl v-if="cableFields.length" class="mt-1 grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4"><CustomFieldValues :fields="cableFields" :values="l.custom" /></dl>
+                        <form v-if="cableForm && cableForm.id === l.connection_id" class="mt-2 grid gap-3 md:grid-cols-4" @submit.prevent="saveCable">
+                          <div><label class="label">Kabel</label><input v-model="cableForm.cable_name" class="input" /></div>
+                          <div><label class="label">Kabeltyp</label><input v-model="cableForm.cable_type" class="input" /></div>
+                          <div><label class="label">Länge (m)</label><input v-model.number="cableForm.length_m" type="number" min="0" step="0.5" class="input" /></div>
+                          <CustomFieldInputs :fields="cableFields" :values="cableForm.custom" />
+                          <div class="flex justify-end gap-2 md:col-span-4"><button type="button" class="btn-secondary" @click="cableForm = null">Abbrechen</button><button class="btn-primary">Speichern</button></div>
+                        </form>
                       </div>
                     </div>
                     <ConnectPanel v-if="connecting === port.id" :port="port" :customer-id="device.customer_id" @done="connected" @cancel="connecting = null" />
@@ -355,6 +401,7 @@ onMounted(load)
                       <div><label class="label">Soll-VLANs</label><input v-model="portForm.vlans" class="input" placeholder="10u 20t 30t" /></div>
                       <div><label class="label">Soll-IP</label><input v-model="portForm.expected_ip" class="input" /></div>
                       <div><label class="label">Soll-Hostname</label><input v-model="portForm.expected_hostname" class="input" /></div>
+                      <CustomFieldInputs :fields="portFields" :values="portForm.custom" />
                       <textarea v-model="portForm.description" class="input md:col-span-4" rows="2" placeholder="Beschreibung" />
                       <div class="flex flex-wrap justify-between gap-2 md:col-span-4">
                         <button type="button" class="text-sm text-blue-400 hover:text-blue-300" :disabled="!port.observed.observed_at" @click="adoptObserved(port)">Ist-Werte als Soll übernehmen</button>

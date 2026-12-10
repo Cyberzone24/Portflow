@@ -21,6 +21,8 @@ class DevicePortResource extends JsonResource
             'coupling' => $this->coupling,
             'poe' => $this->poe,
             'description' => $this->description,
+            // Eigene Felder (#59): immer ein Objekt, auch wenn leer
+            'custom' => (object) ($this->custom ?? []),
             'expected' => [
                 'speed' => $this->expected_speed,
                 'ip' => $this->expected_ip,

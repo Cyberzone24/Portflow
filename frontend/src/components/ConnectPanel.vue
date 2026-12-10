@@ -1,26 +1,30 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Cable, Search, X } from '@lucide/vue'
 import api, { errorMessage } from '../utils/api'
 import { useNetworkMeta } from '../utils/network'
+import CustomFieldInputs from './CustomFieldInputs.vue'
+import { customForm, customPayload, fieldsFor } from '../utils/customFields'
 
 // Neue Verbindung von einem Port aus: Vorschläge in der Nähe oder Gerät/Port frei wählen
 const props = defineProps({ port: { type: Object, required: true }, customerId: { type: String, required: true } })
 const emit = defineEmits(['done', 'cancel'])
 const meta = useNetworkMeta()
+const cableFields = computed(() => fieldsFor(props.customerId, 'connection'))
 
 const suggestions = ref(null)
 const target = ref(null) // { port_id, label }
 const search = ref('')
 const found = ref([])
 const pickDevice = ref(null)
-const form = ref({ actual: true, expected: true, cable_name: '', cable_type: '', length_m: null })
+const form = ref({ actual: true, expected: true, cable_name: '', cable_type: '', length_m: null, custom: {} })
 const error = ref('')
 const conflicts = ref(null)
 const busy = ref(false)
 
 onMounted(async () => {
   form.value.cable_type = meta.value?.default_cable_type || ''
+  form.value.custom = customForm(cableFields.value, {})
   try {
     suggestions.value = (await api.get(`/api/v1/ports/${props.port.id}/suggestions`)).data.data
   } catch (e) {
@@ -66,6 +70,7 @@ async function save(replace = false) {
       port_a_id: f.actual ? a : null, port_b_id: f.actual ? b : null,
       expected_port_a_id: f.expected ? a : null, expected_port_b_id: f.expected ? b : null,
       cable_name: f.cable_name || null, cable_type: f.cable_type || null, length_m: f.length_m || null, replace,
+      custom: cableFields.value.length ? customPayload(cableFields.value, f.custom) : undefined,
     })
     emit('done')
   } catch (e) {
@@ -130,6 +135,7 @@ const describe = (c) => [c.a || c.expected_a, c.b || c.expected_b].map((p) => (p
           <label class="flex items-center gap-2" title="Dokumentiert, wie es sein soll"><input v-model="form.expected" type="checkbox" /> Soll</label>
           <label class="flex items-center gap-2" title="So ist es tatsächlich gesteckt"><input v-model="form.actual" type="checkbox" /> Ist</label>
         </div>
+        <CustomFieldInputs :fields="cableFields" :values="form.custom" />
       </div>
       <div v-if="conflicts" class="rounded-lg border border-amber-800 bg-amber-900/20 p-3 text-sm">
         <div class="text-amber-300">Am Port besteht schon eine Verbindung:</div>

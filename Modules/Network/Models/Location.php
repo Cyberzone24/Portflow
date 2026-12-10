@@ -41,12 +41,12 @@ class Location extends Model
 
     protected $fillable = [
         'customer_id', 'site_id', 'parent_id', 'type', 'name', 'status', 'description',
-        'rack_units', 'max_load_kg', 'floor_area_m2', 'width_cm', 'depth_cm', 'pos_x_cm', 'pos_y_cm', 'rotation',
+        'rack_units', 'max_load_kg', 'floor_area_m2', 'width_cm', 'depth_cm', 'pos_x_cm', 'pos_y_cm', 'rotation', 'custom',
     ];
 
     protected function casts(): array
     {
-        return ['rack_units' => 'integer', 'max_load_kg' => 'float', 'floor_area_m2' => 'float', 'width_cm' => 'integer', 'depth_cm' => 'integer', 'pos_x_cm' => 'integer', 'pos_y_cm' => 'integer', 'rotation' => 'integer'];
+        return ['rack_units' => 'integer', 'max_load_kg' => 'float', 'floor_area_m2' => 'float', 'width_cm' => 'integer', 'depth_cm' => 'integer', 'pos_x_cm' => 'integer', 'pos_y_cm' => 'integer', 'rotation' => 'integer', 'custom' => 'json:unicode'];
     }
 
     protected static function newFactory(): LocationFactory

@@ -14,6 +14,7 @@ use Modules\Network\Http\Resources\ConnectionResource;
 use Modules\Network\Models\Connection;
 use Modules\Network\Models\DevicePort;
 use Modules\Network\Models\JournalEntry;
+use Modules\Network\Services\CustomFields;
 
 /**
  * Verbindungen (Kabel). Ein Endgeräte- bzw. Switch-Port hat höchstens eine Ist-Verbindung,
@@ -53,6 +54,9 @@ class ConnectionController extends Controller
     {
         $this->authorize('editNetwork', $customer);
         $data = $this->checked($request->validate($this->rules($customer)));
+        if (array_key_exists('custom', $data)) {
+            $data['custom'] = CustomFields::merge(null, $data['custom'], 'connection', $customer->id);
+        }
         $replace = $request->boolean('replace');
 
         $connection = DB::transaction(function () use ($customer, $data, $replace) {
@@ -71,7 +75,10 @@ class ConnectionController extends Controller
     public function update(Request $request, Connection $connection): ConnectionResource
     {
         $this->authorize('update', $connection);
-        $data = $this->checked($request->validate($this->rules($connection->customer)), $connection);
+        $data = $this->checked($request->validate($this->rules($connection->customer, $connection)), $connection);
+        if (array_key_exists('custom', $data)) {
+            $data['custom'] = CustomFields::merge($connection->custom, $data['custom'], 'connection', $connection->customer_id);
+        }
         DB::transaction(function () use ($connection, $data, $request) {
             $this->makeRoom($data + $connection->only(['port_a_id', 'port_b_id']), $request->boolean('replace'), $connection);
             $connection->update($data);
@@ -88,7 +95,7 @@ class ConnectionController extends Controller
         return response()->json(null, 204);
     }
 
-    private function rules(Customer $customer): array
+    private function rules(Customer $customer, ?Connection $current = null): array
     {
         $port = ['nullable', 'uuid', function ($attr, $value, $fail) use ($customer) {
             if ($value && ! DevicePort::query()->whereKey($value)->whereHas('device', fn ($q) => $q->where('customer_id', $customer->id))->exists()) {
@@ -107,6 +114,7 @@ class ConnectionController extends Controller
             'status' => ['sometimes', Rule::in(array_keys(config('network.statuses')))],
             'description' => ['nullable', 'string', 'max:5000'],
             'replace' => ['sometimes', 'boolean'],
+            ...CustomFields::rules('connection', $customer->id, $current !== null),
         ];
     }
 

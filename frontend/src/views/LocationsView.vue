@@ -8,6 +8,8 @@ import CustomerTabs from '../components/CustomerTabs.vue'
 import ErrorBox from '../components/ErrorBox.vue'
 import AttachmentsPanel from '../components/AttachmentsPanel.vue'
 import RackElevation from '../components/RackElevation.vue'
+import CustomFieldInputs from '../components/CustomFieldInputs.vue'
+import { customForm, customPayload, fieldsFor, formatCustom } from '../utils/customFields'
 
 const props = defineProps({ id: { type: String, required: true } })
 const auth = useAuthStore()
@@ -20,6 +22,9 @@ const form = ref(null)
 const attachmentsOf = ref(null)
 const rackOf = ref(null)
 const canEdit = computed(() => auth.can('network.write'))
+const customFields = computed(() => fieldsFor(props.id, 'location'))
+// Gesetzte eigene Felder kurz in der Zeile
+const customSummary = (l) => customFields.value.map((f) => [f.label, formatCustom(f, l.custom?.[f.key])]).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${v}`).join(' · ')
 
 const ICONS = { building: Building, floor: Layers, room: DoorOpen, rack: Server }
 const PARENT_TYPES = { building: [], floor: ['building'], room: ['building', 'floor'], rack: ['building', 'floor', 'room'] }
@@ -47,10 +52,10 @@ async function load() {
 
 function create(parent = null) {
   const childType = { building: 'floor', floor: 'room', room: 'rack' }[parent?.type] || 'building'
-  form.value = { type: childType, name: '', site_id: parent?.site_id || sites.value[0]?.id || '', parent_id: parent?.id || null, rack_units: null, max_load_kg: null, floor_area_m2: null, width_cm: null, depth_cm: null, pos_x_cm: null, pos_y_cm: null, rotation: null, description: '' }
+  form.value = { type: childType, name: '', site_id: parent?.site_id || sites.value[0]?.id || '', parent_id: parent?.id || null, rack_units: null, max_load_kg: null, floor_area_m2: null, width_cm: null, depth_cm: null, pos_x_cm: null, pos_y_cm: null, rotation: null, description: '', custom: customForm(customFields.value, {}) }
 }
 function edit(l) {
-  form.value = { ...l }
+  form.value = { ...l, custom: customForm(customFields.value, l.custom) }
 }
 const num = (v) => (v === '' || v === null || v === undefined ? null : Number(v))
 async function save() {
@@ -66,6 +71,7 @@ async function save() {
     pos_x_cm: f.type === 'rack' ? num(f.pos_x_cm) : null,
     pos_y_cm: f.type === 'rack' ? num(f.pos_y_cm) : null,
     rotation: f.type === 'rack' ? num(f.rotation) : null,
+    custom: customFields.value.length ? customPayload(customFields.value, f.custom) : undefined,
   }
   try {
     if (f.id) await api.patch(`/api/v1/locations/${f.id}`, payload)
@@ -141,6 +147,7 @@ onMounted(load)
           <div><label class="label">Lage y cm</label><input v-model.number="form.pos_y_cm" type="number" class="input" /></div>
           <div><label class="label">Drehung °</label><select v-model.number="form.rotation" class="input"><option :value="null">0</option><option v-for="r in [90, 180, 270]" :key="r" :value="r">{{ r }}</option></select></div>
         </div>
+        <CustomFieldInputs :fields="customFields" :values="form.custom" />
         <textarea v-model="form.description" class="input md:col-span-3" rows="2" placeholder="Beschreibung" />
         <div class="flex justify-end gap-2 md:col-span-3">
           <button type="button" class="btn-secondary" @click="form = null">Abbrechen</button>
@@ -156,6 +163,7 @@ onMounted(load)
               <RouterLink :to="{ name: 'customer-devices', params: { id }, query: { location_id: l.id } }" class="truncate hover:text-blue-400">{{ l.name }}</RouterLink>
               <span class="text-xs text-gray-500">{{ meta?.location_types?.[l.type] }}<template v-if="l.rack_units"> · {{ l.rack_units }} HE</template></span>
               <span v-if="l.devices_count" class="rounded bg-gray-800 px-1.5 text-xs text-gray-400">{{ l.devices_count }} Geräte</span>
+              <span v-if="customSummary(l)" class="hidden truncate text-xs text-gray-500 md:inline">{{ customSummary(l) }}</span>
             </div>
             <div class="flex shrink-0 gap-1">
               <RouterLink v-if="['room', 'rack'].includes(l.type)" :to="{ name: 'location-3d', params: { id: l.id } }" class="rounded p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" title="3D-Ansicht"><Box class="h-4 w-4" /></RouterLink>

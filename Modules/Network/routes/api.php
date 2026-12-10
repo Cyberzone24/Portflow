@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Network\Http\Controllers\AddressingController;
 use Modules\Network\Http\Controllers\AttachmentController;
 use Modules\Network\Http\Controllers\ConnectionController;
+use Modules\Network\Http\Controllers\CustomFieldController;
 use Modules\Network\Http\Controllers\DeviceController;
 use Modules\Network\Http\Controllers\DeviceTemplateController;
 use Modules\Network\Http\Controllers\ExchangeController;
@@ -96,4 +97,10 @@ Route::middleware(['auth:sanctum', 'active', 'token.ability'])->prefix('v1')->gr
     Route::get('customers/{customer}/reports/clients', [ReportController::class, 'clients']);
     Route::get('customers/{customer}/reports/topology', [ReportController::class, 'topology']);
     Route::get('customers/{customer}/topology', [TopologyController::class, 'show']);
+
+    // Eigene Felder (#59)
+    Route::get('custom-fields', [CustomFieldController::class, 'index']);
+    Route::post('custom-fields', [CustomFieldController::class, 'store']);
+    Route::patch('custom-fields/{field}', [CustomFieldController::class, 'update']);
+    Route::delete('custom-fields/{field}', [CustomFieldController::class, 'destroy']);
 });

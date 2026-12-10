@@ -21,12 +21,12 @@ class Connection extends Model
 
     protected $fillable = [
         'customer_id', 'port_a_id', 'port_b_id', 'expected_port_a_id', 'expected_port_b_id',
-        'cable_name', 'cable_type', 'length_m', 'crossover', 'speed', 'group', 'status', 'source', 'description',
+        'cable_name', 'cable_type', 'length_m', 'crossover', 'speed', 'group', 'status', 'source', 'description', 'custom',
     ];
 
     protected function casts(): array
     {
-        return ['length_m' => 'float', 'crossover' => 'boolean', 'speed' => 'integer'];
+        return ['length_m' => 'float', 'crossover' => 'boolean', 'speed' => 'integer', 'custom' => 'json:unicode'];
     }
 
     protected static function newFactory(): ConnectionFactory

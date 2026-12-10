@@ -18,6 +18,7 @@ use Modules\Network\Models\Connection;
 use Modules\Network\Models\Device;
 use Modules\Network\Models\DeviceTemplate;
 use Modules\Network\Models\Location;
+use Modules\Network\Services\CustomFields;
 use Modules\Network\Services\NetworkGraph;
 use Modules\Network\Support\PortNames;
 
@@ -95,6 +96,7 @@ class DeviceController extends Controller
                 $key = $c->id.'|'.($peer?->id ?? '-');
                 $links[$portId][$key] ??= [
                     'connection_id' => $c->id, 'actual' => false, 'expected' => false, 'cable_type' => $c->cable_type, 'cable_name' => $c->cable_name,
+                    'length_m' => $c->length_m, 'custom' => (object) ($c->custom ?? []),
                     'peer' => $peer ? ['port_id' => $peer->id, 'port_name' => $peer->name, 'device_id' => $peer->device->id, 'device_name' => $peer->device->name, 'device_type' => $peer->device->type] : null,
                 ];
                 $links[$portId][$key][$kind] = true;
@@ -112,6 +114,9 @@ class DeviceController extends Controller
     {
         $this->authorize('editNetwork', $customer);
         $data = $this->checked($request->validate($this->rules($customer)), null);
+        if (array_key_exists('custom', $data)) {
+            $data['custom'] = CustomFields::merge(null, $data['custom'], 'device', $customer->id);
+        }
         $request->validate([
             'template_id' => ['nullable', 'uuid', Rule::exists('device_templates', 'id')],
             'default_ports' => ['sometimes', 'boolean'],
@@ -162,6 +167,9 @@ class DeviceController extends Controller
     {
         $this->authorize('update', $device);
         $data = $this->checked($request->validate($this->rules($device->customer, $device)), $device);
+        if (array_key_exists('custom', $data)) {
+            $data['custom'] = CustomFields::merge($device->custom, $data['custom'], 'device', $device->customer_id);
+        }
         $device->update($data);
 
         return (new DeviceResource($device->load('location')))->additional(['warnings' => $this->rackWarnings($device)])->response();
@@ -212,6 +220,7 @@ class DeviceController extends Controller
             'stack_unit' => ['nullable', 'integer', 'min:1', 'max:16'],
             'description' => ['nullable', 'string', 'max:5000'],
             'cybertools_device_id' => ['nullable', 'integer'],
+            ...CustomFields::rules('device', $customer->id, $partial),
         ];
     }
 

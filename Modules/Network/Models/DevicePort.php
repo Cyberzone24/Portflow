@@ -19,7 +19,7 @@ class DevicePort extends Model
     /** Felder, die nur bewusst geändert werden (Doku/Soll) */
     public const DOCUMENTED_FIELDS = [
         'name', 'sort', 'type', 'status', 'coupling', 'poe', 'description',
-        'expected_speed', 'expected_ip', 'expected_hostname', 'expected_dhcp',
+        'expected_speed', 'expected_ip', 'expected_hostname', 'expected_dhcp', 'custom',
     ];
 
     /** Ist-Felder, die nur Abgleich/Scan schreibt */
@@ -37,7 +37,7 @@ class DevicePort extends Model
         return [
             'sort' => 'integer', 'coupling' => 'boolean', 'poe' => 'boolean',
             'speed' => 'integer', 'expected_speed' => 'integer', 'dhcp' => 'boolean', 'expected_dhcp' => 'boolean',
-            'poe_power_w' => 'float', 'last_active_on' => 'date', 'observed_at' => 'datetime',
+            'poe_power_w' => 'float', 'last_active_on' => 'date', 'observed_at' => 'datetime', 'custom' => 'json:unicode',
         ];
     }
 

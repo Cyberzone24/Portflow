@@ -34,7 +34,7 @@ class ExchangeController extends Controller
         $base = 'portflow-'.Str::slug($customer->customer_number ?: $customer->name).'-'.now()->format('Ymd');
 
         if (($data['format'] ?? 'json') === 'csv') {
-            return response(Csv::write(Schema::columns($data['entity']), $exporter->rows($data['entity'])), 200, [
+            return response(Csv::write(Schema::columns($data['entity'], $customer->id), $exporter->rows($data['entity'])), 200, [
                 'Content-Type' => 'text/csv; charset=UTF-8',
                 'Content-Disposition' => "attachment; filename=\"{$base}-{$data['entity']}.csv\"",
             ]);

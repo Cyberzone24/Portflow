@@ -2,6 +2,8 @@
 
 namespace Modules\Network\Services\Exchange;
 
+use Modules\Network\Services\CustomFields;
+
 /**
  * Spalten für Import und Export der Netzwerkdoku je Kunde. Verweise laufen über sprechende Schlüssel
  * (Ortspfad, Gerätename, Portname, VLAN-ID), damit Dateien lesbar bleiben und sich zwischen Kunden oder
@@ -154,9 +156,22 @@ final class Schema
         ],
     ];
 
-    public static function columns(string $entity): array
+    /** Bereiche mit eigenen Feldern (#59) → Objektart der Felddefinition */
+    public const CUSTOM_ENTITIES = ['locations' => 'location', 'devices' => 'device', 'ports' => 'port', 'connections' => 'connection'];
+
+    public const CUSTOM_PREFIX = 'custom.';
+
+    /** Feste Spalten, mit Kunde zusätzlich die eigenen Felder als „custom.<schlüssel>“ */
+    public static function columns(string $entity, ?string $customerId = null): array
     {
-        return array_keys(self::ENTITIES[$entity]['columns']);
+        return [...array_keys(self::ENTITIES[$entity]['columns']), ...($customerId ? self::customColumns($entity, $customerId) : [])];
+    }
+
+    public static function customColumns(string $entity, string $customerId): array
+    {
+        $kind = self::CUSTOM_ENTITIES[$entity] ?? null;
+
+        return $kind ? CustomFields::definitions($kind, $customerId)->map(fn ($f) => self::CUSTOM_PREFIX.$f->key)->all() : [];
     }
 
     /** Für die Oberfläche und die API-Doku */

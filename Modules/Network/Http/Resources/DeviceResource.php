@@ -34,6 +34,8 @@ class DeviceResource extends JsonResource
             'stack_group' => $this->stack_group,
             'stack_unit' => $this->stack_unit,
             'description' => $this->description,
+            // Eigene Felder (#59): immer ein Objekt, auch wenn leer
+            'custom' => (object) ($this->custom ?? []),
             'source' => $this->source,
             'external_id' => $this->external_id,
             'cybertools_device_id' => $this->cybertools_device_id,

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bell, BookOpen, Building2, Copy, KeyRound, LogOut, PlugZap, Network, Search, UserRound, Users } from '@lucide/vue'
+import { Bell, BookOpen, Building2, Copy, KeyRound, ListPlus, LogOut, PlugZap, Network, Search, UserRound, Users } from '@lucide/vue'
 import { useAuthStore } from './stores/auth'
 import { useNotificationStore } from './stores/notifications'
 
@@ -21,6 +21,7 @@ const nav = computed(() =>
     { to: '/settings/tokens', label: 'API-Tokens', icon: KeyRound },
     { to: '/settings/api', label: 'API-Doku', icon: BookOpen },
     { to: '/settings/templates', label: 'Gerätevorlagen', icon: Copy },
+    { to: '/settings/fields', label: 'Eigene Felder', icon: ListPlus },
     { to: '/settings/integrations', label: 'Integrationen', icon: PlugZap, permission: 'integrations.manage' },
     { to: '/settings/users', label: 'Benutzer', icon: Users, permission: 'users.manage' },
   ].filter((item) => !item.permission || auth.can(item.permission)),

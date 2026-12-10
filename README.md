@@ -325,6 +325,25 @@ curl -H "Authorization: Bearer $TOKEN" -F file=@ports.csv -F entity=ports -F app
 - Verbindungen: Ist- und Soll-Enden getrennt (`a_device`/`a_port` …, `expected_a_device`/`expected_a_port` …). Ein Port an einem Endgerät oder Switch darf nur ein Kabel haben; vorhandene Verbindungen ersetzt der Import nicht.
 - Jeder Import steht im Journal des Kunden.
 
+## Eigene Felder
+
+*Eigene Felder* in der Navigation: zusätzliche Angaben an Geräten, Orten, Ports und Verbindungen, z. B. Kostenstelle, Wartung bis, Dosen-Nr. oder Ticket-Link.
+
+- **Geltungsbereich**: global (alle Kunden, braucht `network.write`) oder nur für einen Kunden (braucht Schreibrecht auf dessen Netzwerkdoku). Ein Schlüssel kommt je Objektart nur einmal vor, global und beim Kunden zusammen.
+- **Typen**: Text, Zahl (Komma oder Punkt), Datum (`JJJJ-MM-TT`), Auswahl (feste Werte), Link (nur `http(s)`), Ja/Nein. *Pflichtfeld* wird beim Anlegen geprüft und darf beim Ändern nicht geleert werden. Arbeitsabläufe wie *Dose erfassen* legen Objekte ohne diese Prüfung an.
+- Objektart, Schlüssel und Typ sind nach dem Anlegen fest; Bezeichnung, Auswahlwerte, Hinweis, Reihenfolge und Pflicht lassen sich ändern. Löschen entfernt auch alle gespeicherten Werte.
+- **Anzeige**: in den Formularen und Detailansichten von Gerät, Port, Kabel und Ort. Gerätefelder mit *In der Geräteliste zeigen* erscheinen als Spalte, alle anderen lassen sich über *Spalten* zuschalten.
+- **Suche**: Werte werden in der Geräteliste und in der globalen Suche gefunden.
+- **Import/Export**: je Feld eine Spalte `custom.<schlüssel>`, Ja/Nein als `ja`/`nein`. Eine leere Zelle entfernt den Wert, unbekannte Felder sind ein Fehler.
+- **API**: Werte als Objekt `custom` an Geräten, Orten, Ports und Verbindungen; beim Ändern werden nur mitgeschickte Schlüssel geändert, `null` entfernt einen Wert. Definitionen über `GET|POST /api/v1/custom-fields` (`?customer_id=&entity=`), `PATCH|DELETE /api/v1/custom-fields/{id}`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -X POST "$URL/api/v1/custom-fields" \
+  -d '{"entity":"device","key":"wartung_bis","label":"Wartung bis","type":"date","show_in_list":true}'
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -X PATCH "$URL/api/v1/devices/$ID" \
+  -d '{"custom":{"wartung_bis":"2027-06-30"}}'
+```
+
 ## 3D-Ansicht
 
 *Orte* → Würfel bei einem Raum oder Rack (`/locations/{id}/3d`, Daten aus `GET /api/v1/locations/{id}/scene`).

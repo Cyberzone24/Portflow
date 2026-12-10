@@ -26,6 +26,7 @@ const routes = [
   { path: '/settings/api', name: 'api-docs', component: () => import('../views/ApiDocsView.vue') },
   { path: '/settings/account', name: 'account', component: () => import('../views/AccountView.vue') },
   { path: '/notifications', name: 'notifications', component: () => import('../views/NotificationsView.vue') },
+  { path: '/settings/fields', name: 'custom-fields', component: () => import('../views/CustomFieldsView.vue') },
   { path: '/settings/templates', name: 'templates', component: () => import('../views/TemplatesView.vue') },
   { path: '/settings/users', name: 'users', component: () => import('../views/UsersView.vue'), meta: { permission: 'users.manage' } },
   {

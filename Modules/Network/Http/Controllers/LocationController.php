@@ -13,6 +13,7 @@ use Modules\Network\Http\Resources\LocationResource;
 use Modules\Network\Models\Attachment;
 use Modules\Network\Models\Device;
 use Modules\Network\Models\Location;
+use Modules\Network\Services\CustomFields;
 use Modules\Network\Services\NetworkGraph;
 use Modules\Network\Services\Scene3D;
 
@@ -87,6 +88,9 @@ class LocationController extends Controller
     {
         $this->authorize('editNetwork', $customer);
         $data = $this->checked($request->validate($this->rules($customer)), $customer);
+        if (array_key_exists('custom', $data)) {
+            $data['custom'] = CustomFields::merge(null, $data['custom'], 'location', $customer->id);
+        }
         $location = Location::create($data + ['customer_id' => $customer->id]);
         $location->path_label = $location->path();
 
@@ -97,6 +101,9 @@ class LocationController extends Controller
     {
         $this->authorize('update', $location);
         $data = $this->checked($request->validate($this->rules($location->customer, $location)), $location->customer, $location);
+        if (array_key_exists('custom', $data)) {
+            $data['custom'] = CustomFields::merge($location->custom, $data['custom'], 'location', $location->customer_id);
+        }
         $location->update($data);
         $location->path_label = $location->path();
 
@@ -133,6 +140,7 @@ class LocationController extends Controller
             'pos_x_cm' => ['nullable', 'integer', 'min:-100000', 'max:100000'],
             'pos_y_cm' => ['nullable', 'integer', 'min:-100000', 'max:100000'],
             'rotation' => ['nullable', 'integer', 'min:0', 'max:359'],
+            ...CustomFields::rules('location', $customer->id, $partial),
         ];
     }
 

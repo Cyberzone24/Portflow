@@ -20,6 +20,7 @@ use Modules\Network\Models\JournalEntry;
 use Modules\Network\Models\Location;
 use Modules\Network\Models\Vlan;
 use Modules\Network\Models\Wlan;
+use Modules\Network\Services\CustomFields;
 use Modules\Network\Services\DryRunRollback;
 use Modules\Network\Support\PortNames;
 
@@ -44,6 +45,9 @@ class Importer
     private const BOOLEAN_FALSE = ['0', 'nein', 'n', 'no', 'false', 'falsch', '-'];
 
     private array $results = [];
+
+    /** Eigene Felder der aktuellen Zeile: [Objektart, Werte] */
+    private ?array $pendingCustom = null;
 
     /** Bereich → Modell-ID → Zeile (doppelte Zeilen in einer Datei erkennen) */
     private array $touched = [];
@@ -96,7 +100,7 @@ class Importer
                     }
                     $this->summary[$entity] = ['created' => 0, 'updated' => 0, 'unchanged' => 0, 'errors' => 0];
                     $unknown = collect($sections[$entity])->flatMap(fn ($row) => array_keys($row))->unique()
-                        ->diff(Schema::columns($entity))->values();
+                        ->diff(Schema::columns($entity, $this->customer->id))->values();
                     if ($unknown->isNotEmpty()) {
                         $this->result($entity, 1, 'error', null, [], ['Unbekannte Spalten: '.$unknown->implode(', ')]);
 
@@ -131,6 +135,8 @@ class Importer
     private function row(string $entity, int $line, array $row): void
     {
         try {
+            $this->pendingCustom = $this->customValues($entity, $row);
+            $row = array_filter($row, fn ($k) => ! str_starts_with((string) $k, Schema::CUSTOM_PREFIX), ARRAY_FILTER_USE_KEY);
             [$model, $label, $changes] = match ($entity) {
                 'locations' => $this->location($row),
                 'vlans' => $this->vlan($row),
@@ -624,9 +630,45 @@ class Importer
         return $out;
     }
 
+    /**
+     * Eigene Felder einer Zeile prüfen (#59). Leere Zelle = Wert entfernen.
+     *
+     * @return array{0: string, 1: array<string, mixed>}|null
+     */
+    private function customValues(string $entity, array $row): ?array
+    {
+        $kind = Schema::CUSTOM_ENTITIES[$entity] ?? null;
+        $values = [];
+        foreach ($row as $column => $value) {
+            if (str_starts_with((string) $column, Schema::CUSTOM_PREFIX)) {
+                $values[substr($column, strlen(Schema::CUSTOM_PREFIX))] = is_string($value) && trim($value) === '' ? null : $value;
+            }
+        }
+        if (! $kind || ! $values) {
+            return null;
+        }
+        $fields = CustomFields::definitions($kind, $this->customer->id)->keyBy('key');
+        $errors = [];
+        foreach ($values as $key => $value) {
+            if ($value !== null && ($problem = CustomFields::problem($fields[$key], $value))) {
+                $errors[] = $problem;
+            }
+        }
+        if ($errors) {
+            throw ValidationException::withMessages(['custom' => $errors]);
+        }
+
+        return [$kind, $values];
+    }
+
     /** Speichert und liefert die geänderten Felder (ohne Zeitstempel) */
     private function save(Model $model): array
     {
+        $class = [Device::class => 'device', Location::class => 'location', DevicePort::class => 'port', Connection::class => 'connection'][$model::class] ?? null;
+        if ($this->pendingCustom && $class === $this->pendingCustom[0]) {
+            $model->custom = CustomFields::merge($model->custom, $this->pendingCustom[1], $class, $this->customer->id);
+            $this->pendingCustom = null;
+        }
         $changes = $model->exists ? array_keys(array_diff_key($model->getDirty(), array_flip(['updated_at']))) : [];
         if (! $model->exists || $changes) {
             $model->save();
